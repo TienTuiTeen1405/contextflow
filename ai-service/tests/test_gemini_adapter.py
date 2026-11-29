@@ -398,6 +398,7 @@ def test_adp_it_04_generate_rejects_malformed_or_schema_mismatched_json(
         sync_result=_StubObj(
             {
                 "id": "gen-bad",
+                "status": "completed",
                 "output_text": bad_output,
                 "steps": [
                     {"type": "model_output", "content": [{"type": "text", "text": bad_output}]}
