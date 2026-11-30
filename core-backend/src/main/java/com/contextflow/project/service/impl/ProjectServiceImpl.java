@@ -22,6 +22,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
@@ -67,17 +68,26 @@ public class ProjectServiceImpl implements ProjectService {
 
     @Override
     public ProjectResponse get(UUID projectId) {
+        return mapper.toResponse(requireAccessible(projectId));
+    }
+
+    @Override
+    public Project requireAccessible(UUID projectId) {
         UUID owner = currentUserProvider.getCurrentUserId();
-        return mapper.toResponse(
-                requireAccessible(projects.findByIdAndOwnerUserId(projectId, owner)));
+        return requireAccessible(projects.findByIdAndOwnerUserId(projectId, owner));
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Project requireAccessibleForUpdate(UUID projectId) {
+        UUID owner = currentUserProvider.getCurrentUserId();
+        return requireAccessible(projects.findForUpdateByIdAndOwnerUserId(projectId, owner));
     }
 
     @Override
     @Transactional
     public ProjectResponse patch(UUID projectId, ProjectPatchRequest request) {
-        UUID owner = currentUserProvider.getCurrentUserId();
-        Project project =
-                requireAccessible(projects.findForUpdateByIdAndOwnerUserId(projectId, owner));
+        Project project = requireAccessibleForUpdate(projectId);
         if (project.getStatus() == ProjectStatus.ARCHIVED) {
             throw ApiProblem.invalid("Archived projects cannot be edited.");
         }
