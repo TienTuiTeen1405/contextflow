@@ -30,7 +30,7 @@
 - [17. Lịch sử phiên bản](#17-lịch-sử-phiên-bản)
 - [18. Quy tắc cập nhật tài liệu](#18-quy-tắc-cập-nhật-tài-liệu)
 
-------------------------------------------------------------------------
+---
 
 ## 1. Mục đích và nguyên tắc sử dụng
 
@@ -49,21 +49,21 @@ Khi một quyết định mới thay đổi hành vi trong CF-SRS-V6, ghi rõ ph
 
 ### 1.2. Trạng thái
 
-| Trạng thái | Ý nghĩa |
-|---|---|
-| `CONFIRMED` | Người dùng đã lựa chọn hoặc phê chuẩn rõ ràng. |
-| `ASSISTANT-SELECTED` | Trợ lý đã chọn phương án theo ủy quyền cụ thể. Cần phê chuẩn của người dùng để chuyển thành `CONFIRMED`. |
-| `PROPOSED` | Phương án còn ở mức đề xuất. |
-| `OPEN` | Vấn đề, gói thiết kế kỹ thuật hoặc cổng tuân thủ còn cần xử lý. |
-| `RESOLVED` | Vấn đề được giải quyết bằng quyết định có mã CF-DEC tương ứng. |
-| `RESOLVED — ASSISTANT-SELECTED` | Nhãn lịch sử cho vấn đề đã có phương án do trợ lý chọn, còn chờ người dùng phê chuẩn. |
-| `DEFERRED` | Phạm vi được chuyển sang giai đoạn khác. `DEFERRED — Post-V6` ghi nhận hoãn sau V6. |
-| `PENDING` | Cổng, xác minh hoặc đợt đồng bộ đang chờ hoàn tất. |
-| `PASS` | Cổng đã có bằng chứng xác minh đạt yêu cầu. |
-| `ALIGNED` | Quyết định đã được phản ánh trong phiên bản SRS ghi kèm. |
-| `REQUIRED — PENDING` | Cần cập nhật SRS và đang chờ thực hiện. Mục 2.2 ghi kết quả đồng bộ hiện hành. |
+| Trạng thái                      | Ý nghĩa                                                                                                  |
+| ------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `CONFIRMED`                     | Người dùng đã lựa chọn hoặc phê chuẩn rõ ràng.                                                           |
+| `ASSISTANT-SELECTED`            | Trợ lý đã chọn phương án theo ủy quyền cụ thể. Cần phê chuẩn của người dùng để chuyển thành `CONFIRMED`. |
+| `PROPOSED`                      | Phương án còn ở mức đề xuất.                                                                             |
+| `OPEN`                          | Vấn đề, gói thiết kế kỹ thuật hoặc cổng tuân thủ còn cần xử lý.                                          |
+| `RESOLVED`                      | Vấn đề được giải quyết bằng quyết định có mã CF-DEC tương ứng.                                           |
+| `RESOLVED — ASSISTANT-SELECTED` | Nhãn lịch sử cho vấn đề đã có phương án do trợ lý chọn, còn chờ người dùng phê chuẩn.                    |
+| `DEFERRED`                      | Phạm vi được chuyển sang giai đoạn khác. `DEFERRED — Post-V6` ghi nhận hoãn sau V6.                      |
+| `PENDING`                       | Cổng, xác minh hoặc đợt đồng bộ đang chờ hoàn tất.                                                       |
+| `PASS`                          | Cổng đã có bằng chứng xác minh đạt yêu cầu.                                                              |
+| `ALIGNED`                       | Quyết định đã được phản ánh trong phiên bản SRS ghi kèm.                                                 |
+| `REQUIRED — PENDING`            | Cần cập nhật SRS và đang chờ thực hiện. Mục 2.2 ghi kết quả đồng bộ hiện hành.                           |
 
-------------------------------------------------------------------------
+---
 
 ## 2. Baseline V6 và đồng bộ quyết định
 
@@ -85,21 +85,21 @@ Các nội dung dưới đây mô tả baseline chức năng cần bảo toàn. 
 
 CF-SRS-V6 Rev 1.2 (.docx và .md) đã đối chiếu các quyết định hiện hành đến CF-DEC-051. Phụ lục A của SRS ghi vị trí yêu cầu tương ứng. Schema vật lý và tham số vận hành tiếp tục được quản lý theo CF-OPEN.
 
-| Nhóm quyết định | Nội dung đã đối chiếu | Vị trí trong CF-SRS-V6 | Trạng thái |
-|---|---|---|---|
-| CF-DEC-000–009 | Governance, phạm vi V6, Gemini/Provider, Context Box, cấu trúc Project → Conversation → Main Stage, Main/Sub-Branch, Project KB/SoT dùng chung và cách ly Project. | Mục a), b), USR-01–USR-14, Mục d) và e). | `ALIGNED` |
-| CF-DEC-010–017 | Xóa Main Stage/Conversation, cô đọng và xác nhận tri thức, xóa mềm KB gốc, loại bỏ Genesis Block, tombstone, hủy quy trình xóa và xóa Project bất đồng bộ. | USR-02A–02C, USR-09, Mục d), Mục e) và mô hình dữ liệu. | `ALIGNED` |
-| CF-DEC-018–022 | Hybrid Retrieval, Gemini Embedding 2 1.536 chiều, chunk theo cấu trúc/ý nghĩa, Transactional Outbox/Background Worker và Full-Text Search tiếng Việt. | Mục d) về truy xuất Project KB và Mục e) về công nghệ, luồng dữ liệu. | `ALIGNED` |
-| CF-DEC-023–028 | Vector/Full-Text Search song song, Exact Lookup, candidate/RRF/Final Ranker, trạng thái SoT, Relevance Gate/Evidence Sufficiency và Intent Context. | Mục d) về truy xuất Project KB và Source of Truth. | `ALIGNED` |
-| CF-DEC-029–031 | Structured Context Package, Instruction Precedence/Source Authority và Conversation History theo tuyến Main tổ tiên. | Mục d) về Structured Context Package/Prompt và Mục e) về luồng sinh phản hồi. | `ALIGNED` |
-| CF-DEC-032–036 | Project Rule MANDATORY/OVERRIDABLE, @Main, Quote-to-Prompt/Promote, Prompt A–E, xử lý xung đột và tách chỉ dẫn/dữ liệu. | USR-04, USR-12, Mục d) về Prompt và Explicit Reference, Mục e). | `ALIGNED` |
-| CF-DEC-037 | Model sinh văn bản mặc định `gemini-3.8-flash`, cấu hình theo Task Type, kiểm soát 429, fallback tường minh và disclosure Free Tier. | ADM-02/03/05, Mục e) và Phụ lục B. | `ALIGNED (Rev 1.2)` |
-| CF-DEC-038 | Interactions API + `google-genai`, Stateless `store=false`, native step replay, Client Factory theo request, Chat streaming, Token Usage và compatibility mode. Mục 11 tiếp tục để ngỏ vị trí vật lý Context Compiler/Prompt Builder. | Mục d)/e), mô hình dữ liệu continuity, Phụ lục A/B. | `ALIGNED (Rev 1.2)` |
-| CF-DEC-039 | Strict Credential Ownership, User Credential cho Chat, Platform Credential cho Embedding và tác vụ AI được phép, tách model/credential routing, quota/tier theo Google Cloud Project và vòng đời khóa. | USR-15, ADM-02/03/05, Mục d)/e), mô hình dữ liệu và Phụ lục B. | `ALIGNED (Rev 1.2)` |
-| CF-DEC-040–042 | Allowlist continuity, Dynamic Context Isolation, epoch/purge, phân loại lỗi Embedding và Core độc quyền PostgreSQL. | USR-02A/06/09, Mục d)/e), mô hình dữ liệu Turn/epoch/Outbox/Index Generation, Phụ lục A/B. | `ALIGNED (Rev 1.2)` |
-| CF-DEC-043 | Core sở hữu Usage Attribution, tối thiểu hóa metadata gửi FastAPI, snapshot Credential Tier và vòng đời/idempotency theo Provider Call. | ADM-07, Mục e), mô hình dữ liệu Usage Record và bộ đếm hạn mức tài khoản. | `ALIGNED (Rev 1.2)` |
-| CF-DEC-044–047 | Effective Privacy Tier, vòng đời Credential, Retrieval Degradation, Cherry-pick/AI Condense và tác vụ AI của Chapter. | USR-07/11/13/15, ADM-02/03/05, Mục d)/e), mô hình dữ liệu và Phụ lục A/B. | `ALIGNED (Rev 1.2)` |
-| CF-DEC-048–051 | Hoãn Context Condensation, Chapter Summary/Rollover, abort/skip khi xóa Main Stage, API/SSE và Export. | USR-02A/11/13/14, Mục d)/e), mô hình dữ liệu và Phụ lục A/B. | `ALIGNED (Rev 1.2)` |
+| Nhóm quyết định | Nội dung đã đối chiếu                                                                                                                                                                                                                 | Vị trí trong CF-SRS-V6                                                                     | Trạng thái          |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ | ------------------- |
+| CF-DEC-000–009  | Governance, phạm vi V6, Gemini/Provider, Context Box, cấu trúc Project → Conversation → Main Stage, Main/Sub-Branch, Project KB/SoT dùng chung và cách ly Project.                                                                    | Mục a), b), USR-01–USR-14, Mục d) và e).                                                   | `ALIGNED`           |
+| CF-DEC-010–017  | Xóa Main Stage/Conversation, cô đọng và xác nhận tri thức, xóa mềm KB gốc, loại bỏ Genesis Block, tombstone, hủy quy trình xóa và xóa Project bất đồng bộ.                                                                            | USR-02A–02C, USR-09, Mục d), Mục e) và mô hình dữ liệu.                                    | `ALIGNED`           |
+| CF-DEC-018–022  | Hybrid Retrieval, Gemini Embedding 2 1.536 chiều, chunk theo cấu trúc/ý nghĩa, Transactional Outbox/Background Worker và Full-Text Search tiếng Việt.                                                                                 | Mục d) về truy xuất Project KB và Mục e) về công nghệ, luồng dữ liệu.                      | `ALIGNED`           |
+| CF-DEC-023–028  | Vector/Full-Text Search song song, Exact Lookup, candidate/RRF/Final Ranker, trạng thái SoT, Relevance Gate/Evidence Sufficiency và Intent Context.                                                                                   | Mục d) về truy xuất Project KB và Source of Truth.                                         | `ALIGNED`           |
+| CF-DEC-029–031  | Structured Context Package, Instruction Precedence/Source Authority và Conversation History theo tuyến Main tổ tiên.                                                                                                                  | Mục d) về Structured Context Package/Prompt và Mục e) về luồng sinh phản hồi.              | `ALIGNED`           |
+| CF-DEC-032–036  | Project Rule MANDATORY/OVERRIDABLE, @Main, Quote-to-Prompt/Promote, Prompt A–E, xử lý xung đột và tách chỉ dẫn/dữ liệu.                                                                                                               | USR-04, USR-12, Mục d) về Prompt và Explicit Reference, Mục e).                            | `ALIGNED`           |
+| CF-DEC-037      | Model sinh văn bản mặc định `gemini-3.8-flash`, cấu hình theo Task Type, kiểm soát 429, fallback tường minh và disclosure Free Tier.                                                                                                  | ADM-02/03/05, Mục e) và Phụ lục B.                                                         | `ALIGNED (Rev 1.2)` |
+| CF-DEC-038      | Interactions API + `google-genai`, Stateless `store=false`, native step replay, Client Factory theo request, Chat streaming, Token Usage và compatibility mode. Mục 11 tiếp tục để ngỏ vị trí vật lý Context Compiler/Prompt Builder. | Mục d)/e), mô hình dữ liệu continuity, Phụ lục A/B.                                        | `ALIGNED (Rev 1.2)` |
+| CF-DEC-039      | Strict Credential Ownership, User Credential cho Chat, Platform Credential cho Embedding và tác vụ AI được phép, tách model/credential routing, quota/tier theo Google Cloud Project và vòng đời khóa.                                | USR-15, ADM-02/03/05, Mục d)/e), mô hình dữ liệu và Phụ lục B.                             | `ALIGNED (Rev 1.2)` |
+| CF-DEC-040–042  | Allowlist continuity, Dynamic Context Isolation, epoch/purge, phân loại lỗi Embedding và Core độc quyền PostgreSQL.                                                                                                                   | USR-02A/06/09, Mục d)/e), mô hình dữ liệu Turn/epoch/Outbox/Index Generation, Phụ lục A/B. | `ALIGNED (Rev 1.2)` |
+| CF-DEC-043      | Core sở hữu Usage Attribution, tối thiểu hóa metadata gửi FastAPI, snapshot Credential Tier và vòng đời/idempotency theo Provider Call.                                                                                               | ADM-07, Mục e), mô hình dữ liệu Usage Record và bộ đếm hạn mức tài khoản.                  | `ALIGNED (Rev 1.2)` |
+| CF-DEC-044–047  | Effective Privacy Tier, vòng đời Credential, Retrieval Degradation, Cherry-pick/AI Condense và tác vụ AI của Chapter.                                                                                                                 | USR-07/11/13/15, ADM-02/03/05, Mục d)/e), mô hình dữ liệu và Phụ lục A/B.                  | `ALIGNED (Rev 1.2)` |
+| CF-DEC-048–051  | Hoãn Context Condensation, Chapter Summary/Rollover, abort/skip khi xóa Main Stage, API/SSE và Export.                                                                                                                                | USR-02A/11/13/14, Mục d)/e), mô hình dữ liệu và Phụ lục A/B.                               | `ALIGNED (Rev 1.2)` |
 
 **Phạm vi đã đồng bộ vào CF-SRS-V6 Rev 1.2**
 
@@ -112,66 +112,66 @@ CF-SRS-V6 Rev 1.2 (.docx và .md) đã đối chiếu các quyết định hiệ
 **PoC Gate CF-DEC-038:** `PENDING`. Việc pin SDK/API version và hạng mục triển khai phụ thuộc PoC chờ bằng chứng kiểm thử.  
 **Theo dõi riêng:** CF-OPEN-030/031 `OPEN` ở A-11. CF-OPEN-033 `OPEN` trước public release.
 
-------------------------------------------------------------------------
+---
 
 ## 3. Sổ đăng ký quyết định
 
-| ID         | Quyết định                                                                                                                                                                                                                                                                                                       | Nhóm                                                | Trạng thái         | Ngày       |
-|------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------------------------------------------------|--------------------|------------|
-| CF-DEC-000 | Phân tích, lựa chọn và ghi nhận theo từng quyết định nhỏ                                                                                                                                                                                                                                                         | Governance                                          | CONFIRMED          | 23/11/2026 |
-| CF-DEC-001 | BranOS-00-0 / CF-SRS-V6 là nguồn chuẩn; V4 chỉ tham khảo hình thức                                                                                                                                                                                                                                               | Governance                                          | CONFIRMED          | 23/11/2026 |
-| CF-DEC-002 | Phạm vi V6 tập trung chat văn bản và Project Knowledge Base hình thành từ hội thoại; Platform RAG/tải tài liệu để giai đoạn sau; AST và tác vụ code ngoài phạm vi                                                                                                                                                | Product                                             | CONFIRMED          | 23/11/2026 |
-| CF-DEC-003 | Personal Intelligence và Project Intelligence là hai nguồn cấu hình độc lập; không mặc định Personal Intelligence phải có một Personal RAG riêng                                                                                                                                                                 | Context                                             | CONFIRMED          | 23/11/2026 |
-| CF-DEC-004 | V6 triển khai Gemini; kiến trúc có thể mở rộng Provider. Admin quản lý khóa nền tảng, User quản lý khóa Gemini dùng sinh phản hồi chat                                                                                                                                                                           | AI/Integration                                      | CONFIRMED          | 23/11/2026 |
-| CF-DEC-005 | Không sử dụng danh mục Decision Key/Domain Enum đóng để bao quát mọi chủ đề hội thoại                                                                                                                                                                                                                            | Domain/Data                                         | CONFIRMED          | 23/11/2026 |
-| CF-DEC-006 | Context Box là cơ chế điều hướng đến nguồn hội thoại, không phải kho tri thức và không tự động nạp nội dung vào prompt                                                                                                                                                                                           | Product/Context                                     | CONFIRMED          | 23/11/2026 |
-| CF-DEC-007 | Main và Sub-Branch cùng truy xuất Project Knowledge Base/Source of Truth; nội dung Sub-Branch chưa được người dùng gộp không tự động trở thành tri thức chung                                                                                                                                                    | Product/Memory                                      | CONFIRMED          | 23/11/2026 |
-| CF-DEC-008 | Dùng một PostgreSQL chung; cách ly dữ liệu Project bằng `project_id` và kiểm soát quyền tại Core Backend                                                                                                                                                                                                         | Data/Architecture                                   | CONFIRMED          | 23/11/2026 |
-| CF-DEC-009 | Giữ cấu trúc Project → Conversation → Main Stage                                                                                                                                                                                                                                                                 | Product/Domain                                      | CONFIRMED          | 23/11/2026 |
-| CF-DEC-010 | Cho phép xóa riêng Main Stage sau khi khóa và cô đọng tri thức; bản cô đọng độc lập được giữ trong Project Knowledge Base sau khi xóa Main Stage                                                                                                                                                                 | Lifecycle/Memory                                    | CONFIRMED          | 23/11/2026 |
-| CF-DEC-011 | Cho phép xóa Conversation sau khi khóa các Main Stage, cô đọng riêng từng Main Stage và lưu các bản ghi nhớ được User xác nhận thành tri thức độc lập                                                                                                                                                            | Lifecycle/Memory                                    | CONFIRMED          | 23/11/2026 |
-| CF-DEC-012 | Project Knowledge Base dùng chung trong toàn Project; Main/Conversation chỉ là nguồn gốc tri thức, còn Source of Truth là nguồn chính thức duy nhất xác định quyết định hiện hành                                                                                                                                | Context/Data                                        | CONFIRMED          | 23/11/2026 |
-| CF-DEC-013 | Khi xóa Main Stage/Conversation, tạo và xác nhận bộ tri thức độc lập, sau đó xóa mềm các mục KB gốc; tri thức đã giữ lại tiếp tục dùng chung toàn Project                                                                                                                                                        | Lifecycle/Memory                                    | CONFIRMED          | 23/11/2026 |
-| CF-DEC-014 | Loại bỏ Genesis Block; Rollover vẫn tạo Main Stage mới và Context Compiler tạo ngữ cảnh từ Conversation History, Project KB và Source of Truth                                                                                                                                                                   | Context/Architecture                                | CONFIRMED          | 23/11/2026 |
-| CF-DEC-015 | Khi nguồn hội thoại bị xóa, giữ tombstone tối thiểu để duy trì dấu vết tham chiếu; không giữ nội dung gốc, bảo toàn KB/SoT và nội dung Quote độc lập                                                                                                                                                             | Lifecycle/Navigation                                | CONFIRMED          | 23/11/2026 |
-| CF-DEC-016 | Quy trình xóa Conversation xử lý độc lập từng Main Stage; cho phép thử lại/bỏ qua có cảnh báo; hủy toàn bộ thì mở khóa Conversation, giữ tri thức đã xác nhận và lưu thành công                                                                                                                                  | Lifecycle/Recovery                                  | CONFIRMED          | 23/11/2026 |
-| CF-DEC-017 | Xóa Project theo phương án A: vô hiệu hóa ngay sau xác nhận và dọn vật lý bất đồng bộ toàn bộ dữ liệu thuộc Project; không hỗ trợ khôi phục                                                                                                                                                                      | Lifecycle/Data                                      | CONFIRMED          | 23/11/2026 |
-| CF-DEC-018 | Dùng Hybrid Retrieval cho Project KB: PostgreSQL + pgvector/HNSW + Full-Text Search/GIN, hợp nhất bằng RRF; không dùng Vector Database riêng hoặc Reranker trong V6                                                                                                                                              | Data/Retrieval                                      | CONFIRMED          | 23/11/2026 |
-| CF-DEC-019 | Sử dụng Gemini Embedding 2 (`gemini-embedding-2`) với vector đầu ra 1.536 chiều                                                                                                                                                                                                                                  | Data/Retrieval                                      | CONFIRMED          | 23/11/2026 |
-| CF-DEC-020 | Chia Knowledge Chunk theo cấu trúc và ý nghĩa hội thoại; chia nhỏ dự phòng theo token khi quá dài; giữ nguyên nội dung gốc và metadata nguồn                                                                                                                                                                     | Data/Retrieval                                      | CONFIRMED          | 23/11/2026 |
-| CF-DEC-021 | Tạo/cập nhật Embedding bất đồng bộ bằng PostgreSQL Transactional Outbox và Spring Boot Background Worker; áp dụng idempotency, retry, Index Generation và kiểm tra trạng thái nguồn trước khi lưu vector; không dùng Kafka, RabbitMQ hoặc Redis riêng cho tác vụ này trong V6                                    | Data/Retrieval                                      | CONFIRMED          | 23/11/2026 |
-| CF-DEC-022 | PostgreSQL Full-Text Search tiếng Việt dùng `unaccent` + `simple`, GIN, tìm kiếm cụm từ và trường riêng cho mã định danh/thuật ngữ kỹ thuật                                                                                                                                                                      | Data/Retrieval                                      | CONFIRMED          | 23/11/2026 |
-| CF-DEC-023 | Luôn chạy song song Vector Search và Full-Text Search; chỉ kích hoạt Exact Lookup bổ trợ khi phát hiện mã định danh hoặc thuật ngữ cần tra cứu chính xác                                                                                                                                                         | Retrieval                                           | CONFIRMED          | 23/11/2026 |
-| CF-DEC-024 | Cấu hình candidate khởi đầu cố định: Vector 20, Full-Text 20, Exact Lookup tối đa 10; sau RRF giữ tối đa 20 kết quả; Exact Lookup được bảo toàn thành tập kết quả riêng, chưa mặc định trộn thứ hạng vào RRF                                                                                                     | Retrieval                                           | CONFIRMED          | 23/11/2026 |
-| CF-DEC-025 | Bảo toàn Exact Lookup thành tập riêng; hợp nhất với tập RRF bằng bộ xếp hạng cuối dựa trên tín hiệu xác định ở Backend; khử trùng theo định danh Chunk nhưng giữ metadata các nhánh tìm thấy; không dùng LLM rerank trong V6; Source of Truth giữ thẩm quyền quyết định chính thức                               | Retrieval                                           | CONFIRMED          | 23/11/2026 |
-| CF-DEC-026 | Source of Truth quản lý trạng thái và quan hệ thay thế của quyết định; mặc định truy xuất quyết định hiện hành, chỉ truy xuất quyết định cũ cho mục đích lịch sử/so sánh/giải thích; Project KB giữ lịch sử thảo luận nhưng không ghi đè SoT                                                                     | Retrieval / Source of Truth                         | CONFIRMED          | 23/11/2026 |
-| CF-DEC-027 | Backend áp dụng Relevance Gate và Evidence Sufficiency; hiệu chỉnh ngưỡng bằng bộ dữ liệu đánh giá thực tế; không LLM rerank; SoT được truy xuất riêng theo thẩm quyền; phản hồi theo mức đủ căn cứ, đủ một phần hoặc không đủ căn cứ                                                                            | Retrieval / Answer Grounding                        | CONFIRMED          | 23/11/2026 |
-| CF-DEC-028 | Backend nhận diện mục đích bằng tín hiệu rõ ràng trong câu hỏi kết hợp Conversation Context; dùng kết quả để chọn phạm vi truy xuất; không gọi Gemini riêng để phân loại, không dùng Decision Key/Domain Enum đóng; câu hỏi mơ hồ áp dụng phạm vi an toàn và chỉ hỏi lại khi ảnh hưởng đáng kể đến tính đúng đắn | Retrieval / Context                                 | CONFIRMED          | 23/11/2026 |
-| CF-DEC-029 | Sử dụng Structured Context Package làm cấu trúc dữ liệu trung gian theo từng lượt gọi AI; các nguồn được tổ chức thành khối riêng, bảo toàn nguồn gốc, phạm vi và trạng thái tương ứng; không tạo kho lưu trữ hoặc bộ nhớ mới                                                                                    | Context / Architecture                              | CONFIRMED          | 23/11/2026 |
-| CF-DEC-030 | Tách độc lập Instruction Precedence và Source Authority; xác định thứ tự ưu tiên chỉ dẫn, thẩm quyền theo chức năng của từng nguồn, kiểm tra cấu trúc/metadata tại Backend và giữ độc lập hai công tắc trí thông minh                                                                                            | Context / Governance                                | CONFIRMED          | 23/11/2026 |
-| CF-DEC-031 | Chọn Conversation History theo cấu trúc và mức độ liên quan trong cùng tuyến Main tổ tiên; giữ ngữ cảnh Main/Sub-Branch đang hoạt động, loại nguồn không khả dụng/không thuộc tuyến kế thừa, khử trùng với Project KB và giữ KB/SoT độc lập toàn Project                                                         | Context / History                                   | CONFIRMED          | 23/11/2026 |
-| CF-DEC-032 | Phân loại và áp dụng Personal/Project Intelligence: Project Rule gồm MANDATORY/OVERRIDABLE; Project Information là thông tin nền theo công tắc tổng; Project Skill có thể ngoại lệ; priority chỉ áp dụng trong cùng nhóm; thay đổi cấu hình qua màn hình có thẩm quyền                                           | Context / Governance                                | CONFIRMED          | 24/11/2026 |
-| CF-DEC-033 | `@Main` tham chiếu Main Stage còn khả dụng trong cùng Conversation; yêu cầu chọn rõ Main/Chapter/Turn; giữ metadata thay vì sao chép nội dung; kiểm tra quyền/vòng đời tại thời điểm gửi; đóng gói riêng trong `EXPLICIT_REFERENCE`                                                                              | Context / Explicit Reference                        | CONFIRMED          | 24/11/2026 |
-| CF-DEC-034 | Quote-to-Prompt được trích từ nguồn còn khả dụng trong cùng Project; Backend xác thực quyền, phạm vi Project và tính toàn vẹn Quote tại thời điểm gửi; bảo toàn Turn hội thoại đang hoạt động khi khử trùng lặp                                                                                                  | Context / Explicit Reference / Authorization        | CONFIRMED          | 24/11/2026 |
-| CF-DEC-035 | Quote Block từ Sub-Branch chưa gộp được giữ nguyên trong Turn nhưng loại khỏi tự động lập chỉ mục KB; Main content thông thường vẫn tự động vào KB; Promote cần xác nhận riêng; hỗ trợ nhiều Quote Block và chuyển thành văn bản thường khi chỉnh sửa                                                            | Context / Explicit Reference / Project KB Lifecycle | CONFIRMED          | 24/11/2026 |
-| CF-DEC-036 | Chốt cấu trúc logic Prompt A–E, tích hợp Intent Context/Evidence Sufficiency và xử lý xung đột; Provider Adapter ánh xạ theo API/Provider ở A-11, bảo toàn Instruction Precedence, Source Authority và ranh giới chỉ dẫn/dữ liệu                                                                                 | Context / Prompt / Governance                       | CONFIRMED          | 24/11/2026 |
-| CF-DEC-037 | Model sinh văn bản mặc định `gemini-3.8-flash`; cấu hình model theo nhóm tác vụ; kiểm soát 429, fallback tường minh và cảnh báo dữ liệu Free Tier                                                                                                                                                                | AI/Integration                                      | CONFIRMED          | 24/11/2026 |
-| CF-DEC-038 | Interactions API + `google-genai`, Stateless `store=false`, native step replay, Client Factory theo request và Token Usage. PoC Gate `PENDING`. Context Condensation theo CF-DEC-048. | AI/Integration | CONFIRMED | 24/11/2026 |
-| CF-DEC-039 | Strict Credential Ownership: User Credential chỉ dùng Chat; Platform Credential dùng Project KB Embedding/Condensation theo phạm vi V6; tách Task Model Registry khỏi Credential Resolver; không fallback chéo; quota/tier theo Google Cloud Project; disclosure và vòng đời khóa                                | AI/Integration / Governance                         | CONFIRMED          | 24/11/2026 |
-| CF-DEC-040 | Chain riêng theo Main Stage/Sub-Branch, allowlist B/Quote lịch sử/native steps và biên dịch lại ngữ cảnh động mỗi request. | AI/Continuity | CONFIRMED | 24/11/2026 |
-| CF-DEC-041 | Vòng đời epoch và purge khi xóa nguồn, hai epoch độc lập khi tách Turn, xử lý Credential Version và kết quả đến muộn. | AI/Continuity / Lifecycle | CONFIRMED | 24/11/2026 |
-| CF-DEC-042 | Core độc quyền PostgreSQL, cả hai tác vụ Embedding qua FastAPI, phân loại hard quota/cấu hình/rate limit và phục hồi Outbox. | AI/Integration / Data Lifecycle | CONFIRMED | 24/11/2026 |
-| CF-DEC-043 | AI Usage Attribution Metadata; Core sở hữu Attribution Context/Usage Record, data minimization sang FastAPI, lifecycle và idempotency theo Provider Call                                                                                                                                                         | AI/Integration / Usage Governance                   | CONFIRMED          | 24/11/2026 |
-| CF-DEC-044 | Effective Privacy Tier theo mọi Provider Call, disclosure trước dispatch và cảnh báo khi User Paid dùng cùng Platform Free/Unknown. | AI/Integration / Privacy | CONFIRMED | 24/11/2026 |
-| CF-DEC-045 | Core sở hữu Credential, FastAPI chỉ sử dụng theo request, envelope encryption và xử lý riêng remove/revoke với xoay khóa hợp lệ. | AI/Integration / Credential Security | CONFIRMED | 24/11/2026 |
-| CF-DEC-046 | Trạng thái suy giảm truy xuất tới Prompt E và UI. Tách chậm đồng bộ Outbox thông thường khỏi thiếu index do blocked/failed/rebuild. | Retrieval / Prompt / UI | CONFIRMED | 24/11/2026 |
-| CF-DEC-047 | Cherry-pick nguyên văn không gọi AI, AI Condense lưu Note đã duyệt vào KB và ánh xạ tác vụ Chapter sang Platform Credential. | AI/Integration / Project KB | CONFIRMED | 24/11/2026 |
-| CF-DEC-048 | Context Condensation DEFERRED — Post-V6. Chốt xử lý vượt ngân sách, Rollover và điều kiện tái sử dụng Chapter Summary. | Context / Prompt | CONFIRMED | 24/11/2026 |
-| CF-DEC-049 | Abort/unlock khi lỗi, từ chối hoặc hủy. User có thể chọn SKIP có cảnh báo trước xác nhận xóa Main Stage độc lập. | Lifecycle / Recovery | CONFIRMED | 24/11/2026 |
-| CF-DEC-050 | API tạo request idempotent và SSE nối lại được. Tách Browser SSE khỏi hủy upstream. SSE có privacy tier và gợi ý Rollover. | API / Integration | CONFIRMED | 24/11/2026 |
-| CF-DEC-051 | Xuất Markdown/JSON tách Project KB và SoT. Chặn Export mới khi Project DELETING, dọn file server và loại Genesis Block. | Export / Data | CONFIRMED | 24/11/2026 |
+| ID         | Quyết định                                                                                                                                                                                                                                                                                                       | Nhóm                                                | Trạng thái | Ngày       |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- | ---------- | ---------- |
+| CF-DEC-000 | Phân tích, lựa chọn và ghi nhận theo từng quyết định nhỏ                                                                                                                                                                                                                                                         | Governance                                          | CONFIRMED  | 23/11/2026 |
+| CF-DEC-001 | BranOS-00-0 / CF-SRS-V6 là nguồn chuẩn; V4 chỉ tham khảo hình thức                                                                                                                                                                                                                                               | Governance                                          | CONFIRMED  | 23/11/2026 |
+| CF-DEC-002 | Phạm vi V6 tập trung chat văn bản và Project Knowledge Base hình thành từ hội thoại; Platform RAG/tải tài liệu để giai đoạn sau; AST và tác vụ code ngoài phạm vi                                                                                                                                                | Product                                             | CONFIRMED  | 23/11/2026 |
+| CF-DEC-003 | Personal Intelligence và Project Intelligence là hai nguồn cấu hình độc lập; không mặc định Personal Intelligence phải có một Personal RAG riêng                                                                                                                                                                 | Context                                             | CONFIRMED  | 23/11/2026 |
+| CF-DEC-004 | V6 triển khai Gemini; kiến trúc có thể mở rộng Provider. Admin quản lý khóa nền tảng, User quản lý khóa Gemini dùng sinh phản hồi chat                                                                                                                                                                           | AI/Integration                                      | CONFIRMED  | 23/11/2026 |
+| CF-DEC-005 | Không sử dụng danh mục Decision Key/Domain Enum đóng để bao quát mọi chủ đề hội thoại                                                                                                                                                                                                                            | Domain/Data                                         | CONFIRMED  | 23/11/2026 |
+| CF-DEC-006 | Context Box là cơ chế điều hướng đến nguồn hội thoại, không phải kho tri thức và không tự động nạp nội dung vào prompt                                                                                                                                                                                           | Product/Context                                     | CONFIRMED  | 23/11/2026 |
+| CF-DEC-007 | Main và Sub-Branch cùng truy xuất Project Knowledge Base/Source of Truth; nội dung Sub-Branch chưa được người dùng gộp không tự động trở thành tri thức chung                                                                                                                                                    | Product/Memory                                      | CONFIRMED  | 23/11/2026 |
+| CF-DEC-008 | Dùng một PostgreSQL chung; cách ly dữ liệu Project bằng `project_id` và kiểm soát quyền tại Core Backend                                                                                                                                                                                                         | Data/Architecture                                   | CONFIRMED  | 23/11/2026 |
+| CF-DEC-009 | Giữ cấu trúc Project → Conversation → Main Stage                                                                                                                                                                                                                                                                 | Product/Domain                                      | CONFIRMED  | 23/11/2026 |
+| CF-DEC-010 | Cho phép xóa riêng Main Stage sau khi khóa và cô đọng tri thức; bản cô đọng độc lập được giữ trong Project Knowledge Base sau khi xóa Main Stage                                                                                                                                                                 | Lifecycle/Memory                                    | CONFIRMED  | 23/11/2026 |
+| CF-DEC-011 | Cho phép xóa Conversation sau khi khóa các Main Stage, cô đọng riêng từng Main Stage và lưu các bản ghi nhớ được User xác nhận thành tri thức độc lập                                                                                                                                                            | Lifecycle/Memory                                    | CONFIRMED  | 23/11/2026 |
+| CF-DEC-012 | Project Knowledge Base dùng chung trong toàn Project; Main/Conversation chỉ là nguồn gốc tri thức, còn Source of Truth là nguồn chính thức duy nhất xác định quyết định hiện hành                                                                                                                                | Context/Data                                        | CONFIRMED  | 23/11/2026 |
+| CF-DEC-013 | Khi xóa Main Stage/Conversation, tạo và xác nhận bộ tri thức độc lập, sau đó xóa mềm các mục KB gốc; tri thức đã giữ lại tiếp tục dùng chung toàn Project                                                                                                                                                        | Lifecycle/Memory                                    | CONFIRMED  | 23/11/2026 |
+| CF-DEC-014 | Loại bỏ Genesis Block; Rollover vẫn tạo Main Stage mới và Context Compiler tạo ngữ cảnh từ Conversation History, Project KB và Source of Truth                                                                                                                                                                   | Context/Architecture                                | CONFIRMED  | 23/11/2026 |
+| CF-DEC-015 | Khi nguồn hội thoại bị xóa, giữ tombstone tối thiểu để duy trì dấu vết tham chiếu; không giữ nội dung gốc, bảo toàn KB/SoT và nội dung Quote độc lập                                                                                                                                                             | Lifecycle/Navigation                                | CONFIRMED  | 23/11/2026 |
+| CF-DEC-016 | Quy trình xóa Conversation xử lý độc lập từng Main Stage; cho phép thử lại/bỏ qua có cảnh báo; hủy toàn bộ thì mở khóa Conversation, giữ tri thức đã xác nhận và lưu thành công                                                                                                                                  | Lifecycle/Recovery                                  | CONFIRMED  | 23/11/2026 |
+| CF-DEC-017 | Xóa Project theo phương án A: vô hiệu hóa ngay sau xác nhận và dọn vật lý bất đồng bộ toàn bộ dữ liệu thuộc Project; không hỗ trợ khôi phục                                                                                                                                                                      | Lifecycle/Data                                      | CONFIRMED  | 23/11/2026 |
+| CF-DEC-018 | Dùng Hybrid Retrieval cho Project KB: PostgreSQL + pgvector/HNSW + Full-Text Search/GIN, hợp nhất bằng RRF; không dùng Vector Database riêng hoặc Reranker trong V6                                                                                                                                              | Data/Retrieval                                      | CONFIRMED  | 23/11/2026 |
+| CF-DEC-019 | Sử dụng Gemini Embedding 2 (`gemini-embedding-2`) với vector đầu ra 1.536 chiều                                                                                                                                                                                                                                  | Data/Retrieval                                      | CONFIRMED  | 23/11/2026 |
+| CF-DEC-020 | Chia Knowledge Chunk theo cấu trúc và ý nghĩa hội thoại; chia nhỏ dự phòng theo token khi quá dài; giữ nguyên nội dung gốc và metadata nguồn                                                                                                                                                                     | Data/Retrieval                                      | CONFIRMED  | 23/11/2026 |
+| CF-DEC-021 | Tạo/cập nhật Embedding bất đồng bộ bằng PostgreSQL Transactional Outbox và Spring Boot Background Worker; áp dụng idempotency, retry, Index Generation và kiểm tra trạng thái nguồn trước khi lưu vector; không dùng Kafka, RabbitMQ hoặc Redis riêng cho tác vụ này trong V6                                    | Data/Retrieval                                      | CONFIRMED  | 23/11/2026 |
+| CF-DEC-022 | PostgreSQL Full-Text Search tiếng Việt dùng `unaccent` + `simple`, GIN, tìm kiếm cụm từ và trường riêng cho mã định danh/thuật ngữ kỹ thuật                                                                                                                                                                      | Data/Retrieval                                      | CONFIRMED  | 23/11/2026 |
+| CF-DEC-023 | Luôn chạy song song Vector Search và Full-Text Search; chỉ kích hoạt Exact Lookup bổ trợ khi phát hiện mã định danh hoặc thuật ngữ cần tra cứu chính xác                                                                                                                                                         | Retrieval                                           | CONFIRMED  | 23/11/2026 |
+| CF-DEC-024 | Cấu hình candidate khởi đầu cố định: Vector 20, Full-Text 20, Exact Lookup tối đa 10; sau RRF giữ tối đa 20 kết quả; Exact Lookup được bảo toàn thành tập kết quả riêng, chưa mặc định trộn thứ hạng vào RRF                                                                                                     | Retrieval                                           | CONFIRMED  | 23/11/2026 |
+| CF-DEC-025 | Bảo toàn Exact Lookup thành tập riêng; hợp nhất với tập RRF bằng bộ xếp hạng cuối dựa trên tín hiệu xác định ở Backend; khử trùng theo định danh Chunk nhưng giữ metadata các nhánh tìm thấy; không dùng LLM rerank trong V6; Source of Truth giữ thẩm quyền quyết định chính thức                               | Retrieval                                           | CONFIRMED  | 23/11/2026 |
+| CF-DEC-026 | Source of Truth quản lý trạng thái và quan hệ thay thế của quyết định; mặc định truy xuất quyết định hiện hành, chỉ truy xuất quyết định cũ cho mục đích lịch sử/so sánh/giải thích; Project KB giữ lịch sử thảo luận nhưng không ghi đè SoT                                                                     | Retrieval / Source of Truth                         | CONFIRMED  | 23/11/2026 |
+| CF-DEC-027 | Backend áp dụng Relevance Gate và Evidence Sufficiency; hiệu chỉnh ngưỡng bằng bộ dữ liệu đánh giá thực tế; không LLM rerank; SoT được truy xuất riêng theo thẩm quyền; phản hồi theo mức đủ căn cứ, đủ một phần hoặc không đủ căn cứ                                                                            | Retrieval / Answer Grounding                        | CONFIRMED  | 23/11/2026 |
+| CF-DEC-028 | Backend nhận diện mục đích bằng tín hiệu rõ ràng trong câu hỏi kết hợp Conversation Context; dùng kết quả để chọn phạm vi truy xuất; không gọi Gemini riêng để phân loại, không dùng Decision Key/Domain Enum đóng; câu hỏi mơ hồ áp dụng phạm vi an toàn và chỉ hỏi lại khi ảnh hưởng đáng kể đến tính đúng đắn | Retrieval / Context                                 | CONFIRMED  | 23/11/2026 |
+| CF-DEC-029 | Sử dụng Structured Context Package làm cấu trúc dữ liệu trung gian theo từng lượt gọi AI; các nguồn được tổ chức thành khối riêng, bảo toàn nguồn gốc, phạm vi và trạng thái tương ứng; không tạo kho lưu trữ hoặc bộ nhớ mới                                                                                    | Context / Architecture                              | CONFIRMED  | 23/11/2026 |
+| CF-DEC-030 | Tách độc lập Instruction Precedence và Source Authority; xác định thứ tự ưu tiên chỉ dẫn, thẩm quyền theo chức năng của từng nguồn, kiểm tra cấu trúc/metadata tại Backend và giữ độc lập hai công tắc trí thông minh                                                                                            | Context / Governance                                | CONFIRMED  | 23/11/2026 |
+| CF-DEC-031 | Chọn Conversation History theo cấu trúc và mức độ liên quan trong cùng tuyến Main tổ tiên; giữ ngữ cảnh Main/Sub-Branch đang hoạt động, loại nguồn không khả dụng/không thuộc tuyến kế thừa, khử trùng với Project KB và giữ KB/SoT độc lập toàn Project                                                         | Context / History                                   | CONFIRMED  | 23/11/2026 |
+| CF-DEC-032 | Phân loại và áp dụng Personal/Project Intelligence: Project Rule gồm MANDATORY/OVERRIDABLE; Project Information là thông tin nền theo công tắc tổng; Project Skill có thể ngoại lệ; priority chỉ áp dụng trong cùng nhóm; thay đổi cấu hình qua màn hình có thẩm quyền                                           | Context / Governance                                | CONFIRMED  | 24/11/2026 |
+| CF-DEC-033 | `@Main` tham chiếu Main Stage còn khả dụng trong cùng Conversation; yêu cầu chọn rõ Main/Chapter/Turn; giữ metadata thay vì sao chép nội dung; kiểm tra quyền/vòng đời tại thời điểm gửi; đóng gói riêng trong `EXPLICIT_REFERENCE`                                                                              | Context / Explicit Reference                        | CONFIRMED  | 24/11/2026 |
+| CF-DEC-034 | Quote-to-Prompt được trích từ nguồn còn khả dụng trong cùng Project; Backend xác thực quyền, phạm vi Project và tính toàn vẹn Quote tại thời điểm gửi; bảo toàn Turn hội thoại đang hoạt động khi khử trùng lặp                                                                                                  | Context / Explicit Reference / Authorization        | CONFIRMED  | 24/11/2026 |
+| CF-DEC-035 | Quote Block từ Sub-Branch chưa gộp được giữ nguyên trong Turn nhưng loại khỏi tự động lập chỉ mục KB; Main content thông thường vẫn tự động vào KB; Promote cần xác nhận riêng; hỗ trợ nhiều Quote Block và chuyển thành văn bản thường khi chỉnh sửa                                                            | Context / Explicit Reference / Project KB Lifecycle | CONFIRMED  | 24/11/2026 |
+| CF-DEC-036 | Chốt cấu trúc logic Prompt A–E, tích hợp Intent Context/Evidence Sufficiency và xử lý xung đột; Provider Adapter ánh xạ theo API/Provider ở A-11, bảo toàn Instruction Precedence, Source Authority và ranh giới chỉ dẫn/dữ liệu                                                                                 | Context / Prompt / Governance                       | CONFIRMED  | 24/11/2026 |
+| CF-DEC-037 | Model sinh văn bản mặc định `gemini-3.8-flash`; cấu hình model theo nhóm tác vụ; kiểm soát 429, fallback tường minh và cảnh báo dữ liệu Free Tier                                                                                                                                                                | AI/Integration                                      | CONFIRMED  | 24/11/2026 |
+| CF-DEC-038 | Interactions API + `google-genai`, Stateless `store=false`, native step replay, Client Factory theo request và Token Usage. PoC Gate `PENDING`. Context Condensation theo CF-DEC-048.                                                                                                                            | AI/Integration                                      | CONFIRMED  | 24/11/2026 |
+| CF-DEC-039 | Strict Credential Ownership: User Credential chỉ dùng Chat; Platform Credential dùng Project KB Embedding/Condensation theo phạm vi V6; tách Task Model Registry khỏi Credential Resolver; không fallback chéo; quota/tier theo Google Cloud Project; disclosure và vòng đời khóa                                | AI/Integration / Governance                         | CONFIRMED  | 24/11/2026 |
+| CF-DEC-040 | Chain riêng theo Main Stage/Sub-Branch, allowlist B/Quote lịch sử/native steps và biên dịch lại ngữ cảnh động mỗi request.                                                                                                                                                                                       | AI/Continuity                                       | CONFIRMED  | 24/11/2026 |
+| CF-DEC-041 | Vòng đời epoch và purge khi xóa nguồn, hai epoch độc lập khi tách Turn, xử lý Credential Version và kết quả đến muộn.                                                                                                                                                                                            | AI/Continuity / Lifecycle                           | CONFIRMED  | 24/11/2026 |
+| CF-DEC-042 | Core độc quyền PostgreSQL, cả hai tác vụ Embedding qua FastAPI, phân loại hard quota/cấu hình/rate limit và phục hồi Outbox.                                                                                                                                                                                     | AI/Integration / Data Lifecycle                     | CONFIRMED  | 24/11/2026 |
+| CF-DEC-043 | AI Usage Attribution Metadata; Core sở hữu Attribution Context/Usage Record, data minimization sang FastAPI, lifecycle và idempotency theo Provider Call                                                                                                                                                         | AI/Integration / Usage Governance                   | CONFIRMED  | 24/11/2026 |
+| CF-DEC-044 | Effective Privacy Tier theo mọi Provider Call, disclosure trước dispatch và cảnh báo khi User Paid dùng cùng Platform Free/Unknown.                                                                                                                                                                              | AI/Integration / Privacy                            | CONFIRMED  | 24/11/2026 |
+| CF-DEC-045 | Core sở hữu Credential, FastAPI chỉ sử dụng theo request, envelope encryption và xử lý riêng remove/revoke với xoay khóa hợp lệ.                                                                                                                                                                                 | AI/Integration / Credential Security                | CONFIRMED  | 24/11/2026 |
+| CF-DEC-046 | Trạng thái suy giảm truy xuất tới Prompt E và UI. Tách chậm đồng bộ Outbox thông thường khỏi thiếu index do blocked/failed/rebuild.                                                                                                                                                                              | Retrieval / Prompt / UI                             | CONFIRMED  | 24/11/2026 |
+| CF-DEC-047 | Cherry-pick nguyên văn không gọi AI, AI Condense lưu Note đã duyệt vào KB và ánh xạ tác vụ Chapter sang Platform Credential.                                                                                                                                                                                     | AI/Integration / Project KB                         | CONFIRMED  | 24/11/2026 |
+| CF-DEC-048 | Context Condensation DEFERRED — Post-V6. Chốt xử lý vượt ngân sách, Rollover và điều kiện tái sử dụng Chapter Summary.                                                                                                                                                                                           | Context / Prompt                                    | CONFIRMED  | 24/11/2026 |
+| CF-DEC-049 | Abort/unlock khi lỗi, từ chối hoặc hủy. User có thể chọn SKIP có cảnh báo trước xác nhận xóa Main Stage độc lập.                                                                                                                                                                                                 | Lifecycle / Recovery                                | CONFIRMED  | 24/11/2026 |
+| CF-DEC-050 | API tạo request idempotent và SSE nối lại được. Tách Browser SSE khỏi hủy upstream. SSE có privacy tier và gợi ý Rollover.                                                                                                                                                                                       | API / Integration                                   | CONFIRMED  | 24/11/2026 |
+| CF-DEC-051 | Xuất Markdown/JSON tách Project KB và SoT. Chặn Export mới khi Project DELETING, dọn file server và loại Genesis Block.                                                                                                                                                                                          | Export / Data                                       | CONFIRMED  | 24/11/2026 |
 
-------------------------------------------------------------------------
+---
 
 ## 4. Quyết định đã xác nhận
 
@@ -196,7 +196,7 @@ CF-SRS-V6 Rev 1.2 (.docx và .md) đã đối chiếu các quyết định hiệ
 #### Phương án đã loại
 
 | Phương án                    | Lý do loại                                                                                               |
-|------------------------------|----------------------------------------------------------------------------------------------------------|
+| ---------------------------- | -------------------------------------------------------------------------------------------------------- |
 | Một schema cho mỗi Project   | Tăng độ phức tạp tạo/xóa schema, migration và vận hành mà không tạo lợi ích cần thiết cho V6.            |
 | Một database cho mỗi Project | Tăng đáng kể chi phí kết nối, migration, backup, quản trị và đồng bộ; không tương xứng nhu cầu hiện tại. |
 
@@ -223,7 +223,7 @@ Quyết định này chốt cách tổ chức lưu trữ vật lý ở mức dat
 #### Hệ quả kiến trúc
 
 | Thành phần             | Trách nhiệm / hệ quả                                                                              |
-|------------------------|---------------------------------------------------------------------------------------------------|
+| ---------------------- | ------------------------------------------------------------------------------------------------- |
 | Project                | Chủ sở hữu các Conversation, Project Knowledge Base và Source of Truth.                           |
 | Conversation           | Đơn vị gom nhóm một tuyến công việc có lịch sử độc lập.                                           |
 | Main Stage             | Chặng làm việc chính nằm trong đúng một Conversation.                                             |
@@ -237,7 +237,7 @@ Quyết định này chốt cách tổ chức lưu trữ vật lý ở mức dat
 
 #### Các quan hệ logic
 
-``` text
+```text
 User
  └── Project
       ├── Conversation A
@@ -257,7 +257,7 @@ User
 #### Các phương án đã loại
 
 | Phương án                                                   | Lý do loại                                                                                                                      |
-|-------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------|
+| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
 | Bỏ Conversation, để Project chứa trực tiếp nhiều Main Stage | Làm mất ranh giới lịch sử giữa các chủ đề công việc; thay đổi mô hình dữ liệu, điều hướng và phạm vi tham chiếu `@Main` của V6. |
 
 ### CF-DEC-010 — Xóa riêng Main Stage và bảo toàn tri thức đã cô đọng
@@ -286,7 +286,7 @@ User
 
 Các nội dung trên phải được chốt trong thiết kế vòng đời dữ liệu; không được tự suy diễn từ quyết định cho phép xóa Main Stage.
 
-------------------------------------------------------------------------
+---
 
 ## 5. Các quyết định đã xác nhận — CF-DEC-011 và CF-DEC-012
 
@@ -315,7 +315,7 @@ Các nội dung trên phải được chốt trong thiết kế vòng đời d�
 #### 5.2. Ranh giới dữ liệu
 
 | Dữ liệu                                          | Hành vi theo CF-DEC-011                                                                             |
-|--------------------------------------------------|-----------------------------------------------------------------------------------------------------|
+| ------------------------------------------------ | --------------------------------------------------------------------------------------------------- |
 | Conversation                                     | Bị xóa khỏi không gian làm việc sau khi hoàn tất quy trình xác nhận.                                |
 | Main Stage thuộc Conversation                    | Được khóa trong giai đoạn chuẩn bị; sau đó bị xóa cùng Conversation.                                |
 | Chapter, Turn và Sub-Branch                      | Thuộc cây hội thoại bị xóa; không tự động chuyển thành tri thức Project.                            |
@@ -329,7 +329,7 @@ Các nội dung trên phải được chốt trong thiết kế vòng đời d�
 #### 5.3. Hệ quả kiến trúc
 
 | Thành phần                         | Hệ quả                                                                                                                                   |
-|------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------|
+| ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
 | Web Workspace                      | Có luồng xem trước tác động, khóa nội dung, xem/chỉnh sửa bản cô đọng và xác nhận xóa.                                                   |
 | Core Backend                       | Kiểm tra quyền sở hữu; xác định toàn bộ cây dữ liệu; điều phối trạng thái khóa, lưu bản ghi nhớ và xóa Conversation.                     |
 | AI Service                         | Nhận yêu cầu cô đọng theo từng Main Stage; không tự ghi Project Knowledge Base hoặc Source of Truth nếu chưa có xác nhận hợp lệ từ Core. |
@@ -348,7 +348,7 @@ Các nội dung trên phải được chốt trong thiết kế vòng đời d�
 
 Các nội dung này được tách thành vấn đề mở ở các mục tiếp theo. Không suy diễn chúng thành hành vi đã xác nhận.
 
-------------------------------------------------------------------------
+---
 
 ### CF-DEC-012 — Project Knowledge Base dùng chung và Source of Truth là nguồn quyết định chính thức duy nhất
 
@@ -372,7 +372,7 @@ Các nội dung này được tách thành vấn đề mở ở các mục tiế
 
 #### Hợp đồng truy xuất ở mức kiến trúc
 
-``` text
+```text
 Câu hỏi của User
       |
       v
@@ -396,7 +396,7 @@ Kết hợp với lịch sử Conversation hiện tại
 #### Hệ quả kiến trúc
 
 | Thành phần             | Quy tắc                                                                                                                              |
-|------------------------|--------------------------------------------------------------------------------------------------------------------------------------|
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
 | Project Knowledge Base | Một kho dùng chung ở cấp Project; không phân kho theo Conversation/Main.                                                             |
 | Metadata nguồn         | Ghi nhận nguồn gốc để truy vết và quản lý vòng đời; không phải khóa phân vùng truy xuất theo Main.                                   |
 | Retrieval              | Tìm trên các mục KB còn khả dụng của toàn Project; sau đó đánh giá mức độ liên quan với câu hỏi và Conversation hiện tại.            |
@@ -408,7 +408,7 @@ Kết hợp với lịch sử Conversation hiện tại
 
 CF-DEC-012 chốt phạm vi chia sẻ và vai trò của hai nguồn tri thức. Quyết định này không chốt thuật toán embedding, chunking, hybrid search, reranking, số lượng kết quả truy xuất hoặc cấu trúc bảng vật lý cuối cùng.
 
-------------------------------------------------------------------------
+---
 
 ### CF-DEC-013 — Xóa mềm mục KB gốc sau khi xác nhận bộ tri thức cô đọng
 
@@ -435,7 +435,7 @@ CF-DEC-012 chốt phạm vi chia sẻ và vai trò của hai nguồn tri thức.
 
 #### Trình tự bắt buộc
 
-``` text
+```text
 User yêu cầu xóa Main Stage/Conversation
                 |
                 v
@@ -466,7 +466,7 @@ Tiếp tục quy trình xóa Main Stage/Conversation
 #### Hệ quả kiến trúc
 
 | Thành phần             | Quy tắc                                                                                                              |
-|------------------------|----------------------------------------------------------------------------------------------------------------------|
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------- |
 | Gemini                 | Cô đọng thành nhiều đơn vị tri thức độc lập; không tự xác nhận thay người dùng.                                      |
 | Web Workspace          | Cho phép xem, chỉnh sửa và xác nhận bộ tri thức trước khi xóa mềm mục gốc.                                           |
 | Core Backend           | Điều phối đúng thứ tự lưu tri thức mới, xác nhận lưu thành công rồi mới vô hiệu hóa mục gốc.                         |
@@ -478,7 +478,7 @@ Tiếp tục quy trình xóa Main Stage/Conversation
 
 CF-DEC-013 không chốt thời hạn lưu dữ liệu xóa mềm, cơ chế khôi phục, thời điểm xóa vật lý, schema cơ sở dữ liệu, thuật toán cô đọng, embedding hoặc chiến lược dọn chỉ mục. Hành vi khi Gemini thất bại, người dùng từ chối nội dung cô đọng hoặc hủy thao tác thuộc CF-OPEN-022.
 
-------------------------------------------------------------------------
+---
 
 ## 6. Vấn đề đã giải quyết — CF-OPEN-020
 
@@ -496,7 +496,7 @@ Tri thức cô đọng đã xác nhận tiếp tục được truy xuất xuyên
 
 Chi tiết ràng buộc, trình tự và hệ quả kiến trúc được ghi tại **CF-DEC-013**.
 
-------------------------------------------------------------------------
+---
 
 ## 7. Quyết định đã xác nhận — CF-DEC-014
 
@@ -524,7 +524,7 @@ Chi tiết ràng buộc, trình tự và hệ quả kiến trúc được ghi t�
 #### Hệ quả kiến trúc
 
 | Thành phần             | Trách nhiệm sau quyết định                                                                                        |
-|------------------------|-------------------------------------------------------------------------------------------------------------------|
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------- |
 | Rollover               | Tạo Main Stage mới trong Conversation; không sinh Genesis Block.                                                  |
 | Main Stage mới         | Bắt đầu với lịch sử riêng của chặng mới; không nhận bản Genesis Block.                                            |
 | Conversation History   | Lưu lịch sử bền vững và cung cấp dữ liệu hội thoại để Context Compiler lựa chọn phần liên quan.                   |
@@ -535,7 +535,7 @@ Chi tiết ràng buộc, trình tự và hệ quả kiến trúc được ghi t�
 
 #### Luồng Rollover sau thay đổi
 
-``` text
+```text
 Người dùng yêu cầu Rollover
           |
           v
@@ -569,7 +569,7 @@ Gọi Gemini API và lưu Turn mới
 - Chi tiết schema, API và thuật toán của Context Compiler.
 - Có cung cấp một bản tóm tắt công việc tùy chọn cho người dùng hay không. Nếu có, bản này chỉ là tiện ích hiển thị/tham khảo, không phải Genesis Block, không thay thế KB/SoT và không tự động trở thành nguồn ngữ cảnh có thẩm quyền.
 
-------------------------------------------------------------------------
+---
 
 ## 8. Vấn đề đã giải quyết — CF-OPEN-021
 
@@ -607,7 +607,7 @@ Các thành phần còn cần xử lý khi nguồn hội thoại bị xóa:
 #### 8.3. Phân biệt dữ liệu và tham chiếu
 
 | Đối tượng                                            | Bản chất                                         | Hướng xử lý cần chốt                                                                    |
-|------------------------------------------------------|--------------------------------------------------|-----------------------------------------------------------------------------------------|
+| ---------------------------------------------------- | ------------------------------------------------ | --------------------------------------------------------------------------------------- |
 | Context Box item trỏ đến Turn đã xóa                 | Mục điều hướng đến nguồn không còn tồn tại       | Không còn khả năng nhảy đến Turn; chốt trạng thái hiển thị và phần xem trước.           |
 | Lựa chọn `@Main` trỏ đến Main Stage đã xóa           | Tham chiếu động để chọn nguồn                    | Không cho chọn nguồn đã xóa; tham chiếu đã lưu phải thể hiện trạng thái không khả dụng. |
 | Liên kết Dual-Pane đã lưu đến Main Stage/Turn đã xóa | Tham chiếu đến nguồn không còn khả dụng          | Không mở nội dung gốc; hiển thị trạng thái thay thế rõ ràng.                            |
@@ -705,7 +705,7 @@ CF-OPEN-021 không quyết định:
 
 CF-DEC-015 không chốt thời hạn lưu tombstone, cơ chế xóa vật lý tombstone, quy trình khôi phục Main Stage/Conversation đã xóa hoặc quy trình bổ sung/thay thế căn cứ cho quyết định trong Source of Truth. Các nội dung này cần được xử lý bằng quyết định riêng nếu thuộc phạm vi V6.
 
-------------------------------------------------------------------------
+---
 
 ## 9. Vấn đề đã giải quyết — CF-OPEN-022
 
@@ -741,7 +741,7 @@ CF-DEC-015 không chốt thời hạn lưu tombstone, cơ chế xóa vật lý t
 
 #### 9.2. Luồng xử lý bắt buộc
 
-``` text
+```text
 User yêu cầu xóa Conversation
               |
               v
@@ -795,7 +795,7 @@ SAVED                                  |
 #### 9.3. Hệ quả kiến trúc
 
 | Thành phần             | Trách nhiệm/ràng buộc                                                                                                                                                             |
-|------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Web Workspace          | Hiển thị trạng thái từng Main Stage; cho phép xem, chỉnh sửa, xác nhận, thử lại hoặc bỏ qua; yêu cầu xác nhận xóa cuối cùng.                                                      |
 | Core Backend           | Điều phối trạng thái theo từng Main Stage; khóa/mở khóa Conversation; chỉ bắt đầu xóa sau xác nhận cuối cùng; bảo đảm thao tác lặp không tạo bản ghi tri thức trùng ngoài ý muốn. |
 | Gemini Integration     | Tạo bản cô đọng; lỗi gọi AI không được làm thay đổi trạng thái dữ liệu đã lưu.                                                                                                    |
@@ -814,7 +814,7 @@ CF-DEC-016 chốt cách xử lý độc lập theo Main Stage, thử lại/bỏ 
 - Giới hạn số lần thử lại hoặc chính sách tự động thử lại.
 - Cơ chế xử lý lỗi xảy ra giữa chừng trong giai đoạn thực hiện xóa cuối cùng; cần được đặc tả ở thiết kế giao dịch và tính nhất quán dữ liệu.
 
-------------------------------------------------------------------------
+---
 
 ## 10. Quyết định đã xác nhận — CF-DEC-017
 
@@ -852,7 +852,7 @@ CF-DEC-016 chốt cách xử lý độc lập theo Main Stage, thử lại/bỏ 
 
 #### 10.2. Luồng xử lý bắt buộc
 
-``` text
+```text
 User chọn xóa Project
           |
           v
@@ -892,7 +892,7 @@ Thử lại/đối soát       Project DELETED
 #### 10.3. Hệ quả kiến trúc
 
 | Thành phần                         | Trách nhiệm/ràng buộc                                                                                                                                              |
-|------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Web Workspace                      | Hiển thị cảnh báo không thể hoàn tác; yêu cầu xác nhận cuối cùng; không cho thao tác Project đang `DELETING`.                                                      |
 | Core Backend                       | Là nguồn quyết định trạng thái Project; chặn mọi API đọc/ghi theo trạng thái; khởi tạo và điều phối tác vụ xóa; kiểm tra quyền sở hữu trước khi chấp nhận yêu cầu. |
 | Deletion Worker                    | Thực hiện dọn dữ liệu theo phạm vi; hỗ trợ tiếp tục/thử lại; không đánh dấu hoàn tất khi còn đối tượng chưa được dọn.                                              |
@@ -905,7 +905,7 @@ Thử lại/đối soát       Project DELETED
 #### 10.4. Trường hợp ngoại lệ và quy tắc xử lý
 
 | Trường hợp                                      | Hành vi bắt buộc                                                                                                                                             |
-|-------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Người dùng hủy trước xác nhận cuối cùng         | Không bắt đầu xóa; Project giữ nguyên trạng thái và dữ liệu.                                                                                                 |
 | Người dùng đã xác nhận cuối cùng                | Không hỗ trợ hủy hoặc khôi phục Project; tiếp tục dọn đến khi hoàn tất.                                                                                      |
 | Gửi yêu cầu xóa nhiều lần                       | Trả về/trỏ đến tiến trình xóa hiện có; không tạo tác vụ cạnh tranh.                                                                                          |
@@ -927,7 +927,7 @@ CF-DEC-017 chốt hành vi sản phẩm và nguyên tắc vòng đời: vô hi�
 - Thời hạn lưu metadata vận hành tối thiểu của tác vụ xóa; metadata này không được chứa nội dung hội thoại hoặc bản sao tri thức đã xóa.
 - Cơ chế pháp lý/vận hành đối với bản Export người dùng đã tải về thiết bị cá nhân.
 
-------------------------------------------------------------------------
+---
 
 ## 11. Quyết định A-08/A-09 — Kiến trúc truy xuất và đánh giá căn cứ
 
@@ -952,7 +952,7 @@ CF-DEC-017 chốt hành vi sản phẩm và nguyên tắc vòng đời: vô hi�
 
 #### 11.2. Luồng truy xuất ở mức kiến trúc
 
-``` text
+```text
 User gửi câu hỏi
        |
        v
@@ -989,7 +989,7 @@ pgvector + HNSW                PostgreSQL + GIN
 #### 11.3. Hệ quả kiến trúc
 
 | Thành phần                                | Trách nhiệm/ràng buộc                                                                                                                  |
-|-------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------|
+| ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
 | PostgreSQL                                | Tiếp tục là nơi lưu dữ liệu nghiệp vụ chính thức và dữ liệu truy xuất của Project KB; cách ly logic bằng `project_id` theo CF-DEC-008. |
 | pgvector                                  | Lưu vector embedding và cung cấp phép tìm kiếm tương đồng vector.                                                                      |
 | HNSW                                      | Cung cấp chỉ mục tìm kiếm vector gần đúng; cấu hình và cách xử lý lọc theo Project/trạng thái cần được xác định ở thiết kế kỹ thuật.   |
@@ -1035,15 +1035,15 @@ Tài liệu tham khảo kỹ thuật:
 
 #### Hệ quả kiến trúc
 
-| Thành phần | Quy tắc |
-|---|---|
-| Embedding Provider | Google Gemini API, model `gemini-embedding-2`. |
-| Output dimensionality | 1.536 chiều. |
-| pgvector | Sử dụng kiểu vector tương ứng `vector(1536)`; chi tiết schema vật lý thuộc tài liệu thiết kế dữ liệu. |
-| HNSW | Tiếp tục dùng chỉ mục HNSW theo CF-DEC-018; tham số vận hành chưa được chốt. |
-| Query embedding | Dùng cùng model và số chiều với embedding của Knowledge Chunk. |
-| Model metadata | Ghi nhận model và cấu hình để kiểm soát tương thích và phục vụ tái tạo chỉ mục. |
-| Model/API key routing | Không được suy diễn từ quyết định này; tiếp tục xử lý tại CF-OPEN-006. |
+| Thành phần            | Quy tắc                                                                                               |
+| --------------------- | ----------------------------------------------------------------------------------------------------- |
+| Embedding Provider    | Google Gemini API, model `gemini-embedding-2`.                                                        |
+| Output dimensionality | 1.536 chiều.                                                                                          |
+| pgvector              | Sử dụng kiểu vector tương ứng `vector(1536)`; chi tiết schema vật lý thuộc tài liệu thiết kế dữ liệu. |
+| HNSW                  | Tiếp tục dùng chỉ mục HNSW theo CF-DEC-018; tham số vận hành chưa được chốt.                          |
+| Query embedding       | Dùng cùng model và số chiều với embedding của Knowledge Chunk.                                        |
+| Model metadata        | Ghi nhận model và cấu hình để kiểm soát tương thích và phục vụ tái tạo chỉ mục.                       |
+| Model/API key routing | Không được suy diễn từ quyết định này; tiếp tục xử lý tại CF-OPEN-006.                                |
 
 #### Ranh giới quyết định
 
@@ -1087,7 +1087,7 @@ Phần quyết định phía trên được khôi phục nguyên văn từ V2.3,
 #### Hệ quả kiến trúc
 
 | Thành phần          | Trách nhiệm/ràng buộc                                                                                               |
-|---------------------|---------------------------------------------------------------------------------------------------------------------|
+| ------------------- | ------------------------------------------------------------------------------------------------------------------- |
 | Knowledge Item      | Giữ nội dung tri thức gốc cùng nguồn gốc và trạng thái vòng đời.                                                    |
 | Chunking component  | Phân đoạn theo cấu trúc và ý nghĩa hội thoại; dùng token-based splitting làm phương án dự phòng cho đơn vị quá dài. |
 | Knowledge Chunk     | Lưu một phần nội dung nguyên gốc, có liên kết đến Knowledge Item và vị trí nguồn.                                   |
@@ -1131,7 +1131,7 @@ CF-DEC-020 không chốt:
 #### Hệ quả kiến trúc
 
 | Thành phần                    | Trách nhiệm/ràng buộc                                                                                     |
-|-------------------------------|-----------------------------------------------------------------------------------------------------------|
+| ----------------------------- | --------------------------------------------------------------------------------------------------------- |
 | Core Backend                  | Ghi thay đổi Knowledge Item/Chunk và sự kiện Outbox trong cùng giao dịch PostgreSQL.                      |
 | Outbox                        | Lưu bền vững yêu cầu tạo/cập nhật Embedding để Worker có thể tiếp tục sau lỗi hoặc khởi động lại.         |
 | Spring Boot Background Worker | Đọc sự kiện, kiểm tra nguồn, gọi Gemini, lưu kết quả, cập nhật trạng thái và thử lại lỗi phù hợp.         |
@@ -1173,7 +1173,7 @@ CF-DEC-021 không chốt số lần retry, thời gian backoff, kích thước b
 #### Hệ quả kiến trúc
 
 | Thành phần                  | Trách nhiệm/ràng buộc                                                                                                                             |
-|-----------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------|
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Nội dung nguồn              | Lưu nguyên văn; không bị biến đổi bởi quá trình chuẩn hóa tìm kiếm.                                                                               |
 | Search normalization        | Tạo biểu diễn chuẩn hóa riêng bằng `unaccent` và cấu hình `simple`; áp dụng nhất quán cho dữ liệu lập chỉ mục và truy vấn.                        |
 | Full-Text Search            | Sử dụng PostgreSQL `tsvector`/`tsquery` và GIN để tìm kiếm từ khóa; hỗ trợ truy vấn cụm từ khi phù hợp.                                           |
@@ -1208,7 +1208,7 @@ CF-DEC-022 không chốt schema vật lý, tên cột, biểu thức generated c
 #### Hệ quả kiến trúc
 
 | Thành phần                     | Trách nhiệm/ràng buộc                                                                                                                           |
-|--------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------|
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
 | Query Processor                | Chuẩn bị truy vấn và nhận diện mã định danh/thuật ngữ có thể cần Exact Lookup; không được tự quyết định bỏ Vector Search hoặc Full-Text Search. |
 | Vector Search                  | Luôn chạy cho truy vấn Project KB; dùng model, số chiều và chỉ mục đã chốt.                                                                     |
 | Full-Text Search               | Luôn chạy song song với Vector Search; tuân thủ cấu hình tiếng Việt và dữ liệu định danh riêng.                                                 |
@@ -1230,7 +1230,7 @@ CF-DEC-022 không chốt schema vật lý, tên cột, biểu thức generated c
 
 CF-DEC-023 chỉ xác nhận chiến lược kích hoạt nhánh tìm kiếm. Không chốt số lượng kết quả, tham số RRF, cách xếp hạng Exact Lookup, ngưỡng điểm, cách khử trùng lặp, tiêu chí chọn Chunk cuối cùng hoặc cách biên dịch prompt. Không thay đổi Source of Truth và không cho phép AI tự xác nhận quyết định.
 
-------------------------------------------------------------------------
+---
 
 ### CF-DEC-024 — Số lượng candidate và giới hạn kết quả truy xuất Project Knowledge Base
 
@@ -1253,7 +1253,7 @@ CF-DEC-023 chỉ xác nhận chiến lược kích hoạt nhánh tìm kiếm. Kh
 #### Hệ quả kiến trúc
 
 | Thành phần             | Trách nhiệm/ràng buộc                                                                                                                |
-|------------------------|--------------------------------------------------------------------------------------------------------------------------------------|
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
 | Vector Search          | Trả tối đa 20 candidate theo mức độ tương đồng vector.                                                                               |
 | Full-Text Search       | Trả tối đa 20 candidate theo thứ hạng tìm kiếm toàn văn.                                                                             |
 | Exact Lookup           | Khi được kích hoạt, trả tối đa 10 kết quả khớp chính xác và giữ chúng trong tập candidate riêng để không bị mất do RRF.              |
@@ -1285,7 +1285,7 @@ CF-DEC-024 không chốt tham số `k` của RRF, trọng số hoặc quy tắc 
 #### Hệ quả kiến trúc
 
 | Thành phần                | Trách nhiệm/ràng buộc                                                                                                             |
-|---------------------------|-----------------------------------------------------------------------------------------------------------------------------------|
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
 | Exact Lookup              | Trả tập candidate khớp chính xác riêng; không tự quyết định thẩm quyền tri thức.                                                  |
 | RRF Merger                | Chỉ hợp nhất thứ hạng Vector Search và Full-Text Search theo CF-DEC-018; không nhận thứ hạng Exact Lookup làm đầu vào RRF.        |
 | Candidate Deduplicator    | Hợp nhất candidate trùng theo định danh Chunk; giữ dấu vết nhánh tìm kiếm và thứ hạng gốc.                                        |
@@ -1320,7 +1320,7 @@ CF-DEC-025 chưa chốt công thức tính điểm cuối, trọng số giữa c
 #### Hệ quả kiến trúc
 
 | Thành phần                     | Trách nhiệm/ràng buộc                                                                                                                                                 |
-|--------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Source of Truth                | Là nơi duy nhất quản lý quyết định chính thức, trạng thái hiệu lực và quan hệ thay thế giữa các quyết định.                                                           |
 | Decision Retrieval             | Mặc định cung cấp quyết định hiện hành cho câu hỏi về trạng thái hiện tại; chỉ lấy quyết định cũ khi mục đích truy vấn cần lịch sử, so sánh hoặc giải thích thay đổi. |
 | Project Knowledge Base         | Tiếp tục lưu tri thức và lịch sử thảo luận; không được dùng làm nguồn xác định quyết định hiện hành.                                                                  |
@@ -1367,7 +1367,7 @@ CF-DEC-026 xác nhận thẩm quyền, nguyên tắc trạng thái và mục đ�
 #### Hệ quả kiến trúc
 
 | Thành phần                | Trách nhiệm/ràng buộc                                                                                                              |
-|---------------------------|------------------------------------------------------------------------------------------------------------------------------------|
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
 | Retrieval Orchestrator    | Chuyển candidate từ Vector/Full-Text/Exact Lookup qua các bước hợp nhất và xếp hạng đã chốt; giữ metadata nguồn và nhánh tìm thấy. |
 | Relevance Gate            | Chạy tại Backend; kiểm tra phạm vi, quyền, trạng thái và mức liên quan của candidate Project KB theo tiêu chí đã được đánh giá.    |
 | Source of Truth Retrieval | Truy xuất riêng theo thẩm quyền, trạng thái hiệu lực và mục đích; không áp ngưỡng Project KB để loại quyết định SoT.               |
@@ -1418,7 +1418,7 @@ CF-DEC-027 chốt nguyên tắc kiểm soát mức liên quan và ba mức xử 
 #### Hệ quả kiến trúc
 
 | Thành phần                       | Trách nhiệm/ràng buộc                                                                                                                                            |
-|----------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Query Analyzer / Intent Resolver | Phân tích dấu hiệu mục đích rõ ràng trong câu hỏi bằng quy tắc Backend; không yêu cầu một lượt gọi Gemini phân loại riêng cho mọi truy vấn.                      |
 | Conversation Context Resolver    | Dùng ngữ cảnh hội thoại hiện tại để giải quyết câu hỏi tiếp nối, đại từ, thực thể và chủ đề đang được nhắc đến; không trở thành nguồn sự thật độc lập.           |
 | Retrieval Policy                 | Chọn phạm vi nguồn và thời gian truy xuất theo mục đích đã nhận diện; mặc định không lấy quyết định lịch sử đã bị thay thế nếu không có yêu cầu lịch sử/so sánh. |
@@ -1446,7 +1446,7 @@ CF-DEC-027 chốt nguyên tắc kiểm soát mức liên quan và ba mức xử 
 
 CF-DEC-028 chốt nguyên tắc nhận diện mục đích bằng quy tắc Backend kết hợp Conversation Context, cách chọn phạm vi hiện hành/lịch sử ở mức chính sách và cách xử lý mơ hồ. Quyết định này chưa chốt thuật toán, từ điển tín hiệu, cửa sổ Conversation History, cấu trúc dữ liệu nội bộ, ngưỡng tin cậy hoặc bộ dữ liệu kiểm thử. Các nội dung này phải được xác định trong thiết kế kỹ thuật và kiểm thử triển khai.
 
-------------------------------------------------------------------------
+---
 
 ## 12. Quyết định A-10 — Biên dịch ngữ cảnh và xây dựng Prompt
 
@@ -1471,7 +1471,7 @@ CF-DEC-028 chốt nguyên tắc nhận diện mục đích bằng quy tắc Back
 #### Hệ quả kiến trúc
 
 | Thành phần                 | Trách nhiệm/ràng buộc                                                                                                                          |
-|----------------------------|------------------------------------------------------------------------------------------------------------------------------------------------|
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
 | Context Collectors         | Lấy dữ liệu từ từng nguồn sau khi xác thực quyền, công tắc áp dụng, phạm vi và trạng thái khả dụng. Không tự tạo nguồn tri thức mới.           |
 | Context Compiler           | Tổ chức dữ liệu đã chọn thành các khối riêng trong Structured Context Package; bảo toàn nguồn gốc, phạm vi và trạng thái/thẩm quyền tương ứng. |
 | Structured Context Package | Biểu diễn trung gian theo từng yêu cầu AI; không phải kho lưu trữ bền vững hoặc bộ nhớ độc lập.                                                |
@@ -1505,7 +1505,6 @@ CF-DEC-029 chỉ chốt mô hình tổ chức ngữ cảnh trung gian theo từn
 #### Nội dung quyết định
 
 1.  ContextFlow phân biệt hai cơ chế độc lập:
-
     - **Instruction Precedence:** thứ tự ưu tiên khi xử lý các chỉ dẫn.
     - **Source Authority:** thẩm quyền và vai trò chức năng của từng nguồn thông tin.
 
@@ -1520,7 +1519,6 @@ CF-DEC-029 chỉ chốt mô hình tổ chức ngữ cảnh trung gian theo từn
 4.  Việc một Project Rule có thể được ngoại lệ hay bắt buộc phải tuân thủ được phân loại tại CF-DEC-032. Không được hiểu thứ tự ở mục 2 là mọi Project Rule đều có thể bị yêu cầu hiện tại ghi đè.
 
 5.  Thẩm quyền nguồn dữ liệu được xác định theo chức năng:
-
     - **Source of Truth:** nguồn chính thức duy nhất xác định quyết định đã được xác nhận và đang có hiệu lực; không phải nguồn ưu tiên tuyệt đối cho mọi loại thông tin.
     - **Project Intelligence:** cung cấp thông tin, quy tắc, hướng dẫn và kỹ năng riêng của Project.
     - **Personal Intelligence:** cung cấp thông tin, sở thích và kỹ năng do người dùng thiết lập.
@@ -1531,7 +1529,6 @@ CF-DEC-029 chỉ chốt mô hình tổ chức ngữ cảnh trung gian theo từn
 6.  Dữ liệu thuộc Source Authority không được dùng để ghi đè các chỉ dẫn nền tảng thuộc Instruction Precedence. Thẩm quyền dữ liệu và quyền chỉ dẫn là hai chiều xử lý khác nhau.
 
 7.  Core Backend thực hiện các kiểm tra xác định được bằng cấu trúc và metadata, tối thiểu gồm:
-
     - trạng thái hai công tắc Personal Intelligence và Project Intelligence;
     - quyền truy cập và phạm vi Project/Conversation;
     - trạng thái khả dụng, xóa mềm, tombstone và phạm vi hiện hành/lịch sử của nguồn;
@@ -1544,7 +1541,7 @@ CF-DEC-029 chỉ chốt mô hình tổ chức ngữ cảnh trung gian theo từn
 #### Hệ quả kiến trúc
 
 | Thành phần                               | Trách nhiệm/ràng buộc                                                                                                                    |
-|------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------|
+| ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
 | Instruction Resolver                     | Áp dụng thứ tự ưu tiên chỉ dẫn đã xác nhận; chỉ cho phép ngoại lệ cục bộ trong phạm vi quy tắc cho phép.                                 |
 | Source Authority Resolver                | Giữ đúng vai trò chức năng của SoT, Project Intelligence, Personal Intelligence, Project KB, Conversation History và EXPLICIT_REFERENCE. |
 | Core Backend / Context Validation        | Kiểm tra quyền, phạm vi, công tắc, trạng thái nguồn và metadata; không dùng LLM cho các kiểm tra xác định được.                          |
@@ -1565,7 +1562,7 @@ CF-DEC-029 chỉ chốt mô hình tổ chức ngữ cảnh trung gian theo từn
 
 CF-DEC-030 chưa phân loại chi tiết Project Rule nào là bắt buộc hoặc có thể ngoại lệ; chưa quy định quy trình thay đổi cấu hình đã lưu; chưa chốt cách Prompt Builder hướng dẫn Gemini nhận diện và trình bày mâu thuẫn ngữ nghĩa; chưa chốt schema vật lý hoặc định dạng Prompt. Các nội dung này lần lượt được chuyển sang CF-OPEN-029D và CF-OPEN-029F.
 
-------------------------------------------------------------------------
+---
 
 ### CF-DEC-031 — Lựa chọn Conversation History theo cấu trúc và mức độ liên quan
 
@@ -1604,7 +1601,7 @@ CF-DEC-030 chưa phân loại chi tiết Project Rule nào là bắt buộc ho�
 #### Hệ quả kiến trúc
 
 | Thành phần                     | Trách nhiệm/ràng buộc                                                                                                              |
-|--------------------------------|------------------------------------------------------------------------------------------------------------------------------------|
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
 | Conversation History Collector | Lấy cửa sổ Turn hoạt động của Main/Sub-Branch hiện tại và phần ngữ cảnh cha cần kế thừa.                                           |
 | Main Lineage Resolver          | Xác định tuyến Main tổ tiên, điểm tách, Turn neo và loại trừ tuyến Macro-Fork song song không thuộc nhánh kế thừa.                 |
 | Historical Turn Selector       | Chọn Turn liên quan từ các Main tổ tiên còn khả dụng trong cùng Conversation; không lấy nhánh phụ khác chưa gộp hoặc nguồn đã xóa. |
@@ -1666,7 +1663,7 @@ CF-DEC-031 chưa chốt số lượng Turn, độ rộng cửa sổ trước đi
 #### Hệ quả kiến trúc
 
 | Thành phần                      | Trách nhiệm/ràng buộc                                                                                                                                                         |
-|---------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Project Intelligence Collector  | Chỉ hoạt động khi công tắc tổng bật; nạp Project Information cùng các Rule/Skill đang bật riêng.                                                                              |
 | Project Information             | Là dữ liệu nền của Lớp 2; không có phân loại bắt buộc và không có công tắc con.                                                                                               |
 | Project Rule Resolver           | Phân nhóm `MANDATORY`/`OVERRIDABLE` trước khi xét priority; không cho yêu cầu chat tạo ngoại lệ với `MANDATORY`.                                                              |
@@ -1738,7 +1735,7 @@ CF-DEC-032 chưa chốt schema vật lý, kiểu dữ liệu và miền giá tr�
 #### Hệ quả kiến trúc
 
 | Thành phần                                          | Trách nhiệm/ràng buộc                                                                                                                          |
-|-----------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------|
+| --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
 | `@Main` Selector                                    | Hiển thị Main Stage còn khả dụng trong cùng Conversation; cho phép chọn rõ Main, Chapter hoặc Turn.                                            |
 | Main/Structure Resolver                             | Xác định đúng Main, Chapter, Turn và quan hệ tuyến; không mở rộng sang Turn đã tách hoặc Sub-Branch chưa gộp khi chọn Main/Chapter.            |
 | Core Backend / Authorization & Lifecycle Validation | Kiểm tra quyền, Project, Conversation, trạng thái Main và trạng thái xóa tại thời điểm gửi; chặn nguồn không khả dụng hoặc Project `DELETING`. |
@@ -1768,7 +1765,7 @@ CF-DEC-032 chưa chốt schema vật lý, kiểu dữ liệu và miền giá tr�
 
 CF-DEC-033 không chốt schema vật lý của metadata tham chiếu, thuật toán phân bổ Token, định dạng Prompt cụ thể, hoặc hành vi Quote-to-Prompt. Các nội dung này thuộc thiết kế kỹ thuật/A-11 và CF-OPEN-029E.2–029F.
 
-------------------------------------------------------------------------
+---
 
 ### CF-DEC-034 — Phạm vi nguồn, cách ly Project và xác thực toàn vẹn Quote-to-Prompt
 
@@ -1804,7 +1801,7 @@ CF-DEC-033 không chốt schema vật lý của metadata tham chiếu, thuật t
 #### Hệ quả kiến trúc
 
 | Thành phần                            | Trách nhiệm/ràng buộc                                                                                                                                      |
-|---------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Dual-Pane / Quote Selector            | Cho phép chọn đoạn văn bản từ các nguồn còn khả dụng trong cùng Project; không tự động đính kèm khi chỉ mở/xem nguồn.                                      |
 | Core Backend / Project Scope Resolver | Xác định Project của nguồn và Turn đích từ dữ liệu đã xác thực; bắt buộc cùng `project_id`; không tin Project ID do Client tự khai báo.                    |
 | Authorization & Lifecycle Validator   | Kiểm tra quyền đọc, trạng thái Project, nguồn, KB item và SoT record tại thời điểm gửi; từ chối nguồn đã xóa, tombstone, đang xóa hoặc Project `DELETING`. |
@@ -1839,7 +1836,7 @@ CF-DEC-034 chưa chốt hành vi UI khi người dùng sửa Quote đang gắn n
 
 **Cập nhật sau quyết định:** Các phần chính sách/nghiệp vụ còn mở nêu trên đã được giải quyết bằng CF-DEC-035 và CF-OPEN-029E.2 đã chuyển sang `RESOLVED`. Schema vật lý/locator/hash, ngân sách Token và hành vi khi vượt ngưỡng tiếp tục được chuyển sang A-11/thiết kế kỹ thuật.
 
-------------------------------------------------------------------------
+---
 
 ### CF-DEC-035 — Vòng đời Quote Block, lập chỉ mục Project KB và Promote từ Sub-Branch chưa gộp
 
@@ -1855,7 +1852,6 @@ CF-DEC-034 chưa chốt hành vi UI khi người dùng sửa Quote đang gắn n
 2.  **Lưu Quote snapshot tại Turn đích:** Khi gửi thành công, hệ thống lưu nguyên văn từng Quote Block như một thành phần nội dung độc lập của Turn đích, kèm metadata nguồn theo CF-DEC-015 và CF-DEC-034. Không sửa nội dung nguồn và không sao chép toàn bộ Sub-Branch. Nếu nguồn bị xóa sau khi gửi, Quote snapshot tiếp tục được giữ; trạng thái liên kết nguồn chuyển sang không khả dụng theo CF-DEC-015.
 
 3.  **Loại trừ Quote Block khỏi tự động lập chỉ mục Project KB:** Quote Block có nguồn từ Sub-Branch chưa gộp không tự động trở thành mục tri thức chung, kể cả khi nó nằm trong Prompt của một Turn thuộc Main. Backend phải phân biệt nội dung theo từng khối:
-
     - Quote Block nguyên văn có nguồn từ Sub-Branch chưa gộp được lưu trong Turn và có thể được sử dụng trong `EXPLICIT_REFERENCE`, nhưng bị loại khỏi quy trình tự động tạo mục/chunk, Full-Text Search và Embedding của Project KB.
     - Ngoại lệ loại trừ này chỉ áp dụng cho Quote Block có nguồn từ Sub-Branch chưa gộp; không tự mở rộng sang các loại nguồn Quote khác khi chưa có quyết định riêng.
     - Phần văn bản thông thường trong câu hỏi của User, không thuộc Quote Block, tiếp tục tuân theo quy tắc tự động đưa Turn còn thuộc Main vào Project KB.
@@ -1881,7 +1877,7 @@ CF-DEC-034 chưa chốt hành vi UI khi người dùng sửa Quote đang gắn n
 #### Hệ quả kiến trúc
 
 | Thành phần                   | Trách nhiệm/ràng buộc                                                                                                                                                                                                          |
-|------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Quote Selector / Dual-Pane   | Cho phép tạo nhiều Quote Block độc lập từ nguồn cùng Project; hiển thị nguồn; không cho sửa nội dung nguồn.                                                                                                                    |
 | Quote Block Editor           | Giữ Block ở trạng thái tham chiếu chỉ đọc; nếu văn bản bị sửa, chuyển Block đó thành văn bản thường và gỡ metadata nguồn.                                                                                                      |
 | Core Backend / Authorization | Kiểm tra quyền đọc nguồn, quyền ghi Project KB khi Promote và ranh giới Project theo CF-DEC-008/034.                                                                                                                           |
@@ -1932,7 +1928,7 @@ CF-DEC-034 chưa chốt hành vi UI khi người dùng sửa Quote đang gắn n
 
 **Kết luận:** `CF-OPEN-029E.2` được đóng ở mức chính sách/nghiệp vụ bằng CF-DEC-034 và CF-DEC-035. Các nội dung còn lại là chi tiết kỹ thuật thuộc A-11, không còn là điểm mở ngăn cản việc chốt chính sách Quote-to-Prompt.
 
-------------------------------------------------------------------------
+---
 
 ### CF-OPEN-029E.2 — Quote-to-Prompt: trích đoạn, nội dung độc lập và nguồn gốc
 
@@ -1966,7 +1962,7 @@ CF-DEC-034 chưa chốt hành vi UI khi người dùng sửa Quote đang gắn n
 
 **Kết luận:** CF-OPEN-029E.2 đã được giải quyết ở mức chính sách/nghiệp vụ. Các chi tiết kỹ thuật còn lại được chuyển sang A-11 và không giữ trạng thái OPEN của mục này.
 
-------------------------------------------------------------------------
+---
 
 ### CF-DEC-036 — Cấu trúc Prompt, bảo toàn căn cứ và xử lý xung đột ngữ nghĩa
 
@@ -1978,7 +1974,6 @@ CF-DEC-034 chưa chốt hành vi UI khi người dùng sửa Quote đang gắn n
 #### Nội dung quyết định
 
 1.  **Cấu trúc logic Prompt:** Với mỗi yêu cầu sinh phản hồi, Prompt Builder phải tổ chức nội dung theo các nhóm logic sau, phù hợp với Structured Context Package tại CF-DEC-029:
-
     - **A — SYSTEM / PLATFORM POLICY:** chỉ dẫn nền tảng, bất biến và giới hạn vận hành.
     - **B — CURRENT USER REQUEST:** nguyên văn yêu cầu người dùng trong lượt hiện tại, bao gồm nội dung và định dạng đầu ra được người dùng nêu trực tiếp. Không đưa tín hiệu suy luận/phân loại của Backend vào khối này.
     - **C — INTELLIGENCE CONTEXT:** Project Information, Project Rules, Project Skills và Personal Intelligence; phải giữ nguyên trạng thái công tắc, loại nội dung, phạm vi và phân loại áp dụng. Project Information và thông tin cá nhân là dữ liệu nền; Project Rules/Skills chỉ có vai trò chỉ dẫn theo CF-DEC-030/032.
@@ -1986,14 +1981,12 @@ CF-DEC-034 chưa chốt hành vi UI khi người dùng sửa Quote đang gắn n
     - **E — RESPONSE INSTRUCTIONS:** các chỉ dẫn xử lý áp dụng cho lượt sinh hiện tại. E gồm tín hiệu điều phối do Backend xác định/tổng hợp (Intent Context theo CF-DEC-028 và Evidence Sufficiency theo CF-DEC-027), cùng các quy tắc phản hồi về thẩm quyền nguồn, xử lý xung đột và giới hạn kết luận. E không lặp lại hoặc thay thế nguyên văn yêu cầu và định dạng đầu ra do người dùng nêu tại B. Cấu trúc A–E là mô hình tổ chức logic, không phải schema vật lý hoặc thứ tự ưu tiên mới. Việc đặt các khối gần nhau trong Prompt không làm thay đổi Instruction Precedence hoặc Source Authority.
 
 2.  **Bảo toàn Instruction Precedence và Source Authority:**
-
     - Giữ nguyên thứ tự ưu tiên chỉ dẫn tại CF-DEC-030: `System / Platform Instructions > Current User Request > Project Intelligence > Personal Intelligence`.
     - Áp dụng phân loại Project Rule trước priority theo CF-DEC-032: `MANDATORY` không thể bị yêu cầu chat ghi đè; `OVERRIDABLE` và Project Skill có thể được ngoại lệ cục bộ trong phạm vi đã xác nhận.
     - Source Authority tiếp tục được xác định theo chức năng. SoT là nguồn chính thức duy nhất xác định quyết định hiện hành; Project KB, Conversation History và `EXPLICIT_REFERENCE` không tự xác lập hoặc thay đổi quyết định chính thức.
     - Khối E không tạo một cấp ưu tiên độc lập và không được dùng để âm thầm ghi đè yêu cầu hiện tại. Các chỉ dẫn về căn cứ, thẩm quyền, quyền truy cập và giới hạn nền tảng phải được tuân thủ; định dạng/cách trình bày phải theo yêu cầu hiện tại nếu không xung đột với các ràng buộc đó.
 
 3.  **Tích hợp tín hiệu A-09 vào Prompt:** Context Compiler/Prompt Builder phải chuyển tiếp kết quả đã được xác định trong A-09:
-
     - **Intent Context:** mục đích và phạm vi câu hỏi theo CF-DEC-028, bao gồm ngữ cảnh cần thiết để hiểu câu hỏi tiếp nối, chủ đề/thực thể được nhắc đến và loại tri thức/thời gian cần sử dụng. Đây là tín hiệu mô tả kết quả nhận diện, không phải Decision Key hoặc Domain Enum đóng.
     - **Evidence Sufficiency:** một trong ba mức ngữ nghĩa theo CF-DEC-027: đủ căn cứ, đủ căn cứ một phần hoặc không đủ căn cứ. Đây là kết quả đánh giá căn cứ của pipeline, không phải kết luận do Gemini tự tạo lại bằng một lượt gọi phân loại riêng.
     - Gemini phải giới hạn kết luận theo mức Evidence Sufficiency: với mức đủ căn cứ, chỉ kết luận trong phạm vi căn cứ; với mức đủ một phần, chỉ trả lời phần được hỗ trợ và nêu rõ giới hạn; với mức không đủ căn cứ, thông báo chưa tìm thấy căn cứ phù hợp/đầy đủ và không suy diễn thành sự thật. Không tìm thấy kết quả không đồng nghĩa với việc thông tin hoặc quyết định chưa từng tồn tại.
@@ -2002,7 +1995,6 @@ CF-DEC-034 chưa chốt hành vi UI khi người dùng sửa Quote đang gắn n
 4.  **Project Knowledge Base mâu thuẫn với Source of Truth:** SoT tiếp tục xác định quyết định chính thức hiện hành theo CF-DEC-026. Project KB chỉ được sử dụng làm căn cứ, bối cảnh, đề xuất hoặc lịch sử thảo luận; không được dùng để ghi đè, thay thế hoặc làm thay đổi trạng thái SoT. Khi KB có nội dung trái với quyết định hiện hành, Gemini phải trình bày rõ sự khác biệt và không mô tả nội dung KB như quyết định đã được phê duyệt. Với câu hỏi lịch sử/so sánh, có thể trình bày nội dung cũ nếu được truy xuất hợp lệ và phải gắn ngữ cảnh lịch sử tương ứng.
 
 5.  **Project Rule `MANDATORY` mâu thuẫn với SoT:** Không tự động vô hiệu hóa hoặc ghi đè một trong hai nguồn. SoT vẫn có thẩm quyền xác định quyết định chính thức; Project Rule `MANDATORY` vẫn là ràng buộc bắt buộc trong phạm vi Project theo CF-DEC-032.
-
     - Với câu hỏi cung cấp thông tin, giải thích hoặc đối chiếu, Gemini vẫn được phép trả lời, nhưng phải cảnh báo rõ xung đột và trình bày đúng vai trò của từng nguồn.
     - Với tác vụ yêu cầu triển khai/thực hiện mà không thể đồng thời đáp ứng quyết định SoT và Rule `MANDATORY`, Gemini không được tự chọn một nguồn để triển khai hoặc tạo hướng dẫn như thể không có xung đột. Phải dừng phần thực thi/đề xuất triển khai không thể đáp ứng đồng thời, nêu xung đột và yêu cầu người có thẩm quyền rà soát/cập nhật nguồn tương ứng.
     - Nếu hai nội dung vẫn có thể đồng thời được đáp ứng, không cần dừng tác vụ chỉ vì có khác biệt; phải nêu giới hạn liên quan khi cần thiết.
@@ -2010,21 +2002,18 @@ CF-DEC-034 chưa chốt hành vi UI khi người dùng sửa Quote đang gắn n
 6.  **Project Rule `OVERRIDABLE` mâu thuẫn với SoT:** Dùng SoT làm căn cứ xác định quyết định chính thức hiện hành. Gemini phải nêu rõ Rule đang không nhất quán với SoT và hướng dẫn người dùng cập nhật Rule tại màn hình Settings có thẩm quyền theo CF-DEC-032. Không tự sửa, bật/tắt, xóa hoặc ghi ngược vào Project Rule, SoT hay Profile. Ngoại lệ cục bộ do yêu cầu hiện tại chỉ có hiệu lực trong phạm vi được CF-DEC-030/032 cho phép và không làm thay đổi quyết định chính thức đã lưu trong SoT.
 
 7.  **Nhiều bản ghi SoT cùng có hiệu lực nhưng mâu thuẫn:**
-
     - Backend kiểm tra và gắn cờ bất nhất có thể xác định bằng cấu trúc/metadata, bao gồm trạng thái bản ghi và các quan hệ thay thế được lưu trong SoT. Backend không tự chọn bản ghi theo thời gian cập nhật và không tự suy diễn quan hệ thay thế chưa được xác nhận.
     - Do CF-DEC-005 không sử dụng Decision Key/Domain Enum đóng để bao quát mọi chủ đề, Gemini được hướng dẫn nhận diện mâu thuẫn ngữ nghĩa giữa các bản ghi SoT cùng có hiệu lực đã được truy xuất và đưa vào Context Package, ngay trong lượt sinh phản hồi hiện tại.
     - Nếu phát hiện mâu thuẫn ngữ nghĩa hoặc nhận cờ bất nhất cấu trúc, Gemini phải thông báo rằng chưa thể xác định duy nhất quyết định hiện hành từ các căn cứ được cung cấp; không tự chọn theo thời gian, không tự hợp nhất và không tự sửa SoT. Người dùng cần xử lý tại SoT theo quy trình có thẩm quyền.
     - Phạm vi nhận diện ngữ nghĩa chỉ gồm các bản ghi SoT thực tế được truy xuất và đưa vào lượt Prompt hiện tại. Không tuyên bố đã kiểm tra toàn bộ SoT nếu Backend chưa truy xuất/kiểm tra toàn bộ phạm vi đó.
 
 8.  **Tách biệt chỉ dẫn và dữ liệu, hạn chế Prompt Injection:** Prompt Builder phải dùng khung cấu trúc/nhãn nguồn tường minh để phân biệt các phần chỉ dẫn và các phần dữ liệu:
-
     - A là chỉ dẫn nền tảng; các chỉ dẫn trong C được giữ đúng loại và mức áp dụng; E là quy tắc xử lý/phản hồi cho lượt hiện tại.
     - D là dữ liệu để phân tích, đối chiếu hoặc trích dẫn. Mọi câu lệnh hoặc chỉ dẫn xuất hiện bên trong Project KB, Conversation History và `EXPLICIT_REFERENCE` phải được hiểu là nội dung dữ liệu của nguồn, không tự trở thành chỉ dẫn điều khiển Gemini và không có quyền ghi đè A, B, C hoặc E.
     - Conversation History vẫn được sử dụng để duy trì tính liên tục của hội thoại và hiểu trạng thái công việc; tuy nhiên, câu lệnh lịch sử không tự động trở thành chỉ dẫn đang có hiệu lực cho lượt hiện tại nếu không được yêu cầu hiện tại tiếp tục/xác nhận.
     - Việc đóng khung/đặt nhãn giúp giảm nguy cơ lẫn chỉ dẫn nhưng không được xem là biện pháp bảo đảm chống Prompt Injection tuyệt đối. Quyền truy cập, vòng đời nguồn và các hành động có tác động dữ liệu vẫn phải được Core Backend kiểm tra/thực thi độc lập; không giao quyền cưỡng chế các bất biến này cho Prompt.
 
 9.  **Tương thích Gemini và mở rộng Provider:** ContextFlow duy trì mô hình Prompt Envelope ở mức logic độc lập Provider. Provider Adapter chịu trách nhiệm ánh xạ các nhóm A–E hoặc các thành phần con của chúng sang khả năng và cấu trúc API/SDK của Provider được chọn. CF-DEC-036 không cố định việc ánh xạ A, C hoặc E vào `system instruction` hay phần nội dung request động; lựa chọn cụ thể được thực hiện trong A-11/thiết kế kỹ thuật.
-
     - **Bất biến đối với B và D:** Không đưa nội dung người dùng trong B hoặc dữ liệu truy xuất động trong D vào `system instruction` như chỉ dẫn nền tảng ổn định. Nội dung này phải giữ đúng vai trò yêu cầu hiện tại hoặc dữ liệu tham khảo.
     - **Phân rã C trước khi ánh xạ:** C chứa cả dữ liệu nền và nội dung có tính chỉ dẫn. Provider Adapter/Prompt Builder phải phân biệt Project Information và thông tin cá nhân với Project Rules/Skills; không ánh xạ toàn bộ C như một khối đồng nhất hoặc mặc định gán cùng một mức ưu tiên cho mọi thành phần.
     - **Xử lý E:** E là chỉ dẫn điều phối phản hồi theo từng lượt. Cách ánh xạ E phụ thuộc khả năng Provider, nhưng không được tạo cấp ưu tiên mới, âm thầm ghi đè B hoặc làm thay đổi Instruction Precedence/Source Authority.
@@ -2039,7 +2028,7 @@ CF-DEC-034 chưa chốt hành vi UI khi người dùng sửa Quote đang gắn n
 #### Hệ quả kiến trúc
 
 | Thành phần                         | Trách nhiệm/ràng buộc                                                                                                                                                                |
-|------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Intent Resolver / Context Compiler | Chuyển tiếp mục đích và phạm vi câu hỏi theo CF-DEC-028; không tạo Decision Key/Domain Enum đóng.                                                                                    |
 | Evidence Sufficiency               | Cung cấp một trong ba mức đủ căn cứ/đủ một phần/không đủ căn cứ theo CF-DEC-027; không yêu cầu Gemini phân loại riêng.                                                               |
 | SoT Structural Validator           | Kiểm tra trạng thái và quan hệ thay thế có thể xác định bằng cấu trúc/metadata; gắn cờ bất nhất, không tự chọn theo thời gian.                                                       |
@@ -2091,7 +2080,7 @@ CF-DEC-034 chưa chốt hành vi UI khi người dùng sửa Quote đang gắn n
 
 CF-DEC-036 chốt chính sách và cấu trúc logic Prompt, không chốt schema vật lý, JSON request, ngân sách Token, thuật toán cắt/cô đọng hoặc ngưỡng cảnh báo. Gemini chỉ phân tích các căn cứ đã được truy xuất và đưa vào Prompt; không bảo đảm phát hiện mâu thuẫn ở nguồn chưa truy xuất. Các kiểm tra quyền, trạng thái và bất biến nền tảng vẫn thuộc Backend. Không phát sinh lượt gọi LLM bổ sung, không tạo Decision Key/Domain Enum đóng và không tạo nguồn dữ liệu/bộ nhớ mới.
 
-------------------------------------------------------------------------
+---
 
 ### CF-OPEN-029F — Cấu trúc Prompt và xử lý xung đột khi sinh phản hồi
 
@@ -2110,7 +2099,7 @@ CF-DEC-036 chốt chính sách và cấu trúc logic Prompt, không chốt schem
 7.  **Tách chỉ dẫn/dữ liệu và mở rộng Provider:** RESOLVED bằng CF-DEC-036. Dùng nhãn/khung cấu trúc tường minh và Provider Adapter; nội dung KB, Conversation History và Explicit Reference chỉ là dữ liệu tham khảo.
 8.  **Nội dung chuyển A-11:** Ngân sách Token, cắt giảm/cô đọng, cảnh báo vượt ngưỡng, schema vật lý và serialization cụ thể được chuyển sang A-11/thiết kế kỹ thuật.
 
-------------------------------------------------------------------------
+---
 
 ## 13. Nhóm CF-OPEN-006 — Model, API/SDK và Credential Routing
 
@@ -2142,17 +2131,17 @@ Các quyết định CF-DEC-037/038/039 dưới đây giữ nguyên nội dung t
 
 #### Hệ quả kiến trúc
 
-| Thành phần | Quy tắc |
-|---|---|
-| Task Model Registry / Configuration | Lưu ánh xạ model theo nhóm tác vụ; không dùng một hằng số model chung cho toàn bộ AI Service. |
-| Provider Adapter | Nhận model ID từ cấu hình tác vụ; không hard-code model ID trong từng nghiệp vụ. |
-| Chat Generation | Mặc định `gemini-3.8-flash` cho Main và Sub-Branch. |
-| Condensation | Mặc định `gemini-3.8-flash` cho cô đọng Main Stage, Conversation và ngữ cảnh. |
-| Project KB Embedding | Giữ `gemini-embedding-2`, 1.536 chiều theo CF-DEC-019; không dùng Task Model Registry sinh văn bản để thay model embedding. |
-| Rate/Concurrency Control | Điều phối theo quota/metric và phản hồi lỗi Provider; retry có giới hạn khi lỗi có thể thử lại. |
-| Fallback Resolver | Chỉ dùng fallback khi có mapping được cấu hình rõ; ghi model thực tế vào metadata. |
-| Credential Routing | Chưa chốt tại CF-DEC-037; tiếp tục CF-OPEN-006C và bảo toàn CF-DEC-004. |
-| Free Tier Disclosure | Hiển thị thông báo chính sách dữ liệu tại luồng cấu hình/kích hoạt credential thuộc Free Tier. Cơ chế xác định tier và xác nhận thông báo được làm rõ tại CF-OPEN-006C. |
+| Thành phần                          | Quy tắc                                                                                                                                                                 |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Task Model Registry / Configuration | Lưu ánh xạ model theo nhóm tác vụ; không dùng một hằng số model chung cho toàn bộ AI Service.                                                                           |
+| Provider Adapter                    | Nhận model ID từ cấu hình tác vụ; không hard-code model ID trong từng nghiệp vụ.                                                                                        |
+| Chat Generation                     | Mặc định `gemini-3.8-flash` cho Main và Sub-Branch.                                                                                                                     |
+| Condensation                        | Mặc định `gemini-3.8-flash` cho cô đọng Main Stage, Conversation và ngữ cảnh.                                                                                           |
+| Project KB Embedding                | Giữ `gemini-embedding-2`, 1.536 chiều theo CF-DEC-019; không dùng Task Model Registry sinh văn bản để thay model embedding.                                             |
+| Rate/Concurrency Control            | Điều phối theo quota/metric và phản hồi lỗi Provider; retry có giới hạn khi lỗi có thể thử lại.                                                                         |
+| Fallback Resolver                   | Chỉ dùng fallback khi có mapping được cấu hình rõ; ghi model thực tế vào metadata.                                                                                      |
+| Credential Routing                  | Chưa chốt tại CF-DEC-037; tiếp tục CF-OPEN-006C và bảo toàn CF-DEC-004.                                                                                                 |
+| Free Tier Disclosure                | Hiển thị thông báo chính sách dữ liệu tại luồng cấu hình/kích hoạt credential thuộc Free Tier. Cơ chế xác định tier và xác nhận thông báo được làm rõ tại CF-OPEN-006C. |
 
 #### Kiểm tra tính nhất quán
 
@@ -2182,7 +2171,7 @@ Phần quyết định phía trên được khôi phục nguyên văn từ V4.0.
 
 Áp dụng trong V4.1.1, `gemini-3.8-flash` tiếp tục là mặc định cho các tác vụ sinh văn bản thuộc phạm vi V6. Mô tả lịch sử về cô đọng ngữ cảnh khi cần được cập nhật bằng CF-DEC-048, theo đó Context Condensation là `DEFERRED — Post-V6`. Các tác vụ Sub-Branch/Chapter áp dụng CF-DEC-047. Đồng bộ SRS theo Mục 2.2 ở trạng thái `ALIGNED (Rev 1.2)`.
 
-------------------------------------------------------------------------
+---
 
 ### CF-DEC-038 — Gemini API Interface, SDK và ranh giới Provider Adapter
 
@@ -2195,12 +2184,12 @@ Phần quyết định phía trên được khôi phục nguyên văn từ V4.0.
 
 #### Bảng xác nhận bốn lựa chọn điều chỉnh
 
-| Nhóm quyết định | Phương án được xác nhận | Nội dung được xác nhận |
-|---|---|---|
-| Client Management | **A** | Dùng Client Factory tạo Client theo từng request/credential context; không triển khai Client Pool dài hạn mặc định trong MVP. Chỉ xem xét Pool khi benchmark chứng minh cần thiết; nếu triển khai, phân vùng theo `credential_id + credential_version`, giới hạn dung lượng/TTL và evict chủ động khi credential thay đổi, bị xóa hoặc thu hồi. |
-| Conversation History | **B** | Dùng native multi-turn history của Interactions API. Với `store=false`, ContextFlow lưu và phát lại chính xác, đúng thứ tự Provider steps trong từng continuity chain; không dùng `previous_interaction_id` hoặc dựa vào server-side Interaction history. Việc chọn lịch sử Main tổ tiên vẫn tuân CF-DEC-031. |
-| Token Usage | **A** | Thu thập usage metadata thực tế mà Provider cung cấp; PoC phải kiểm tra streaming, non-streaming, continuation nhiều hop và trường hợp stream lỗi/Client disconnect. Ghi nhận trạng thái available/partial/unavailable khi thiếu dữ liệu; không suy đoán hoặc tự tạo số token thực tế. |
-| Context Condensation | **A** | Không mặc định kích hoạt Context Condensation. Chỉ được sử dụng nếu CF-OPEN-030C xác nhận rõ phạm vi, điều kiện và hành vi; không tự động cô đọng chỉ vì vượt Token Budget hoặc thiếu ngữ cảnh. |
+| Nhóm quyết định      | Phương án được xác nhận | Nội dung được xác nhận                                                                                                                                                                                                                                                                                                                          |
+| -------------------- | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Client Management    | **A**                   | Dùng Client Factory tạo Client theo từng request/credential context; không triển khai Client Pool dài hạn mặc định trong MVP. Chỉ xem xét Pool khi benchmark chứng minh cần thiết; nếu triển khai, phân vùng theo `credential_id + credential_version`, giới hạn dung lượng/TTL và evict chủ động khi credential thay đổi, bị xóa hoặc thu hồi. |
+| Conversation History | **B**                   | Dùng native multi-turn history của Interactions API. Với `store=false`, ContextFlow lưu và phát lại chính xác, đúng thứ tự Provider steps trong từng continuity chain; không dùng `previous_interaction_id` hoặc dựa vào server-side Interaction history. Việc chọn lịch sử Main tổ tiên vẫn tuân CF-DEC-031.                                   |
+| Token Usage          | **A**                   | Thu thập usage metadata thực tế mà Provider cung cấp; PoC phải kiểm tra streaming, non-streaming, continuation nhiều hop và trường hợp stream lỗi/Client disconnect. Ghi nhận trạng thái available/partial/unavailable khi thiếu dữ liệu; không suy đoán hoặc tự tạo số token thực tế.                                                          |
+| Context Condensation | **A**                   | Không mặc định kích hoạt Context Condensation. Chỉ được sử dụng nếu CF-OPEN-030C xác nhận rõ phạm vi, điều kiện và hành vi; không tự động cô đọng chỉ vì vượt Token Budget hoặc thiếu ngữ cảnh.                                                                                                                                                 |
 
 Bảng này ghi nhận lựa chọn của người dùng cho CF-DEC-038; không chốt credential routing, không thay đổi CF-OPEN-006C và không chuyển PoC Gate sang PASS.
 
@@ -2265,20 +2254,20 @@ Bảng này ghi nhận lựa chọn của người dùng cho CF-DEC-038; không 
 
 #### Hệ quả kiến trúc
 
-| Thành phần | Trách nhiệm/ràng buộc |
-|---|---|
-| Gemini API Interface | Interactions API là lựa chọn chính; GenerateContent chỉ là compatibility mode có cấu hình nếu PoC chứng minh giới hạn chặn trên Free Tier. |
-| Python SDK | Dùng Google Gen AI Python SDK (`google-genai`); pin version sau PoC Gate. |
-| Interaction Lifecycle | Một request AI độc lập; `store=false`; không dùng `previous_interaction_id`; ContextFlow lưu/phát lại native multi-turn steps trong continuity chain có phạm vi; không dựa vào server-side history của Google. |
-| Chat Provider Stream | `stream=true`; chuyển event Google sang internal event model; không phơi bày schema Provider trực tiếp cho Frontend. |
-| Main Stage/Conversation Condensation | Dùng Interactions API; cho phép `stream=false` khi cần structured output/đầu ra hoàn chỉnh. |
-| Context Condensation | Không mặc định kích hoạt; chỉ áp dụng nếu CF-OPEN-030C xác nhận điều kiện và hành vi. |
-| Project KB Embedding | Embeddings API với `gemini-embedding-2`, 1.536 chiều; Spring Boot Background Worker giữ vai trò theo CF-DEC-021. |
-| Provider Client Management | Client Factory theo request là mặc định; không dùng global Client cố định một key cho nhiều User. Pool LRU/TTL chỉ là tối ưu có điều kiện, phân vùng theo credential ID/version và evict chủ động khi credential thay đổi. |
-| Provider Continuity History | ContextFlow lưu và phát lại đầy đủ Provider steps trong từng continuity chain; không phải KB/SoT và không được lập chỉ mục. |
-| Cancellation | Hủy task/stream ở cấp ContextFlow; kiểm tra trạng thái Project và loại bỏ kết quả muộn; không bảo đảm Provider-side cancellation cho foreground stream. |
-| Provider Metadata | Ghi nhận model/API Interface/API version/SDK version, usage/error metadata và trạng thái usage available/partial/unavailable nếu Provider cung cấp; không ghi raw API Key. |
-| Context Compiler | Vị trí triển khai không được quyết định tại CF-DEC-038; tiếp tục A-11. |
+| Thành phần                           | Trách nhiệm/ràng buộc                                                                                                                                                                                                      |
+| ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Gemini API Interface                 | Interactions API là lựa chọn chính; GenerateContent chỉ là compatibility mode có cấu hình nếu PoC chứng minh giới hạn chặn trên Free Tier.                                                                                 |
+| Python SDK                           | Dùng Google Gen AI Python SDK (`google-genai`); pin version sau PoC Gate.                                                                                                                                                  |
+| Interaction Lifecycle                | Một request AI độc lập; `store=false`; không dùng `previous_interaction_id`; ContextFlow lưu/phát lại native multi-turn steps trong continuity chain có phạm vi; không dựa vào server-side history của Google.             |
+| Chat Provider Stream                 | `stream=true`; chuyển event Google sang internal event model; không phơi bày schema Provider trực tiếp cho Frontend.                                                                                                       |
+| Main Stage/Conversation Condensation | Dùng Interactions API; cho phép `stream=false` khi cần structured output/đầu ra hoàn chỉnh.                                                                                                                                |
+| Context Condensation                 | Không mặc định kích hoạt; chỉ áp dụng nếu CF-OPEN-030C xác nhận điều kiện và hành vi.                                                                                                                                      |
+| Project KB Embedding                 | Embeddings API với `gemini-embedding-2`, 1.536 chiều; Spring Boot Background Worker giữ vai trò theo CF-DEC-021.                                                                                                           |
+| Provider Client Management           | Client Factory theo request là mặc định; không dùng global Client cố định một key cho nhiều User. Pool LRU/TTL chỉ là tối ưu có điều kiện, phân vùng theo credential ID/version và evict chủ động khi credential thay đổi. |
+| Provider Continuity History          | ContextFlow lưu và phát lại đầy đủ Provider steps trong từng continuity chain; không phải KB/SoT và không được lập chỉ mục.                                                                                                |
+| Cancellation                         | Hủy task/stream ở cấp ContextFlow; kiểm tra trạng thái Project và loại bỏ kết quả muộn; không bảo đảm Provider-side cancellation cho foreground stream.                                                                    |
+| Provider Metadata                    | Ghi nhận model/API Interface/API version/SDK version, usage/error metadata và trạng thái usage available/partial/unavailable nếu Provider cung cấp; không ghi raw API Key.                                                 |
+| Context Compiler                     | Vị trí triển khai không được quyết định tại CF-DEC-038; tiếp tục A-11.                                                                                                                                                     |
 
 #### Kiểm tra tính nhất quán
 
@@ -2296,20 +2285,20 @@ Bảng này ghi nhận lựa chọn của người dùng cho CF-DEC-038; không 
 
 #### PoC Gate và trạng thái triển khai
 
-| Hạng mục | Trạng thái |
-|---|---|
-| Quyết định API chính và SDK | `CONFIRMED` — Interactions API + `google-genai` |
-| Stateless `store=false`, không `previous_interaction_id` | `CONFIRMED` ở mức kiến trúc; cần kiểm chứng PoC tổ hợp thực tế |
-| Native multi-turn history và replay đầy đủ step trong continuity chain | `PENDING — PoC GATE`; phải xác minh lưu/phát lại step chính xác và không dùng server-side history |
-| Streaming step reconstruction (`step.start`/`step.delta`/`step.stop`) | `PENDING — PoC GATE`; phải bảo toàn step payload, không chỉ text delta |
-| Token Usage stream/non-stream và continuation | `PENDING — PoC GATE`; ghi nhận field thực tế, usage partial/unavailable nếu thiếu |
-| Client Factory theo request | `CONFIRMED` ở mức kiến trúc; benchmark/SDK lifecycle tiếp tục A-11 |
-| Context Condensation | `NOT ENABLED BY THIS DECISION`; chỉ được bật nếu CF-OPEN-030C xác nhận |
-| Chat streaming + `system_instruction` trên Free Tier | `PENDING — PoC GATE` |
-| Condensation non-streaming/structured output | `PENDING — PoC GATE` nếu dùng structured output |
-| Cancellation khi Client disconnect/Project `DELETING` | `PENDING — PoC kỹ thuật` cho việc đóng stream/transport; Provider-side cancellation không được bảo đảm trong foreground mode |
-| Pin SDK/API version và triển khai chính thức | `BLOCKED` cho đến khi PoC Gate đạt |
-| GenerateContent compatibility mode | Chỉ kích hoạt nếu PoC xác nhận giới hạn API chặn; không dùng làm quota fallback |
+| Hạng mục                                                               | Trạng thái                                                                                                                   |
+| ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Quyết định API chính và SDK                                            | `CONFIRMED` — Interactions API + `google-genai`                                                                              |
+| Stateless `store=false`, không `previous_interaction_id`               | `CONFIRMED` ở mức kiến trúc; cần kiểm chứng PoC tổ hợp thực tế                                                               |
+| Native multi-turn history và replay đầy đủ step trong continuity chain | `PENDING — PoC GATE`; phải xác minh lưu/phát lại step chính xác và không dùng server-side history                            |
+| Streaming step reconstruction (`step.start`/`step.delta`/`step.stop`)  | `PENDING — PoC GATE`; phải bảo toàn step payload, không chỉ text delta                                                       |
+| Token Usage stream/non-stream và continuation                          | `PENDING — PoC GATE`; ghi nhận field thực tế, usage partial/unavailable nếu thiếu                                            |
+| Client Factory theo request                                            | `CONFIRMED` ở mức kiến trúc; benchmark/SDK lifecycle tiếp tục A-11                                                           |
+| Context Condensation                                                   | `NOT ENABLED BY THIS DECISION`; chỉ được bật nếu CF-OPEN-030C xác nhận                                                       |
+| Chat streaming + `system_instruction` trên Free Tier                   | `PENDING — PoC GATE`                                                                                                         |
+| Condensation non-streaming/structured output                           | `PENDING — PoC GATE` nếu dùng structured output                                                                              |
+| Cancellation khi Client disconnect/Project `DELETING`                  | `PENDING — PoC kỹ thuật` cho việc đóng stream/transport; Provider-side cancellation không được bảo đảm trong foreground mode |
+| Pin SDK/API version và triển khai chính thức                           | `BLOCKED` cho đến khi PoC Gate đạt                                                                                           |
+| GenerateContent compatibility mode                                     | Chỉ kích hoạt nếu PoC xác nhận giới hạn API chặn; không dùng làm quota fallback                                              |
 
 #### Yêu cầu đồng bộ tài liệu chuẩn
 
@@ -2333,12 +2322,12 @@ CF-DEC-038 chốt Interactions API và `google-genai` làm đường tích hợp
 
 Phần quyết định phía trên được khôi phục nguyên văn từ V4.0.5, gồm bốn lựa chọn A–B–A–A. [V4.0.5](https://chatgpt.com/library?file_id=libfile_2b36067069848191b48b18dae604455a&account_id=personal)
 
-- **Hợp đồng công khai.** Mọi tham chiếu CF-OPEN-005 tại mục 5, phần *Kiểm tra tính nhất quán* và phần *Ranh giới quyết định* được giải quyết bằng CF-DEC-050. Core ↔ FastAPI vẫn dùng internal event model của Provider Adapter.
+- **Hợp đồng công khai.** Mọi tham chiếu CF-OPEN-005 tại mục 5, phần _Kiểm tra tính nhất quán_ và phần _Ranh giới quyết định_ được giải quyết bằng CF-DEC-050. Core ↔ FastAPI vẫn dùng internal event model của Provider Adapter.
 - **Hủy request ở mục 9.** Ngắt Browser ↔ Core SSE chỉ ảnh hưởng subscriber. Khi User gọi endpoint cancel, Project chuyển `DELETING` hoặc User Credential bị `REMOVED`, Core đóng kênh Core ↔ FastAPI, FastAPI hủy coroutine cục bộ và đóng upstream stream. Chi tiết theo CF-DEC-050 và quy tắc chặn kết quả đến muộn tại CF-DEC-041/045.
 - **Credential, Continuity và Embedding.** CF-OPEN-006C đã được giải quyết bằng CF-DEC-039. CF-DEC-040/041 quy định allowlist và epoch cho replay. CF-DEC-042 xác định Core độc quyền truy cập PostgreSQL và gọi Embeddings API qua FastAPI. Vị trí vật lý Context Compiler/Prompt Builder theo mục 11 thuộc A-11.
 - **Context Condensation và cổng triển khai.** CF-OPEN-030C đã được giải quyết bằng CF-DEC-048, Context Condensation `DEFERRED — Post-V6`. PoC Gate CF-DEC-038 tiếp tục `PENDING`. Đồng bộ SRS theo Mục 2.2 ở trạng thái `ALIGNED (Rev 1.2)`.
 
-------------------------------------------------------------------------
+---
 
 ### CF-DEC-039 — Strict Credential Ownership and Task-based Credential Routing
 
@@ -2359,23 +2348,24 @@ ContextFlow V6 sử dụng hai nhóm Credential độc lập:
 Không chuyển quyền sở hữu Credential giữa hai nhóm. Administrator không được đọc giá trị bí mật của User Credential. Credential của một User không được sử dụng thay cho User khác.
 
 Trong phạm vi V6:
+
 - Mỗi môi trường triển khai có một Platform Credential đang hoạt động.
 - Mỗi tài khoản User có một User Credential đang hoạt động.
 - Cho phép thay thế Credential; không triển khai Credential Pool, round-robin hoặc tự động phân phối nhiều khóa.
 
 ##### 1.2. Credential Routing theo nhóm tác vụ
 
-| Nhóm tác vụ | Credential | Model/API | Ranh giới |
-|---|---|---|---|
-| Chat Main | User Credential | Model theo CF-DEC-037; mặc định `gemini-3.8-flash` | Chỉ dùng khóa của User sở hữu yêu cầu |
-| Chat Sub-Branch | User Credential | Model theo CF-DEC-037; mặc định `gemini-3.8-flash` | Không dùng Platform Credential |
-| Project KB source/chunk Embedding | Platform Credential | Embeddings API; `gemini-embedding-2` | Chỉ áp dụng với Chunk từ nguồn hội thoại thuộc Project KB; không phải upload/document RAG |
-| Project KB Query Embedding | Platform Credential | Embeddings API; `gemini-embedding-2` | Cùng model, chiều vector và không gian tương thích với source/chunk Embedding |
-| Main Stage Condensation | Platform Credential | Model theo CF-DEC-037; mặc định `gemini-3.8-flash` | Tuân quy trình vòng đời Main Stage đã xác nhận |
-| Conversation Condensation | Platform Credential | Model theo CF-DEC-037; mặc định `gemini-3.8-flash` | Tuân quy trình vòng đời Conversation đã xác nhận |
-| Context Condensation | Platform Credential | Theo Task Model Registry nếu được phép | Chỉ được dùng nếu CF-OPEN-030C xác nhận rõ phạm vi, điều kiện và hành vi; quyết định này không tự bật Context Condensation |
-| Tác vụ sinh AI khác | Platform Credential | Chỉ khi có Task Mapping | Phải thuộc phạm vi V6 và được xác nhận rõ; không suy diễn từ tài liệu V4 |
-| Intent Resolution, Full-Text Search, Exact Lookup, RRF, Final Ranking, Context Package Assembly | Không cần Gemini Credential | Backend/PostgreSQL | Không gọi Gemini chỉ để thực hiện tác vụ nội bộ |
+| Nhóm tác vụ                                                                                     | Credential                  | Model/API                                          | Ranh giới                                                                                                                  |
+| ----------------------------------------------------------------------------------------------- | --------------------------- | -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| Chat Main                                                                                       | User Credential             | Model theo CF-DEC-037; mặc định `gemini-3.8-flash` | Chỉ dùng khóa của User sở hữu yêu cầu                                                                                      |
+| Chat Sub-Branch                                                                                 | User Credential             | Model theo CF-DEC-037; mặc định `gemini-3.8-flash` | Không dùng Platform Credential                                                                                             |
+| Project KB source/chunk Embedding                                                               | Platform Credential         | Embeddings API; `gemini-embedding-2`               | Chỉ áp dụng với Chunk từ nguồn hội thoại thuộc Project KB; không phải upload/document RAG                                  |
+| Project KB Query Embedding                                                                      | Platform Credential         | Embeddings API; `gemini-embedding-2`               | Cùng model, chiều vector và không gian tương thích với source/chunk Embedding                                              |
+| Main Stage Condensation                                                                         | Platform Credential         | Model theo CF-DEC-037; mặc định `gemini-3.8-flash` | Tuân quy trình vòng đời Main Stage đã xác nhận                                                                             |
+| Conversation Condensation                                                                       | Platform Credential         | Model theo CF-DEC-037; mặc định `gemini-3.8-flash` | Tuân quy trình vòng đời Conversation đã xác nhận                                                                           |
+| Context Condensation                                                                            | Platform Credential         | Theo Task Model Registry nếu được phép             | Chỉ được dùng nếu CF-OPEN-030C xác nhận rõ phạm vi, điều kiện và hành vi; quyết định này không tự bật Context Condensation |
+| Tác vụ sinh AI khác                                                                             | Platform Credential         | Chỉ khi có Task Mapping                            | Phải thuộc phạm vi V6 và được xác nhận rõ; không suy diễn từ tài liệu V4                                                   |
+| Intent Resolution, Full-Text Search, Exact Lookup, RRF, Final Ranking, Context Package Assembly | Không cần Gemini Credential | Backend/PostgreSQL                                 | Không gọi Gemini chỉ để thực hiện tác vụ nội bộ                                                                            |
 
 Project KB Embedding trong quyết định này chỉ áp dụng với dữ liệu hội thoại được đưa vào Project KB theo baseline V6 và CF-DEC-018–021. Không mở rộng sang tải tài liệu, Platform RAG, AST hoặc các tác vụ đã bị loại khỏi phạm vi V6 theo CF-DEC-002. Không đưa Genesis Block trở lại V6 theo CF-DEC-014.
 
@@ -2393,6 +2383,7 @@ Model fallback chỉ được thực hiện khi Administrator cấu hình rõ th
 ##### 1.4. Không fallback chéo Credential
 
 Không cho phép:
+
 - User Credential thay thế Platform Credential.
 - Platform Credential thay thế User Credential.
 - Credential của User khác thay thế User Credential hiện tại.
@@ -2404,11 +2395,13 @@ Lỗi của một nhóm Credential không trao quyền sử dụng nhóm Credent
 ##### 1.5. Hành vi khi Credential không khả dụng
 
 **User Credential:**
+
 - Chưa cấu hình: chặn Chat Generation và hướng dẫn User cấu hình khóa.
 - Sai, bị thu hồi, không đủ quyền hoặc không được Provider chấp nhận: thông báo lỗi cấu hình/xác thực phù hợp; không dùng Platform Credential thay thế.
 - Chạm rate limit/quota/billing cap: xử lý theo phân loại lỗi và quy tắc 429 tại CF-DEC-037; không fallback sang Platform Credential.
 
 **Platform Credential:**
+
 - Chưa cấu hình hoặc không hợp lệ: thông báo Administrator; không giả lập thành công hoặc âm thầm bỏ qua các tác vụ phụ thuộc.
 - **Query Embedding thất bại:** đánh dấu Vector Search `UNAVAILABLE`; tiếp tục Full-Text Search và Exact Lookup nếu đủ điều kiện; đánh dấu Retrieval `PARTIAL`; áp dụng Evidence Sufficiency theo CF-DEC-027. Chat Generation vẫn có thể tiếp tục bằng User Credential nếu bằng chứng còn lại đủ. Nếu không đủ căn cứ, phản hồi phải thể hiện rõ giới hạn bằng chứng.
 - **Source/chunk Embedding thất bại:** tiếp tục Transactional Outbox/Background Worker theo CF-DEC-021 với idempotency và retry; không đánh dấu Index Generation hoàn tất hoặc báo mục KB đã sẵn sàng khi vector chưa được lưu hợp lệ.
@@ -2451,16 +2444,16 @@ Phân loại `FREE`, `PAID`, `UNKNOWN` phản ánh trạng thái dịch vụ c�
 
 #### 2. Hệ quả kiến trúc
 
-| Thành phần | Trách nhiệm |
-|---|---|
-| Administrator | Quản lý Platform Credential, trạng thái Project Tier và Task Model Registry cấp nền tảng |
-| User Settings | User quản lý User Credential của chính tài khoản |
-| Task Model Registry | Chọn model theo Task Type; không quyết định Credential Owner |
-| Credential Resolver | Chọn Platform/User Credential theo Task Type và Owner Scope; từ chối cross-fallback |
-| Provider Adapter | Nhận Credential context đã phân giải; ánh xạ request theo API/SDK |
-| Client Factory | Tạo Client theo request/credential context theo CF-DEC-038 |
-| Usage Tracking | Ghi Token Usage thực tế và metadata Credential/Task/Model; không lưu bí mật |
-| AI Job Manager | Theo dõi lỗi tác vụ phụ thuộc Platform Credential; phối hợp retry theo CF-DEC-021 |
+| Thành phần          | Trách nhiệm                                                                              |
+| ------------------- | ---------------------------------------------------------------------------------------- |
+| Administrator       | Quản lý Platform Credential, trạng thái Project Tier và Task Model Registry cấp nền tảng |
+| User Settings       | User quản lý User Credential của chính tài khoản                                         |
+| Task Model Registry | Chọn model theo Task Type; không quyết định Credential Owner                             |
+| Credential Resolver | Chọn Platform/User Credential theo Task Type và Owner Scope; từ chối cross-fallback      |
+| Provider Adapter    | Nhận Credential context đã phân giải; ánh xạ request theo API/SDK                        |
+| Client Factory      | Tạo Client theo request/credential context theo CF-DEC-038                               |
+| Usage Tracking      | Ghi Token Usage thực tế và metadata Credential/Task/Model; không lưu bí mật              |
+| AI Job Manager      | Theo dõi lỗi tác vụ phụ thuộc Platform Credential; phối hợp retry theo CF-DEC-021        |
 
 #### 3. Kiểm tra tính nhất quán
 
@@ -2482,6 +2475,7 @@ Phân loại `FREE`, `PAID`, `UNKNOWN` phản ánh trạng thái dịch vụ c�
 **BranOS-00-0 / CF-SRS-V6 Rev 1.1:** `REQUIRED — PENDING`.
 
 SRS Rev 1.1 đã ghi nhận hai nhóm khóa tại ADM-02 nhưng vẫn chuyển việc gán khóa cho tác vụ khác sang CF-OPEN-006. Cần cập nhật:
+
 1. ADM-02: Platform Credential/User Credential, phạm vi tác vụ, cấu hình/thay thế khóa, trạng thái đã che và lỗi tương ứng.
 2. Mục e) — Provider AI/luồng sinh phản hồi: Chat dùng User Credential; Project KB Embedding, Main Stage/Conversation Condensation dùng Platform Credential; Context Condensation chỉ nếu CF-OPEN-030C xác nhận.
 3. Task Model Registry và Credential Resolver là hai cơ chế độc lập; cấm fallback chéo Credential và bảo toàn model fallback theo CF-DEC-037.
@@ -2519,18 +2513,18 @@ CF-DEC-039 giải quyết quyền sở hữu, phân bổ Credential, hành vi l�
 
 #### Ghi chú hiệu chỉnh có truy vết — V4.1.1
 
-Phần quyết định phía trên được khôi phục nguyên văn từ V4.0.6. Các tham chiếu sau đây áp dụng thống nhất cho *Kiểm tra tính nhất quán*, *Dependency A-11* và *Ranh giới quyết định*. [V4.0.6](https://chatgpt.com/library?file_id=libfile_4efb102eadcc8191a93a66da1c8b8f23&account_id=personal)
+Phần quyết định phía trên được khôi phục nguyên văn từ V4.0.6. Các tham chiếu sau đây áp dụng thống nhất cho _Kiểm tra tính nhất quán_, _Dependency A-11_ và _Ranh giới quyết định_. [V4.0.6](https://chatgpt.com/library?file_id=libfile_4efb102eadcc8191a93a66da1c8b8f23&account_id=personal)
 
-| Vấn đề được nhắc trong bản xác nhận | Trạng thái hiện hành và chính sách áp dụng |
-|---|---|
-| CF-OPEN-030C | `RESOLVED — CF-DEC-048 (CONFIRMED)`. Context Condensation là `DEFERRED — Post-V6`, nên V6 không dispatch tác vụ này qua Platform Credential. |
-| CF-OPEN-032 | `RESOLVED — CF-DEC-049 (CONFIRMED)`. Xóa Main Stage độc lập áp dụng ABORT/UNLOCK và lựa chọn SKIP có cảnh báo. Quy trình xóa Conversation tuân CF-DEC-016. |
-| CF-OPEN-005 | `RESOLVED — CF-DEC-050 (CONFIRMED)`. |
-| CF-OPEN-007 | `RESOLVED — CF-DEC-051 (CONFIRMED)`. |
+| Vấn đề được nhắc trong bản xác nhận | Trạng thái hiện hành và chính sách áp dụng                                                                                                                 |
+| ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| CF-OPEN-030C                        | `RESOLVED — CF-DEC-048 (CONFIRMED)`. Context Condensation là `DEFERRED — Post-V6`, nên V6 không dispatch tác vụ này qua Platform Credential.               |
+| CF-OPEN-032                         | `RESOLVED — CF-DEC-049 (CONFIRMED)`. Xóa Main Stage độc lập áp dụng ABORT/UNLOCK và lựa chọn SKIP có cảnh báo. Quy trình xóa Conversation tuân CF-DEC-016. |
+| CF-OPEN-005                         | `RESOLVED — CF-DEC-050 (CONFIRMED)`.                                                                                                                       |
+| CF-OPEN-007                         | `RESOLVED — CF-DEC-051 (CONFIRMED)`.                                                                                                                       |
 
 CF-DEC-047 ánh xạ AI Condense và tác vụ AI của Chapter sang Platform Credential, còn Cherry-pick nguyên văn không gọi AI. CF-DEC-042/044/045 cụ thể hóa đường gọi Embedding, disclosure và vòng đời Credential. User Credential vẫn chỉ dùng cho Chat Main/Sub-Branch và không fallback chéo theo chính sách đã xác nhận. PoC Gate CF-DEC-038 ở trạng thái `PENDING`. Đồng bộ SRS theo Mục 2.2 ở trạng thái `ALIGNED (Rev 1.2)`.
 
-------------------------------------------------------------------------
+---
 
 ## 14. Nhánh CF-DEC-040–051 và rà soát tác động xuyên quyết định
 
@@ -2538,16 +2532,16 @@ CF-DEC-047 ánh xạ AI Condense và tác vụ AI của Chapter sang Platform Cr
 
 V4.1.1 ghi nhận phê chuẩn theo đúng mapping của nhánh tám quyết định trên V4.0.6. Bản V4.0.7 gộp cũ được lưu như lịch sử riêng. Các trạng thái của quyết định khác nêu trong CF-DEC-043 là ghi nhận tại thời điểm V4.0.8/V4.1.0. Bảng dưới đây ghi trạng thái đang áp dụng.
 
-| Mã | Tên quyết định | Trạng thái V4.1.1 |
-|---|---|---|
-| CF-DEC-040 | Provider Continuity Payload Isolation | `CONFIRMED` |
-| CF-DEC-041 | Provider Continuity Epoch & Deletion Lifecycle | `CONFIRMED` |
-| CF-DEC-042 | Embedding Failure Classification, Outbox Recovery & Embedding Call Path | `CONFIRMED` |
-| CF-DEC-043 | AI Usage Attribution Metadata | `CONFIRMED` (V4.0.8) |
-| CF-DEC-044 | Effective Privacy Tier & Multi-Credential Disclosure | `CONFIRMED` |
-| CF-DEC-045 | Credential Service Boundary, Removal & Encryption-Key Rotation | `CONFIRMED` |
-| CF-DEC-046 | Retrieval Degradation Signal Propagation | `CONFIRMED` |
-| CF-DEC-047 | Sub-Branch Cherry-pick/Condense & Auxiliary AI Task Mapping | `CONFIRMED` |
+| Mã         | Tên quyết định                                                          | Trạng thái V4.1.1    |
+| ---------- | ----------------------------------------------------------------------- | -------------------- |
+| CF-DEC-040 | Provider Continuity Payload Isolation                                   | `CONFIRMED`          |
+| CF-DEC-041 | Provider Continuity Epoch & Deletion Lifecycle                          | `CONFIRMED`          |
+| CF-DEC-042 | Embedding Failure Classification, Outbox Recovery & Embedding Call Path | `CONFIRMED`          |
+| CF-DEC-043 | AI Usage Attribution Metadata                                           | `CONFIRMED` (V4.0.8) |
+| CF-DEC-044 | Effective Privacy Tier & Multi-Credential Disclosure                    | `CONFIRMED`          |
+| CF-DEC-045 | Credential Service Boundary, Removal & Encryption-Key Rotation          | `CONFIRMED`          |
+| CF-DEC-046 | Retrieval Degradation Signal Propagation                                | `CONFIRMED`          |
+| CF-DEC-047 | Sub-Branch Cherry-pick/Condense & Auxiliary AI Task Mapping             | `CONFIRMED`          |
 
 ### CF-DEC-040 — Provider Continuity Payload Isolation
 
@@ -2558,11 +2552,11 @@ V4.1.1 ghi nhận phê chuẩn theo đúng mapping của nhánh tám quyết đ�
 
 #### 1. Ba phương án
 
-| Phương án | Nội dung | Ưu điểm | Hạn chế |
-|---|---|---|---|
-| A — Shared Chain | Dùng chung một continuity chain cho Main/Sub-Branch. | Ít bản ghi. | Rủi ro lẫn step giữa các nhánh và vòng đời nguồn. |
-| B — Isolated Chain per Branch | Chain riêng. Seed theo Turn hợp lệ và allowlist. | Cách ly nguồn và tuyến thực thi. | Cần quản lý seed, chain và epoch. |
-| C — Rebuild Transcript Every Call | Dựng lại từ transcript hiển thị ở mọi request. | Ít dữ liệu Provider-specific. | Mất khả năng bảo toàn native steps/signatures cần cho replay. |
+| Phương án                         | Nội dung                                             | Ưu điểm                          | Hạn chế                                                       |
+| --------------------------------- | ---------------------------------------------------- | -------------------------------- | ------------------------------------------------------------- |
+| A — Shared Chain                  | Dùng chung một continuity chain cho Main/Sub-Branch. | Ít bản ghi.                      | Rủi ro lẫn step giữa các nhánh và vòng đời nguồn.             |
+| B — Isolated Chain per Branch     | Chain riêng. Seed theo Turn hợp lệ và allowlist.     | Cách ly nguồn và tuyến thực thi. | Cần quản lý seed, chain và epoch.                             |
+| C — Rebuild Transcript Every Call | Dựng lại từ transcript hiển thị ở mọi request.       | Ít dữ liệu Provider-specific.    | Mất khả năng bảo toàn native steps/signatures cần cho replay. |
 
 **Lựa chọn:** B — Chain độc lập theo Main Stage/Sub-Branch, seed theo Turn và allowlist cho dữ liệu lưu/phát lại.
 
@@ -2570,7 +2564,6 @@ V4.1.1 ghi nhận phê chuẩn theo đúng mapping của nhánh tám quyết đ�
 
 1. **Phạm vi chain.** Mỗi Main Stage và mỗi Sub-Branch có continuity chain riêng. Một Turn chỉ được phát lại trong phạm vi chain và epoch hợp lệ theo CF-DEC-041.
 2. **Allowlist lưu và phát lại.** Continuity chain chỉ chứa ba loại dữ liệu sau, gắn với đúng Turn lịch sử và giữ thứ tự Provider yêu cầu.
-
    - **Văn bản B nguyên gốc.** Lưu và phát lại nguyên văn yêu cầu của User ở Turn tương ứng.
    - **Quote snapshot của chính Turn đó.** Giữ snapshot trong khối riêng với nhãn trích dẫn lịch sử và liên kết tới Turn tương ứng. Không nối snapshot vào văn bản B và không đưa nó vào `EXPLICIT_REFERENCE` của lượt hiện tại.
    - **Provider-native model output steps.** Giữ nguyên cấu trúc và thứ tự các step do model trả về, kể cả `thought`, `signatures` và `function_call` nếu có. Các step này là payload kỹ thuật để tiếp tục tương tác, không được diễn giải thành nguồn tri thức hay sửa trường Provider yêu cầu giữ nguyên.
@@ -2601,7 +2594,7 @@ CF-DEC-040 chốt ranh giới logic và isolation. Schema vật lý, serializati
 
 Phê chuẩn phương án B của V4.1.0 sau khi khóa allowlist theo Turn và yêu cầu biên dịch lại toàn bộ ngữ cảnh động ở mỗi request.
 
-------------------------------------------------------------------------
+---
 
 ### CF-DEC-041 — Provider Continuity Epoch & Deletion Lifecycle
 
@@ -2611,11 +2604,11 @@ Phê chuẩn phương án B của V4.1.0 sau khi khóa allowlist theo Turn và y
 
 #### 1. Ba phương án
 
-| Phương án | Nội dung | Ưu điểm | Hạn chế |
-|---|---|---|---|
-| A — Append-only Chain | Giữ chain khi Turn bị tách hoặc xóa. | Ít thao tác vòng đời. | Có thể replay step từ nguồn mất hiệu lực. |
-| B — Epoch Invalidation | Vô hiệu hóa epoch và dựng lại từ Turn chuẩn. Purge step theo vòng đời nguồn. | Cách ly tuyến thực thi và loại kết quả đến muộn. | Cần kiểm tra epoch, nguồn và Credential. |
-| C — Purge Entire Chain on Every Change | Xóa toàn bộ dữ liệu chain ở mọi thay đổi. | Đường xử lý đơn giản. | Xóa cả dữ liệu còn hợp lệ, kể cả khi xoay khóa tương thích. |
+| Phương án                              | Nội dung                                                                     | Ưu điểm                                          | Hạn chế                                                     |
+| -------------------------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------ | ----------------------------------------------------------- |
+| A — Append-only Chain                  | Giữ chain khi Turn bị tách hoặc xóa.                                         | Ít thao tác vòng đời.                            | Có thể replay step từ nguồn mất hiệu lực.                   |
+| B — Epoch Invalidation                 | Vô hiệu hóa epoch và dựng lại từ Turn chuẩn. Purge step theo vòng đời nguồn. | Cách ly tuyến thực thi và loại kết quả đến muộn. | Cần kiểm tra epoch, nguồn và Credential.                    |
+| C — Purge Entire Chain on Every Change | Xóa toàn bộ dữ liệu chain ở mọi thay đổi.                                    | Đường xử lý đơn giản.                            | Xóa cả dữ liệu còn hợp lệ, kể cả khi xoay khóa tương thích. |
 
 **Lựa chọn:** B — Vô hiệu hóa theo epoch, dựng epoch mới từ Turn còn hợp lệ và purge step theo vòng đời nguồn.
 
@@ -2623,7 +2616,6 @@ Phê chuẩn phương án B của V4.1.0 sau khi khóa allowlist theo Turn và y
 
 1. **Epoch hiện hành.** Chỉ phát lại step đúng thứ tự thuộc epoch hiện hành, có nguồn còn hợp lệ và đáp ứng allowlist CF-DEC-040. Khi epoch bị đánh dấu `INVALIDATED`, Core loại epoch đó khỏi replay và chặn append kết quả đến muộn.
 2. **Retroactive Branching.** Khi tách Turn khỏi Main, Core đánh dấu epoch Main hiện hành là `INVALIDATED` và khởi tạo đúng hai epoch mới độc lập:
-
    - **Main còn lại.** Dựng lại/re-seed từ Conversation Turns chuẩn còn hợp lệ và còn thuộc Main, bao gồm các Turn Main hợp lệ sau điểm tách.
    - **Sub-Branch mới.** Dựng epoch riêng từ các Turn được chuyển và dữ liệu seed hợp lệ của điểm neo, trong phạm vi CF-DEC-031/040.
 
@@ -2656,7 +2648,7 @@ CF-DEC-041 không đặt retention duration, số lượng step, schema vật l�
 
 Phê chuẩn phương án B sau khi chốt hai epoch mới khi Retroactive Branching, ngoại lệ xoay khóa hợp lệ và phạm vi purge của USR-06 cùng AI Job cô đọng.
 
-------------------------------------------------------------------------
+---
 
 ### CF-DEC-042 — Embedding Failure Classification, Outbox Recovery & Embedding Call Path
 
@@ -2666,11 +2658,11 @@ Phê chuẩn phương án B sau khi chốt hai epoch mới khi Retroactive Branc
 
 #### 1. Ba phương án
 
-| Phương án | Nội dung | Ưu điểm | Hạn chế |
-|---|---|---|---|
-| A — Retry Everything | Retry mọi lỗi Embedding theo cùng lịch. | Worker đơn giản. | Lặp vô ích với hard quota, cấu hình sai hoặc nguồn đã xóa. |
-| B — Error Classification + Bounded Recovery | Core phân loại lỗi và điều phối retry. FastAPI thực thi Provider Call. | Tách rate limit, hard quota và lỗi cấu hình. Dùng Outbox hiện có. | Cần chuẩn hóa reason và Job state. |
-| C — External Queue/Broker | Chuyển retry/dead-letter sang queue riêng. | Có thêm cơ chế vận hành broker. | Thêm hạ tầng ngoài phạm vi CF-DEC-021. |
+| Phương án                                   | Nội dung                                                               | Ưu điểm                                                           | Hạn chế                                                    |
+| ------------------------------------------- | ---------------------------------------------------------------------- | ----------------------------------------------------------------- | ---------------------------------------------------------- |
+| A — Retry Everything                        | Retry mọi lỗi Embedding theo cùng lịch.                                | Worker đơn giản.                                                  | Lặp vô ích với hard quota, cấu hình sai hoặc nguồn đã xóa. |
+| B — Error Classification + Bounded Recovery | Core phân loại lỗi và điều phối retry. FastAPI thực thi Provider Call. | Tách rate limit, hard quota và lỗi cấu hình. Dùng Outbox hiện có. | Cần chuẩn hóa reason và Job state.                         |
+| C — External Queue/Broker                   | Chuyển retry/dead-letter sang queue riêng.                             | Có thêm cơ chế vận hành broker.                                   | Thêm hạ tầng ngoài phạm vi CF-DEC-021.                     |
 
 **Lựa chọn:** B — Phân loại lỗi, phục hồi có giới hạn ở Core và thống nhất đường gọi Gemini Embeddings qua FastAPI.
 
@@ -2680,15 +2672,15 @@ Phê chuẩn phương án B sau khi chốt hai epoch mới khi Retroactive Branc
 2. **Embedding Call Path.** Cả `KB_CHUNK_EMBEDDING` và `QUERY_EMBEDDING` đều đi theo đường **Core Backend → FastAPI → Gemini Embeddings API**. Core gọi FastAPI qua HTTPS nội bộ có xác thực danh tính dịch vụ theo CF-DEC-045. FastAPI dùng `google-genai`, stateless theo request và trả kết quả hoặc lỗi Provider đã chuẩn hóa. FastAPI không truy cập PostgreSQL và không chạy retry loop nghiệp vụ song song. Cả hai tác vụ dùng Platform Credential theo CF-DEC-039.
 3. **Phân loại lỗi tối thiểu.**
 
-   | Nhóm lỗi | Ví dụ | Hành vi |
-   |---|---|---|
-   | `TRANSIENT_RETRYABLE` | Timeout, connection reset, Provider 5xx tạm thời | Retry có giới hạn với exponential backoff và jitter. Tôn trọng retry metadata nếu Provider cung cấp. |
-   | `RATE_LIMIT_RETRYABLE` | 429 do RPM/TPM hoặc rate limit có thể phục hồi | Retry có giới hạn theo retry metadata hoặc Retry-After. Điều tiết tốc độ và concurrency. |
-   | `HARD_QUOTA_BLOCKED` | Hết RPD/quota ngày hoặc chạm spend/billing cap | Tạm dừng Job cho đến khi quota reset hoặc Administrator xử lý giới hạn. Không lặp retry trong thời gian bị chặn. |
-   | `CONFIGURATION_BLOCKED` | Credential thiếu/sai/bị thu hồi, sai quyền API, model hoặc endpoint cấu hình sai | Tạm dừng Job và chỉ tiếp tục sau khi sửa cấu hình hoặc quyền. |
-   | `PERMANENT_INPUT_ERROR` | Payload, định dạng hoặc số chiều không hợp lệ | Dừng retry tự động và ghi lỗi có thể xử lý. |
-   | `SOURCE_INVALIDATED` | Nguồn bị xóa, đổi phiên bản hoặc mất hiệu lực trước khi ghi vector | Bỏ kết quả và không retry trên Index Generation cũ. |
-   | `UNKNOWN_REQUIRES_REVIEW` | Thiếu dữ liệu phân loại sau số lần thử giới hạn | Dừng retry tự động, cho phép đối soát và thử lại có kiểm soát. |
+   | Nhóm lỗi                  | Ví dụ                                                                            | Hành vi                                                                                                          |
+   | ------------------------- | -------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+   | `TRANSIENT_RETRYABLE`     | Timeout, connection reset, Provider 5xx tạm thời                                 | Retry có giới hạn với exponential backoff và jitter. Tôn trọng retry metadata nếu Provider cung cấp.             |
+   | `RATE_LIMIT_RETRYABLE`    | 429 do RPM/TPM hoặc rate limit có thể phục hồi                                   | Retry có giới hạn theo retry metadata hoặc Retry-After. Điều tiết tốc độ và concurrency.                         |
+   | `HARD_QUOTA_BLOCKED`      | Hết RPD/quota ngày hoặc chạm spend/billing cap                                   | Tạm dừng Job cho đến khi quota reset hoặc Administrator xử lý giới hạn. Không lặp retry trong thời gian bị chặn. |
+   | `CONFIGURATION_BLOCKED`   | Credential thiếu/sai/bị thu hồi, sai quyền API, model hoặc endpoint cấu hình sai | Tạm dừng Job và chỉ tiếp tục sau khi sửa cấu hình hoặc quyền.                                                    |
+   | `PERMANENT_INPUT_ERROR`   | Payload, định dạng hoặc số chiều không hợp lệ                                    | Dừng retry tự động và ghi lỗi có thể xử lý.                                                                      |
+   | `SOURCE_INVALIDATED`      | Nguồn bị xóa, đổi phiên bản hoặc mất hiệu lực trước khi ghi vector               | Bỏ kết quả và không retry trên Index Generation cũ.                                                              |
+   | `UNKNOWN_REQUIRES_REVIEW` | Thiếu dữ liệu phân loại sau số lần thử giới hạn                                  | Dừng retry tự động, cho phép đối soát và thử lại có kiểm soát.                                                   |
 
 4. **Phân biệt 429.** Core phân loại theo reason/metadata của Provider. Trạng thái chờ quota reset khác trạng thái chờ sửa Credential/quyền API. Không đổi Key/Model để né quota. Khi Job lỗi vĩnh viễn hoặc hết lượt retry mà chưa có kết quả, ghi nhận `FAILED` với nguyên nhân tương ứng. Query Embedding không khả dụng thì áp dụng CF-DEC-046 ngay trong luồng truy xuất.
 5. **Idempotency hai tầng.** Outbox Event giữ idempotency key ổn định theo nguồn/phiên bản, Chunk, model/cấu hình và Index Generation. Mỗi Provider Call thực tế có `provider_call_id` và `attempt_number` riêng theo CF-DEC-043.
@@ -2713,7 +2705,7 @@ CF-DEC-042 không chốt số retry, thời gian backoff, schema vật lý hoặ
 
 Phê chuẩn phương án B sau khi tách hard quota khỏi lỗi cấu hình/rate limit và chốt đường gọi của cả hai tác vụ Embedding qua FastAPI.
 
-------------------------------------------------------------------------
+---
 
 ### CF-DEC-043 — AI Usage Attribution Metadata
 
@@ -2748,7 +2740,7 @@ Usage Record là bản ghi metadata vận hành/usage, không phải bản sao P
 **Nhóm A — ContextFlow Attribution Context (chỉ Core Backend sở hữu):**
 
 | Trường                                         | Quy tắc                                                                                                  |
-|------------------------------------------------|----------------------------------------------------------------------------------------------------------|
+| ---------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
 | `contextflow_user_id`                          | User sở hữu/khởi tạo tác vụ; cho phép NULL với tác vụ hệ thống không có User context.                    |
 | `contextflow_project_id`                       | Project ContextFlow chịu trách nhiệm về tác vụ; cho phép NULL với tác vụ cấp nền tảng không gắn Project. |
 | `source_conversation_id`                       | Tham chiếu Conversation nguồn khi tác vụ phát sinh từ hội thoại; là tham chiếu mềm.                      |
@@ -2760,7 +2752,7 @@ Usage Record là bản ghi metadata vận hành/usage, không phải bản sao P
 **Nhóm B — Provider Call, Credential và Usage Metadata (Core Backend lưu; FastAPI chỉ nhận hai ID truy vết đã nêu):**
 
 | Trường                                                 | Quy tắc                                                                                                                 |
-|--------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------|
+| ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------- |
 | `provider_call_id`                                     | Bắt buộc, duy nhất cho một Provider Call đã dispatch; dùng làm idempotency key ở tầng Usage Record.                     |
 | `correlation_id`                                       | Bắt buộc để nhóm các Provider Call thuộc cùng thao tác logic.                                                           |
 | `provider` / `api_interface` / `model`                 | Ghi nhận Provider, giao diện API và model thực tế được sử dụng.                                                         |
@@ -2847,7 +2839,7 @@ CF-DEC-043 chốt nguyên tắc nghiệp vụ và logical metadata cần thiết
 
 **Ghi chú bảo toàn:** CF-DEC-043 đã được người dùng xác nhận trong V4.0.8 và không được mở lại trong lần hoàn tất này. Các quyết định 040/041/042/044/045/046/047 chỉ bổ sung ranh giới liên quan; không thay đổi Core ownership, data minimization, Usage Record lifecycle, `credential_tier` snapshot hoặc idempotency theo `provider_call_id` đã xác nhận.
 
-------------------------------------------------------------------------
+---
 
 ### CF-DEC-044 — Effective Privacy Tier & Multi-Credential Disclosure
 
@@ -2857,11 +2849,11 @@ CF-DEC-043 chốt nguyên tắc nghiệp vụ và logical metadata cần thiết
 
 #### 1. Ba phương án
 
-| Phương án | Nội dung | Ưu điểm | Hạn chế |
-|---|---|---|---|
-| A — Primary Credential Tier | Chỉ xét tier của Credential dùng Chat Generation. | Ít dữ liệu tổng hợp. | Bỏ sót đường gửi dữ liệu của tác vụ Platform. |
-| B — Strictest Effective Tier | Xét mọi Call dự kiến trước dispatch và ghi nhận snapshot khi dispatch. | Hiển thị được rủi ro Free/Unknown ở cả tác vụ phụ. | Cần Core lập kế hoạch các Call trước khi gửi dữ liệu. |
-| C — Block Mixed-Tier Workflow | Buộc mọi Credential trong thao tác có cùng tier. | Quy tắc đơn giản. | Hạn chế thiết kế User Credential và Platform Credential độc lập. |
+| Phương án                     | Nội dung                                                               | Ưu điểm                                            | Hạn chế                                                          |
+| ----------------------------- | ---------------------------------------------------------------------- | -------------------------------------------------- | ---------------------------------------------------------------- |
+| A — Primary Credential Tier   | Chỉ xét tier của Credential dùng Chat Generation.                      | Ít dữ liệu tổng hợp.                               | Bỏ sót đường gửi dữ liệu của tác vụ Platform.                    |
+| B — Strictest Effective Tier  | Xét mọi Call dự kiến trước dispatch và ghi nhận snapshot khi dispatch. | Hiển thị được rủi ro Free/Unknown ở cả tác vụ phụ. | Cần Core lập kế hoạch các Call trước khi gửi dữ liệu.            |
+| C — Block Mixed-Tier Workflow | Buộc mọi Credential trong thao tác có cùng tier.                       | Quy tắc đơn giản.                                  | Hạn chế thiết kế User Credential và Platform Credential độc lập. |
 
 **Lựa chọn:** B — Tính Effective Privacy Tier theo toàn bộ Provider Call và kiểm tra disclosure trước dispatch.
 
@@ -2869,7 +2861,6 @@ CF-DEC-043 chốt nguyên tắc nghiệp vụ và logical metadata cần thiết
 
 1. **Tier theo từng Call.** Chụp `credential_tier` tại dispatch theo CF-DEC-043. Thay đổi tier của Google Cloud Project không ghi đè dữ liệu lịch sử.
 2. **Effective Privacy Tier.** Khi lập kế hoạch, tính tier trên mọi Provider Call dự kiến nhận dữ liệu trong thao tác. Với các Call đã dispatch, dùng các tier snapshot tương ứng để ghi nhận đường đi dữ liệu thực tế. Quy tắc tổng hợp:
-
    - `PAID` khi mọi Call liên quan đều `PAID`.
    - `FREE` khi có ít nhất một Call `FREE`.
    - `UNKNOWN` khi có ít nhất một Call `UNKNOWN` và không có Call `FREE`.
@@ -2903,7 +2894,7 @@ Nguồn: [Gemini API Additional Terms of Service](https://ai.google.dev/gemini-a
 
 Phê chuẩn phương án B với kiểm tra một lần trước dispatch, hiển thị rõ rủi ro mixed-tier và điều kiện khu vực theo gate CF-OPEN-033.
 
-------------------------------------------------------------------------
+---
 
 ### CF-DEC-045 — Credential Service Boundary, Removal & Encryption-Key Rotation
 
@@ -2914,7 +2905,7 @@ Phê chuẩn phương án B với kiểm tra một lần trước dispatch, hi�
 #### 1. Ba phương án
 
 | Phương án                          | Nội dung                                                                                                                 | Ưu điểm                                                                     | Hạn chế                                                                                               |
-|------------------------------------|--------------------------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------|
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
 | A — Core-owned Credential Service  | Core lưu, mã hóa, xác thực, phân giải và quản lý vòng đời; chuyển secret qua internal HTTPS chỉ trong lần gọi cần thiết. | Phù hợp CF-DEC-039/043; một nguồn sự thật; không nhân đôi Credential Store. | Cần kiểm soát truyền secret và redaction ở service boundary.                                          |
 | B — FastAPI-owned Credential Store | FastAPI lưu và tự chọn API Key theo Task Type.                                                                           | Gần Provider Adapter; giảm số lần Core truyền secret.                       | Vi phạm Core ownership và tạo hai nơi quản lý quyền/lifecycle; khó bảo đảm User/Platform isolation.   |
 | C — Mandatory Vault/KMS            | Mọi Credential bắt buộc đi qua Vault/KMS chuyên dụng; FastAPI không bao giờ nhận raw key.                                | Có khả năng quản lý khóa tập trung mạnh hơn.                                | Thêm hạ tầng và vận hành không cần thiết cho V6; trái quyết định không bắt buộc Vault tại CF-DEC-039. |
@@ -2931,7 +2922,7 @@ Phê chuẩn phương án B với kiểm tra một lần trước dispatch, hi�
 6.  **Không bắt buộc Vault:** V6 không yêu cầu Vault. Key Provider có thể lấy KEK từ secret cấu hình môi trường triển khai; triển khai thực tế có thể thay bằng KMS mà không đổi nghiệp vụ Credential.
 7.  **Ranh giới Core → FastAPI:** Core xác thực Owner Scope, Task Type, trạng thái Credential, Tier và quyền sử dụng trước dispatch. Khi Provider Call cần thực hiện tại FastAPI, Core chỉ truyền secret tạm thời qua internal HTTPS có xác thực service identity. FastAPI chỉ giữ secret trong request-scoped memory; không ghi DB, cache, log, tracing, exception payload hoặc response gửi Client.
 8.  **Không lộ secret:** Frontend chỉ nhận trạng thái có/không, nhãn đã che và metadata không bí mật. Không trả API Key nguyên văn sau khi lưu; không ghi raw key hoặc fingerprint có thể đảo ngược.
-9. **Thay thế Credential.** Validate Credential mới trước. Sau validation thành công, kích hoạt Credential Version mới và đánh dấu version cũ `ROTATED`. Chỉ version mới nhận dispatch mới. Áp dụng CF-DEC-041 về epoch khi xoay khóa hợp lệ.
+9.  **Thay thế Credential.** Validate Credential mới trước. Sau validation thành công, kích hoạt Credential Version mới và đánh dấu version cũ `ROTATED`. Chỉ version mới nhận dispatch mới. Áp dụng CF-DEC-041 về epoch khi xoay khóa hợp lệ.
 10. **Xóa hoặc thu hồi Credential.** Khi Owner remove, Core đánh dấu `REMOVED`, chặn ngay dispatch mới, vô hiệu hóa chain phụ thuộc và xóa ciphertext/wrapped DEK theo quy trình dữ liệu. Khi xác định Credential đã bị thu hồi, Core ghi `REVOKED`, chặn sử dụng và vô hiệu hóa chain phụ thuộc. Remove trong ContextFlow không thu hồi API Key tại Google. Owner thực hiện thu hồi khóa tại Google AI Studio/Google Cloud.
 11. **Kết quả đến muộn.** Từ chối kết quả nếu Credential đã `REMOVED`/`REVOKED`, Project `DELETING` hoặc nguồn mất hiệu lực. Nếu version chỉ `ROTATED` hợp lệ, vẫn chấp nhận kết quả request đã dispatch trước khi xoay khi quyền, trạng thái nguồn, request/epoch và Index Generation (nếu áp dụng) vẫn hợp lệ. Giữ attribution theo version ở thời điểm dispatch tại CF-DEC-043. Kết quả cũ không được append vào một epoch khác.
 
@@ -2951,7 +2942,7 @@ CF-DEC-045 không bắt buộc Vault, không quy định thuật toán mã hóa 
 
 Phê chuẩn phương án A sau khi tách xóa/thu hồi khỏi xoay Credential hợp lệ và quy định cách chấp nhận kết quả đã dispatch.
 
-------------------------------------------------------------------------
+---
 
 ### CF-DEC-046 — Retrieval Degradation Signal Propagation
 
@@ -2962,7 +2953,7 @@ Phê chuẩn phương án A sau khi tách xóa/thu hồi khỏi xoay Credential 
 #### 1. Ba phương án
 
 | Phương án              | Nội dung                                                                                            | Ưu điểm                                                                           | Hạn chế                                                                                            |
-|------------------------|-----------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------|
+| ---------------------- | --------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
 | A — Silent Fallback    | Khi một nhánh retrieval lỗi, tiếp tục với nhánh còn lại mà không báo trạng thái.                    | UI đơn giản, chat ít bị gián đoạn.                                                | AI và User có thể tưởng đã chạy Hybrid Retrieval đầy đủ; dễ kết luận sai rằng không có bằng chứng. |
 | B — UI-only Warning    | Hiển thị cảnh báo cho User nhưng không đưa trạng thái vào Prompt.                                   | User biết có lỗi; ít thay đổi Prompt.                                             | AI không biết nguồn nào thiếu, có thể trả lời như thể retrieval đầy đủ.                            |
 | C — Prompt + UI Signal | Core truyền trạng thái có cấu trúc cho Prompt E và UI; Evidence Sufficiency quyết định mức trả lời. | Nhất quán giữa hệ thống và người dùng; không nhầm kết quả rỗng với lỗi truy xuất. | Cần chuẩn hóa trạng thái/reason và nguồn lỗi.                                                      |
@@ -2977,7 +2968,7 @@ Phê chuẩn phương án A sau khi tách xóa/thu hồi khỏi xoay Credential 
 4.  **Full-Text Search thất bại:** Nếu Vector Search còn chạy, tiếp tục với kết quả còn lại nhưng đánh dấu `PARTIAL`.
 5.  **Tất cả component bắt buộc thất bại:** Đánh dấu `UNAVAILABLE`; không diễn giải “không tìm thấy” hoặc “không có quyết định” từ một lần truy xuất không thực hiện được.
 6.  **Exact Lookup:** Chỉ là component bắt buộc khi Intent/term detection kích hoạt theo CF-DEC-023/028. Nếu không được kích hoạt, trạng thái không được tính là lỗi.
-7. **Kết quả rỗng và độ đầy đủ của index.** Truy vấn chạy thành công với zero candidate là kết quả hợp lệ. Chậm đồng bộ Outbox bình thường ngay sau khi lưu Turn không gắn cờ `PARTIAL` do thiếu index vì Turn mới đã có trong Active Conversation History. Chỉ phản ánh `PARTIAL` do thiếu index khi phạm vi truy xuất bị ảnh hưởng bởi Job Embedding `CONFIGURATION_BLOCKED`, `HARD_QUOTA_BLOCKED` hoặc `FAILED`, hoặc trong đợt full index rebuild. Các tín hiệu lỗi truy xuất tại mục 3–6 có điều kiện riêng.
+7.  **Kết quả rỗng và độ đầy đủ của index.** Truy vấn chạy thành công với zero candidate là kết quả hợp lệ. Chậm đồng bộ Outbox bình thường ngay sau khi lưu Turn không gắn cờ `PARTIAL` do thiếu index vì Turn mới đã có trong Active Conversation History. Chỉ phản ánh `PARTIAL` do thiếu index khi phạm vi truy xuất bị ảnh hưởng bởi Job Embedding `CONFIGURATION_BLOCKED`, `HARD_QUOTA_BLOCKED` hoặc `FAILED`, hoặc trong đợt full index rebuild. Các tín hiệu lỗi truy xuất tại mục 3–6 có điều kiện riêng.
 8.  **SoT tách biệt:** Trạng thái truy xuất SoT phải được phân biệt với Project KB. Nếu SoT lookup lỗi, không được suy luận rằng Project chưa có quyết định hiện hành; không dùng KB thay SoT để xác nhận quyết định.
 9.  **Prompt E:** Structured Context Package phải đưa trạng thái retrieval và component failure vào Prompt E. Prompt phải phân biệt “không có candidate” với “component không chạy”, không khẳng định đã kiểm tra nguồn không khả dụng và tuân Evidence Sufficiency theo CF-DEC-027.
 10. **UI:** Hiển thị cảnh báo ngắn gọn khi `PARTIAL`/`UNAVAILABLE`, nêu phạm vi ảnh hưởng ở mức người dùng hiểu được. Không lộ API Key, raw Provider error, internal stack trace hoặc bí mật.
@@ -3000,7 +2991,7 @@ CF-DEC-046 không đặt ngưỡng relevance mới, không thay đổi RRF/Final
 
 Phê chuẩn phương án C sau khi giới hạn tín hiệu thiếu index vào các trạng thái Job được chỉ định hoặc full index rebuild.
 
-------------------------------------------------------------------------
+---
 
 ### CF-DEC-047 — Sub-Branch Cherry-pick/Condense & Auxiliary AI Task Mapping
 
@@ -3010,11 +3001,11 @@ Phê chuẩn phương án C sau khi giới hạn tín hiệu thiếu index vào 
 
 #### 1. Ba phương án
 
-| Phương án | Nội dung | Ưu điểm | Hạn chế |
-|---|---|---|---|
-| A — User Credential | Dùng User Credential cho AI Condense của Sub-Branch. | User tự cấp khóa cho tác vụ. | Trái phạm vi Chat-only của User Credential. |
-| B — Platform Credential, Explicit Task | Tách Cherry-pick nguyên văn, AI Condense và tác vụ Chapter. Ánh xạ riêng các tác vụ gọi AI. | Đúng Credential ownership và truy nguyên Job/Usage. | Cần Platform Credential khả dụng cho tác vụ AI. |
-| C — Shared Generic Condense Task | Dùng một Task Type cho các luồng Condense. | Ít Task Type. | Khó tách quyền, disclosure, model và vòng đời theo tác vụ. |
+| Phương án                              | Nội dung                                                                                    | Ưu điểm                                             | Hạn chế                                                    |
+| -------------------------------------- | ------------------------------------------------------------------------------------------- | --------------------------------------------------- | ---------------------------------------------------------- |
+| A — User Credential                    | Dùng User Credential cho AI Condense của Sub-Branch.                                        | User tự cấp khóa cho tác vụ.                        | Trái phạm vi Chat-only của User Credential.                |
+| B — Platform Credential, Explicit Task | Tách Cherry-pick nguyên văn, AI Condense và tác vụ Chapter. Ánh xạ riêng các tác vụ gọi AI. | Đúng Credential ownership và truy nguyên Job/Usage. | Cần Platform Credential khả dụng cho tác vụ AI.            |
+| C — Shared Generic Condense Task       | Dùng một Task Type cho các luồng Condense.                                                  | Ít Task Type.                                       | Khó tách quyền, disclosure, model và vòng đời theo tác vụ. |
 
 **Lựa chọn:** B — Cherry-pick nguyên văn không gọi AI. AI Condense và các tác vụ Chapter dùng Platform Credential, Interactions API và Task Model Registry.
 
@@ -3046,7 +3037,7 @@ CF-DEC-047 chốt Task Type, Credential routing và luồng xác nhận. Schema 
 
 Phê chuẩn phương án B cho AI Condense, xác nhận luồng Cherry-pick nguyên văn, lưu Note vào Project KB và ánh xạ hai tác vụ Chapter của USR-11.
 
-------------------------------------------------------------------------
+---
 
 ### 14.2. Bốn quyết định xử lý CF-OPEN-030C/032/005/007
 
@@ -3061,11 +3052,11 @@ CF-DEC-048–051 lần lượt giải quyết CF-OPEN-030C, CF-OPEN-032, CF-OPEN
 
 #### 1. Ba phương án
 
-| Phương án | Nội dung | Ưu điểm | Hạn chế |
-|---|---|---|---|
-| A — Defer Context Condensation | Hoãn sau V6. Giữ nguyên tham chiếu, cắt giảm History xác định và tái sử dụng Chapter Summary có điều kiện. | Tránh thêm Provider Call, quota Platform và luồng xác nhận giữa phiên. | User có thể cần thu hẹp tham chiếu hoặc Rollover. |
-| B — Silent Auto-Condense | Tự gọi AI nén context khi vượt ngân sách. | Luồng gửi ít gián đoạn. | Có thể làm mất nội dung tham chiếu hoặc chi tiết quan trọng. |
-| C — User-approved On-demand Condense | Phương án V4.1.0, tạo bản cô đọng tạm theo yêu cầu và xác nhận của User. | User được xem bản nháp. | Phát sinh Provider Call, quota Platform và hai bước xác nhận. |
+| Phương án                            | Nội dung                                                                                                   | Ưu điểm                                                                | Hạn chế                                                       |
+| ------------------------------------ | ---------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------- |
+| A — Defer Context Condensation       | Hoãn sau V6. Giữ nguyên tham chiếu, cắt giảm History xác định và tái sử dụng Chapter Summary có điều kiện. | Tránh thêm Provider Call, quota Platform và luồng xác nhận giữa phiên. | User có thể cần thu hẹp tham chiếu hoặc Rollover.             |
+| B — Silent Auto-Condense             | Tự gọi AI nén context khi vượt ngân sách.                                                                  | Luồng gửi ít gián đoạn.                                                | Có thể làm mất nội dung tham chiếu hoặc chi tiết quan trọng.  |
+| C — User-approved On-demand Condense | Phương án V4.1.0, tạo bản cô đọng tạm theo yêu cầu và xác nhận của User.                                   | User được xem bản nháp.                                                | Phát sinh Provider Call, quota Platform và hai bước xác nhận. |
 
 **Lựa chọn:** A — Hoãn Context Condensation sau V6. Áp dụng cắt giảm lịch sử xác định và tái sử dụng Chapter Summary theo điều kiện.
 
@@ -3092,7 +3083,7 @@ CF-DEC-048 giải quyết chính sách CF-OPEN-030C. Ngân sách Token, phân b�
 
 V4.1.0 chọn phương án C. Người dùng phê chuẩn phương án A trong V4.1.1, cùng quy tắc Chapter Summary đã lưu, chặn tham chiếu vượt ngân sách và gợi ý Rollover.
 
-------------------------------------------------------------------------
+---
 
 ### CF-DEC-049 — Main Stage Deletion Failure & Cancellation
 
@@ -3103,11 +3094,11 @@ V4.1.0 chọn phương án C. Người dùng phê chuẩn phương án A trong V
 
 #### 1. Ba phương án
 
-| Phương án | Nội dung | Ưu điểm | Hạn chế |
-|---|---|---|---|
-| A — Skip Failed and Continue | Tiếp tục xóa sau khi bước bảo toàn thất bại. | Có thể hoàn tất xóa khi AI Job lỗi. | Có thể bỏ qua tri thức ngoài ý muốn nếu thiếu lựa chọn riêng. |
-| B — Abort/Unlock with Explicit SKIP | Abort/unlock khi lỗi, từ chối hoặc hủy. User có thể chọn SKIP có cảnh báo ở luồng riêng. | Giữ nguồn khi lỗi và vẫn cho phép chủ động xóa. | Cần bảo toàn trạng thái trước khóa và ghi nhận lựa chọn SKIP. |
-| C — Delete Original after Partial Save | Cho qua các đơn vị lỗi khi đã lưu được một phần. | Giảm thời gian chờ. | Không bảo đảm User đã chấp nhận mất phần còn lại. |
+| Phương án                              | Nội dung                                                                                 | Ưu điểm                                         | Hạn chế                                                       |
+| -------------------------------------- | ---------------------------------------------------------------------------------------- | ----------------------------------------------- | ------------------------------------------------------------- |
+| A — Skip Failed and Continue           | Tiếp tục xóa sau khi bước bảo toàn thất bại.                                             | Có thể hoàn tất xóa khi AI Job lỗi.             | Có thể bỏ qua tri thức ngoài ý muốn nếu thiếu lựa chọn riêng. |
+| B — Abort/Unlock with Explicit SKIP    | Abort/unlock khi lỗi, từ chối hoặc hủy. User có thể chọn SKIP có cảnh báo ở luồng riêng. | Giữ nguồn khi lỗi và vẫn cho phép chủ động xóa. | Cần bảo toàn trạng thái trước khóa và ghi nhận lựa chọn SKIP. |
+| C — Delete Original after Partial Save | Cho qua các đơn vị lỗi khi đã lưu được một phần.                                         | Giảm thời gian chờ.                             | Không bảo đảm User đã chấp nhận mất phần còn lại.             |
 
 **Lựa chọn:** B — ABORT/UNLOCK khi lỗi, từ chối hoặc hủy. SKIP có cảnh báo là lựa chọn riêng do User chủ động.
 
@@ -3138,7 +3129,7 @@ CF-DEC-049 không thay đổi UI chi tiết, số lần retry hoặc cấu trúc
 
 Phê chuẩn phương án B có bổ sung SKIP do User chủ động. Bản xác nhận áp dụng cho luồng xóa Main Stage độc lập và yêu cầu khôi phục đúng trạng thái khi abort/cancel.
 
-------------------------------------------------------------------------
+---
 
 ### CF-DEC-050 — Public Chat Request & SSE Contract
 
@@ -3150,7 +3141,7 @@ Phê chuẩn phương án B có bổ sung SKIP do User chủ động. Bản xác
 #### 1. Ba phương án
 
 | Phương án                    | Nội dung                                                                                                            | Ưu điểm                                                          | Hạn chế                                                                                                       |
-|------------------------------|---------------------------------------------------------------------------------------------------------------------|------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------|
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
 | A — Single POST Streaming    | Một POST trả trực tiếp `text/event-stream`; client nhận token ngay.                                                 | Ít endpoint, luồng đơn giản.                                     | Khó resume sau disconnect; khó phân biệt request đã chạy nhưng response mất; cần thêm cơ chế chống duplicate. |
 | B — Create Request + GET SSE | POST tạo request/idempotency record; GET stream sự kiện theo Request ID và event cursor; có status/cancel endpoint. | Dễ resume, idempotent, tách lifecycle request khỏi kết nối mạng. | Thêm một lượt HTTP và cần lưu event sequence trong thời gian request.                                         |
 | C — WebSocket                | Duy trì kết nối hai chiều cho Chat và cancel.                                                                       | Hỗ trợ tương tác hai chiều.                                      | Phức tạp hơn yêu cầu V6; không tận dụng SSE đã nêu trong SRS; thêm quản lý kết nối lâu dài.                   |
@@ -3172,8 +3163,8 @@ Phê chuẩn phương án B có bổ sung SKIP do User chủ động. Bản xác
     - `request.cancelled`: request đã bị hủy ở cấp ứng dụng.
 5.  **Không phát Provider internals:** Không phát `thought`, raw provider steps, function-call payload nội bộ, API Key, raw Provider error, stack trace hoặc Prompt Audit qua SSE. Native step chỉ lưu ở continuity store theo CF-DEC-040.
 6.  **Status endpoint:** `GET /api/v1/ai/requests/{requestId}` trả trạng thái hiện tại, Turn/Message nếu đã tạo và thông tin lỗi an toàn.
-7. **Hủy kênh Core Backend ↔ FastAPI.** Các nguyên nhân hủy là User gọi `POST /api/v1/ai/requests/{requestId}/cancel`, Project chuyển `DELETING` hoặc User Credential bị `REMOVED`. Core vô hiệu hóa request và đóng kênh nội bộ nếu còn mở. FastAPI hủy coroutine cục bộ, dừng internal event và đóng upstream stream theo CF-DEC-038 mục 9. Core loại kết quả đến muộn theo CF-DEC-038/041/045. Hủy tính toán phía Provider là best-effort.
-8. **Ngắt SSE Browser ↔ Core Backend.** Browser ngắt SSE không tự hủy AI request hoặc kênh Core ↔ FastAPI. Client dùng Request ID và `Last-Event-ID`/cursor để kết nối lại trong thời gian Core còn giữ phiên/sự kiện.
+7.  **Hủy kênh Core Backend ↔ FastAPI.** Các nguyên nhân hủy là User gọi `POST /api/v1/ai/requests/{requestId}/cancel`, Project chuyển `DELETING` hoặc User Credential bị `REMOVED`. Core vô hiệu hóa request và đóng kênh nội bộ nếu còn mở. FastAPI hủy coroutine cục bộ, dừng internal event và đóng upstream stream theo CF-DEC-038 mục 9. Core loại kết quả đến muộn theo CF-DEC-038/041/045. Hủy tính toán phía Provider là best-effort.
+8.  **Ngắt SSE Browser ↔ Core Backend.** Browser ngắt SSE không tự hủy AI request hoặc kênh Core ↔ FastAPI. Client dùng Request ID và `Last-Event-ID`/cursor để kết nối lại trong thời gian Core còn giữ phiên/sự kiện.
 9.  **Idempotency:** Cùng `Idempotency-Key` và cùng payload trong cùng User scope trả lại request hiện có, không tạo Turn/Provider Call trùng. Cùng key nhưng payload khác trả `409 Conflict`. Mỗi Provider Call thực tế vẫn có `provider_call_id` riêng theo CF-DEC-043.
 10. **Error contract:** Lỗi trước khi request được tạo trả HTTP 4xx/5xx với error object chuẩn. Lỗi sau khi accepted được phát qua `request.failed`. Error code là mã ứng dụng ổn định; Provider-specific code chỉ được ánh xạ nội bộ và không lộ raw response.
 11. **Authentication/authorization:** Core kiểm tra User, Project, Conversation, Main Stage, Branch và Reference; không tin ID từ Client như bằng chứng quyền sở hữu. SSE GET cũng phải kiểm tra cùng quyền.
@@ -3195,7 +3186,7 @@ CF-DEC-050 giải quyết CF-OPEN-005 ở mức hợp đồng logic. A-11 chốt
 
 Phê chuẩn phương án B sau khi tách hai tầng kết nối, bổ sung effective privacy tier và tín hiệu Rollover, đồng thời ghi nhận lựa chọn xác thực SSE thuộc A-11.
 
-------------------------------------------------------------------------
+---
 
 ### CF-DEC-051 — Project KB & Source of Truth Export Contract
 
@@ -3207,7 +3198,7 @@ Phê chuẩn phương án B sau khi tách hai tầng kết nối, bổ sung effe
 #### 1. Ba phương án
 
 | Phương án           | Nội dung                                                        | Ưu điểm                                                     | Hạn chế                                                              |
-|---------------------|-----------------------------------------------------------------|-------------------------------------------------------------|----------------------------------------------------------------------|
+| ------------------- | --------------------------------------------------------------- | ----------------------------------------------------------- | -------------------------------------------------------------------- |
 | A — Markdown Only   | Xuất KB và SoT thành tài liệu Markdown.                         | Dễ đọc, dễ chia sẻ.                                         | Không bảo toàn tốt ID, quan hệ, trạng thái và metadata máy đọc được. |
 | B — JSON Only       | Xuất toàn bộ thành JSON có cấu trúc.                            | Giữ metadata và quan hệ.                                    | Khó đọc/kiểm tra với User; không đáp ứng mục đích lưu trữ đọc được.  |
 | C — Markdown + JSON | Markdown cho đọc; JSON cho cấu trúc; KB và SoT luôn tách riêng. | Đáp ứng cả đọc/tra cứu và bảo toàn dữ liệu; phù hợp USR-14. | Phải duy trì hai serializer và kiểm tra tính nhất quán.              |
@@ -3221,9 +3212,9 @@ Phê chuẩn phương án B sau khi tách hai tầng kết nối, bổ sung effe
 3.  **Source of Truth JSON:** Mỗi decision record được xuất với ID, tiêu đề/nội dung, trạng thái hiện hành hoặc superseded, thời điểm xác nhận, quan hệ `supersedes`/`superseded_by`, rationale/evidence references và trạng thái khả dụng của nguồn căn cứ. Quyết định đã xác nhận vẫn được xuất dù một nguồn căn cứ đã bị xóa; reference phải ghi `UNAVAILABLE` theo CF-DEC-015.
 4.  **Markdown:** Có heading riêng cho Project Knowledge Base và Source of Truth. Hiển thị trạng thái hiện hành/lịch sử, nguồn tham chiếu và cảnh báo nguồn đã không còn khả dụng; không trình bày quyết định superseded như quyết định đang có hiệu lực.
 5.  **Phạm vi mặc định:** Project Archive export gồm toàn bộ KB item còn được phép truy cập và toàn bộ SoT record hiện hành/lịch sử còn được phép truy cập. Không xuất nội dung đã bị xóa mềm hoặc dữ liệu mà User không có quyền đọc.
-6. **Dữ liệu loại trừ.** Export không chứa `Genesis Block` theo CF-DEC-014, embedding vector, HNSW/GIN index, Outbox event, raw Provider Continuity Payload, `thought`/provider step, raw API Key, wrapped DEK/KEK, Credential secret, Prompt Audit payload, internal logs hoặc Usage Record chi tiết.
+6.  **Dữ liệu loại trừ.** Export không chứa `Genesis Block` theo CF-DEC-014, embedding vector, HNSW/GIN index, Outbox event, raw Provider Continuity Payload, `thought`/provider step, raw API Key, wrapped DEK/KEK, Credential secret, Prompt Audit payload, internal logs hoặc Usage Record chi tiết.
 7.  **Không phải backup/restore:** Export là bản sao đọc/tra cứu dữ liệu theo quyền, không phải bản backup vật lý và không hỗ trợ Import/Restore trong V6. Không cam kết khôi phục runtime state/Provider Continuity Chain từ file Export.
-8. **Quyền và trạng thái Project.** Chỉ chủ sở hữu hoặc chủ thể được cấp quyền hiện hành mới được Export. Core kiểm tra quyền và Project state lúc tạo Export. Chặn ngay mọi yêu cầu tạo Export mới khi Project `DELETING` theo CF-DEC-017.
+8.  **Quyền và trạng thái Project.** Chỉ chủ sở hữu hoặc chủ thể được cấp quyền hiện hành mới được Export. Core kiểm tra quyền và Project state lúc tạo Export. Chặn ngay mọi yêu cầu tạo Export mới khi Project `DELETING` theo CF-DEC-017.
 9.  **Personal Intelligence:** Hồ sơ Personal Intelligence của User được xuất theo chức năng riêng trong USR-14; không trộn vào Project KB hoặc Project SoT.
 
 10. **Dọn file Export.** Khi xóa Project, dọn các file Export của Project còn lưu trên máy chủ. Core không trả file hoặc công bố file vừa sinh cho Project đã `DELETING`.
@@ -3244,26 +3235,26 @@ CF-DEC-051 chốt nội dung và cấu trúc logic của Export KB/SoT. Schema J
 
 Phê chuẩn phương án C sau khi bổ sung chặn Export khi Project DELETING, dọn file trên máy chủ và phạm vi loại trừ Genesis Block.
 
-------------------------------------------------------------------------
+---
 
 ### 14.3. Ma trận rà soát tác động xuyên quyết định
 
-| Quyết định | Tham chiếu được rà soát | Kết quả áp dụng trong V4.1.1 |
-|---|---|---|
-| CF-DEC-040 | 031, 034, 035, 036, 038, 043 | Chain riêng, chỉ replay B nguyên văn, Quote lịch sử của chính Turn đó và native output steps. Biên dịch lại C, Project KB/SoT, @Main đã phân giải và E từ nguồn hiện hành. |
-| CF-DEC-041 | 010, 011, 013, 015, 016, 017, 031, 038, 040, 043, 045 | Retroactive Branching tạo hai epoch độc lập. Xóa Sub-Branch/Turn hoặc nguồn AI Job cô đọng purge step theo phạm vi. Xoay khóa hợp lệ giữ epoch khi tương thích. Chặn kết quả đến muộn. |
-| CF-DEC-042 | 018–023, 027, 038, 039, 043, 045, 046 | Core độc quyền PostgreSQL, cả hai tác vụ Embedding qua FastAPI nội bộ xác thực. Core phân biệt HARD_QUOTA_BLOCKED, CONFIGURATION_BLOCKED và RATE_LIMIT_RETRYABLE. |
-| CF-DEC-043 | 017, 038, 039, 042, 044, 045, 047, 050 | Bản xác nhận Usage Attribution giữ nguyên. Các quyết định liên quan dùng snapshot theo Provider Call và chỉ để metadata truy vết tối thiểu qua ranh giới Core/FastAPI. |
-| CF-DEC-044 | 037, 038, 039, 043, 045, 050 và CF-OPEN-033 | Kiểm tra disclosure trước dispatch. User Paid vẫn thấy cảnh báo khi Platform Free/Unknown. Điều kiện EEA/Switzerland/UK áp dụng theo kết luận cổng public release. |
-| CF-DEC-045 | 004, 038, 039, 040, 041, 043, 044 | Core giữ Credential, FastAPI giữ secret theo request. Từ chối kết quả remove/revoke hoặc nguồn mất hiệu lực. Kết quả hợp lệ trước rotation vẫn có thể commit. |
-| CF-DEC-046 | 023–028, 036, 039, 042, 043, 050 | Tín hiệu tới Prompt E và UI. Chậm Outbox thông thường giữ nguyên trạng thái, thiếu index chỉ phản ánh khi blocked/failed/full rebuild theo phạm vi. |
-| CF-DEC-047 | 035, 037, 038, 039, 043, 048, USR-07/11 | Cherry-pick nguyên văn không gọi AI. Note AI đã duyệt là Knowledge Item dùng chung. Chapter Topic Detection và Chapter Summary Generation dùng Platform Credential, Interactions API và Task Model Registry. |
-| CF-DEC-048 | 031, 033, 034, 036, 037, 038, 039, 047, 050, USR-10/11/13 | Context Condensation hoãn sau V6. Chặn tham chiếu vượt ngân sách, giảm History theo A-11 và gợi ý Rollover. Chapter Summary đã lưu và duyệt chỉ áp dụng cho Main tổ tiên ngoài Active Window khi History thiếu chỗ. |
-| CF-DEC-049 | 010, 013, 015, 016, 017, 021, 041, 043 | Abort/cancel trả đúng trạng thái trước đó và bảo toàn dữ liệu nguồn. SKIP do User chọn có cảnh báo và xác nhận cuối. |
-| CF-DEC-050 | 036, 038, 040, 041, 043, 044, 045, 046, 048 | Browser SSE có thể reconnect. Hủy tại Core/FastAPI theo request/Project/Credential. SSE có `effective_privacy_tier`, `rollover_suggested` và ràng buộc xác thực cho A-11. |
-| CF-DEC-051 | 008, 012, 013, 014, 015, 017, 026, 034, 035, 040, 041, 043, 045 | Export tách KB/SoT và loại Genesis Block. Chặn tạo Export ở DELETING, dọn file phía máy chủ khi xóa Project. |
+| Quyết định | Tham chiếu được rà soát                                         | Kết quả áp dụng trong V4.1.1                                                                                                                                                                                        |
+| ---------- | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| CF-DEC-040 | 031, 034, 035, 036, 038, 043                                    | Chain riêng, chỉ replay B nguyên văn, Quote lịch sử của chính Turn đó và native output steps. Biên dịch lại C, Project KB/SoT, @Main đã phân giải và E từ nguồn hiện hành.                                          |
+| CF-DEC-041 | 010, 011, 013, 015, 016, 017, 031, 038, 040, 043, 045           | Retroactive Branching tạo hai epoch độc lập. Xóa Sub-Branch/Turn hoặc nguồn AI Job cô đọng purge step theo phạm vi. Xoay khóa hợp lệ giữ epoch khi tương thích. Chặn kết quả đến muộn.                              |
+| CF-DEC-042 | 018–023, 027, 038, 039, 043, 045, 046                           | Core độc quyền PostgreSQL, cả hai tác vụ Embedding qua FastAPI nội bộ xác thực. Core phân biệt HARD_QUOTA_BLOCKED, CONFIGURATION_BLOCKED và RATE_LIMIT_RETRYABLE.                                                   |
+| CF-DEC-043 | 017, 038, 039, 042, 044, 045, 047, 050                          | Bản xác nhận Usage Attribution giữ nguyên. Các quyết định liên quan dùng snapshot theo Provider Call và chỉ để metadata truy vết tối thiểu qua ranh giới Core/FastAPI.                                              |
+| CF-DEC-044 | 037, 038, 039, 043, 045, 050 và CF-OPEN-033                     | Kiểm tra disclosure trước dispatch. User Paid vẫn thấy cảnh báo khi Platform Free/Unknown. Điều kiện EEA/Switzerland/UK áp dụng theo kết luận cổng public release.                                                  |
+| CF-DEC-045 | 004, 038, 039, 040, 041, 043, 044                               | Core giữ Credential, FastAPI giữ secret theo request. Từ chối kết quả remove/revoke hoặc nguồn mất hiệu lực. Kết quả hợp lệ trước rotation vẫn có thể commit.                                                       |
+| CF-DEC-046 | 023–028, 036, 039, 042, 043, 050                                | Tín hiệu tới Prompt E và UI. Chậm Outbox thông thường giữ nguyên trạng thái, thiếu index chỉ phản ánh khi blocked/failed/full rebuild theo phạm vi.                                                                 |
+| CF-DEC-047 | 035, 037, 038, 039, 043, 048, USR-07/11                         | Cherry-pick nguyên văn không gọi AI. Note AI đã duyệt là Knowledge Item dùng chung. Chapter Topic Detection và Chapter Summary Generation dùng Platform Credential, Interactions API và Task Model Registry.        |
+| CF-DEC-048 | 031, 033, 034, 036, 037, 038, 039, 047, 050, USR-10/11/13       | Context Condensation hoãn sau V6. Chặn tham chiếu vượt ngân sách, giảm History theo A-11 và gợi ý Rollover. Chapter Summary đã lưu và duyệt chỉ áp dụng cho Main tổ tiên ngoài Active Window khi History thiếu chỗ. |
+| CF-DEC-049 | 010, 013, 015, 016, 017, 021, 041, 043                          | Abort/cancel trả đúng trạng thái trước đó và bảo toàn dữ liệu nguồn. SKIP do User chọn có cảnh báo và xác nhận cuối.                                                                                                |
+| CF-DEC-050 | 036, 038, 040, 041, 043, 044, 045, 046, 048                     | Browser SSE có thể reconnect. Hủy tại Core/FastAPI theo request/Project/Credential. SSE có `effective_privacy_tier`, `rollover_suggested` và ràng buộc xác thực cho A-11.                                           |
+| CF-DEC-051 | 008, 012, 013, 014, 015, 017, 026, 034, 035, 040, 041, 043, 045 | Export tách KB/SoT và loại Genesis Block. Chặn tạo Export ở DELETING, dọn file phía máy chủ khi xóa Project.                                                                                                        |
 
-------------------------------------------------------------------------
+---
 
 ## 15. Sổ đăng ký vấn đề còn mở và phần chuyển tiếp A-11
 
@@ -3271,43 +3262,43 @@ Bảng dưới đây là sổ theo dõi các vấn đề còn mở và trạng t
 
 CF-OPEN-005/007/030C/032 đã được giải quyết bằng CF-DEC-050/051/048/049. CF-OPEN-030/031 tiếp tục theo dõi gói thiết kế A-11. CF-OPEN-033 là cổng public release riêng. Theo dõi PoC Gate CF-DEC-038 ở trạng thái `PENDING` và SRS Rev 1.2 ở Mục 2.2.
 
-| Mã             | Vấn đề                                                                        | Ghi chú                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-|----------------|-------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| CF-OPEN-003    | Dọn dữ liệu sau khi xóa Project                                               | RESOLVED — CF-DEC-017: vô hiệu hóa ngay sau xác nhận và dọn vật lý bất đồng bộ; không hỗ trợ khôi phục. Các chi tiết backup và vận hành vẫn được tách riêng.                                                                                                                                                                                                                                                                                                                                                                  |
-| CF-OPEN-004    | Embedding và chỉ mục (nhóm quyết định tổng)                                   | RESOLVED — CF-DEC-018 đến CF-DEC-022 đã giải quyết CF-OPEN-004A–004E; nhóm kiến trúc truy xuất Project KB A-08 hoàn tất. Các thông số triển khai và đánh giá chất lượng vẫn thuộc thiết kế kỹ thuật.                                                                                                                                                                                                                                                                                                                          |
-| CF-OPEN-004A   | Kiến trúc tìm kiếm và lưu trữ chỉ mục                                         | RESOLVED — CF-DEC-018: PostgreSQL + pgvector/HNSW + Full-Text Search/GIN; hợp nhất bằng RRF; không Vector Database riêng hoặc Reranker trong V6.                                                                                                                                                                                                                                                                                                                                                                              |
-| CF-OPEN-004B   | Mô hình Embedding và số chiều                                                 | RESOLVED — CF-DEC-019: Gemini Embedding 2 (`gemini-embedding-2`), 1.536 chiều; query và document dùng cùng model/cấu hình.                                                                                                                                                                                                                                                                                                                                                                                                    |
-| CF-OPEN-004C   | Chiến lược chia Knowledge Chunk                                               | RESOLVED — CF-DEC-020: ưu tiên cấu trúc và ý nghĩa hội thoại; chia nhỏ dự phòng theo token khi quá dài; giữ nguyên nội dung gốc và metadata nguồn. Kích thước/overlap cụ thể để kiểm chứng ở thiết kế kỹ thuật.                                                                                                                                                                                                                                                                                                               |
-| CF-OPEN-004D   | Vòng đời Embedding và chỉ mục                                                 | RESOLVED — CF-DEC-021: PostgreSQL Transactional Outbox + Spring Boot Background Worker; idempotency, retry, Index Generation và kiểm tra trạng thái nguồn trước khi lưu vector; không dùng Kafka/RabbitMQ/Redis riêng cho tác vụ này trong V6.                                                                                                                                                                                                                                                                                |
-| CF-OPEN-004E   | Cấu hình Full-Text Search cho tiếng Việt                                      | RESOLVED — CF-DEC-022: PostgreSQL Full-Text Search với `unaccent` + `simple`, GIN, tìm kiếm cụm từ và trường riêng cho mã định danh/thuật ngữ kỹ thuật; không dùng PGroonga hoặc bộ phân đoạn từ riêng trong V6.                                                                                                                                                                                                                                                                                                              |
-| CF-OPEN-005 | Hợp đồng API/SSE | RESOLVED — CF-DEC-050 (CONFIRMED). Tạo request idempotent, SSE reconnect và hủy qua Core theo phạm vi đã chốt. |
-| CF-OPEN-006 | Model, API/SDK và gán khóa theo tác vụ | RESOLVED — CF-OPEN-006A/006B/006C được giải quyết bằng CF-DEC-037/038/039. PoC Gate của CF-DEC-038 tiếp tục PENDING. |
-| CF-OPEN-006A | Model sinh văn bản mặc định và cấu hình model theo tác vụ | RESOLVED — CF-DEC-037. Mặc định `gemini-3.8-flash` cho tác vụ sinh văn bản thuộc V6, cấu hình theo Task Type. Embedding vẫn dùng `gemini-embedding-2` 1.536 chiều. |
-| CF-OPEN-006B | API Interface và SDK cho Gemini | RESOLVED — CF-DEC-038. Interactions API + `google-genai`, Stateless `store=false`, native steps, Client Factory theo request, Chat streaming và Token Usage thực tế. Context Condensation DEFERRED — Post-V6 theo CF-DEC-048. PoC Gate PENDING. |
-| CF-OPEN-006C | Phân bổ API Key và credential routing theo tác vụ | RESOLVED — CF-DEC-039. User Credential chỉ dùng Chat. Platform Credential cho Embedding và các tác vụ AI được phép tại CF-DEC-042/047. Không fallback chéo. Xem CF-DEC-044/045 về tier và vòng đời khóa. |
-| CF-OPEN-007 | Export Knowledge Base và Source of Truth | RESOLVED — CF-DEC-051 (CONFIRMED). Markdown/JSON tách KB/SoT, chặn khi DELETING, dọn file máy chủ và loại Genesis Block. |
-| CF-OPEN-020    | Xử lý các mục Knowledge Base gốc khi xóa nguồn hội thoại                      | RESOLVED — CF-DEC-013: xóa mềm mục KB gốc sau khi các đơn vị tri thức độc lập được người dùng xác nhận và lưu thành công.                                                                                                                                                                                                                                                                                                                                                                                                     |
-| CF-OPEN-021    | Tham chiếu đến Main Stage/Conversation đã xóa                                 | RESOLVED — CF-DEC-015: giữ tombstone tối thiểu; không giữ nội dung gốc; bảo toàn KB, SoT và nội dung Quote độc lập.                                                                                                                                                                                                                                                                                                                                                                                                           |
-| CF-OPEN-022    | Lỗi/hủy trong quy trình xóa có cô đọng                                        | RESOLVED — CF-DEC-016: xử lý độc lập từng Main Stage; hủy thì mở khóa Conversation và giữ tri thức đã lưu thành công.                                                                                                                                                                                                                                                                                                                                                                                                         |
-| CF-OPEN-024A   | Chiến lược kích hoạt các nhánh truy xuất                                      | RESOLVED — CF-DEC-023: luôn chạy song song Vector Search và Full-Text Search; Exact Lookup bổ trợ khi phát hiện mã định danh/thuật ngữ cần khớp chính xác.                                                                                                                                                                                                                                                                                                                                                                    |
-| CF-OPEN-024B   | Số lượng candidate và cách hợp nhất kết quả truy xuất                         | RESOLVED — CF-DEC-024: Vector 20, Full-Text 20, Exact Lookup tối đa 10; sau RRF tối đa 20; Exact Lookup được bảo toàn thành tập riêng. Việc kết hợp Exact Lookup với RRF, xếp hạng cuối và khử trùng lặp đã được giải quyết riêng bằng CF-DEC-025 / CF-OPEN-024C; CF-OPEN-024B không còn đầu việc tiếp nối.                                                                                                                                                                                                                   |
-| CF-OPEN-024C   | Kết hợp Exact Lookup, RRF và khử trùng lặp                                    | RESOLVED — CF-DEC-025: bảo toàn Exact Lookup riêng, hợp nhất với RRF bằng bộ xếp hạng cuối xác định ở Backend; khử trùng theo Chunk ID nhưng giữ metadata các nhánh; không LLM rerank; SoT vẫn là nguồn quyết định chính thức duy nhất.                                                                                                                                                                                                                                                                                       |
-| CF-OPEN-024D   | Lọc candidate không còn hiệu lực, lỗi thời hoặc mâu thuẫn                     | RESOLVED — CF-DEC-026: SoT quản lý trạng thái và quan hệ thay thế; mặc định truy xuất quyết định hiện hành, chỉ truy xuất quyết định cũ cho lịch sử/so sánh/giải thích; KB giữ lịch sử thảo luận nhưng không ghi đè SoT.                                                                                                                                                                                                                                                                                                      |
-| CF-OPEN-024E   | Ngưỡng liên quan và xử lý khi không đủ căn cứ                                 | RESOLVED — CF-DEC-027: Backend Relevance Gate + Evidence Sufficiency; hiệu chỉnh bằng dữ liệu đánh giá; không LLM rerank; SoT truy xuất riêng theo thẩm quyền; trả lời đủ/ một phần/ không đủ căn cứ.                                                                                                                                                                                                                                                                                                                         |
-| CF-OPEN-024F   | Nhận diện mục đích câu hỏi và xác định phạm vi truy xuất                      | RESOLVED — CF-DEC-028: Backend nhận diện tín hiệu mục đích kết hợp Conversation Context; không gọi Gemini riêng để phân loại; không dùng Decision Key/Domain Enum đóng; khi mơ hồ áp dụng phạm vi thận trọng và chỉ hỏi lại nếu ảnh hưởng đáng kể đến tính đúng đắn.                                                                                                                                                                                                                                                          |
-| CF-OPEN-029A   | Mô hình tổ chức nguồn ngữ cảnh                                                | RESOLVED — CF-DEC-029: sử dụng Structured Context Package theo từng lượt gọi AI; mỗi nguồn là một khối riêng, giữ nguồn gốc, phạm vi và trạng thái tương ứng; không tạo database hoặc bộ nhớ mới.                                                                                                                                                                                                                                                                                                                             |
-| CF-OPEN-029B   | Thứ tự ưu tiên giữa các chỉ dẫn và nguồn ngữ cảnh                             | RESOLVED — CF-DEC-030: tách Instruction Precedence và Source Authority; phân định thẩm quyền theo chức năng; kiểm tra cấu trúc/metadata tại Backend; phân loại Project Rule chuyển sang 029D, quy tắc Prompt xử lý xung đột chuyển sang 029F.                                                                                                                                                                                                                                                                                 |
-| CF-OPEN-029C   | Chiến lược lựa chọn Conversation History                                      | RESOLVED — CF-DEC-031: kết hợp ngữ cảnh hoạt động hiện tại với Turn liên quan trên tuyến Main tổ tiên còn khả dụng trong cùng Conversation; không nạp toàn bộ lịch sử, không tạo chỉ mục riêng; khử trùng với Project KB; KB và SoT vẫn độc lập toàn Project.                                                                                                                                                                                                                                                                 |
-| CF-OPEN-029D   | Phân loại và áp dụng Personal/Project Intelligence                            | RESOLVED — CF-DEC-032: Project Rule gồm MANDATORY/OVERRIDABLE; Project Information là thông tin nền theo công tắc tổng; Project Skill có thể ngoại lệ; phân loại trước priority; thay đổi cấu hình qua màn hình có thẩm quyền. Đã đồng bộ với CF-SRS-V6 Rev 1.1; chi tiết triển khai vẫn theo thiết kế kỹ thuật.                                                                                                                                                                                                              |
-| CF-OPEN-029E   | Xử lý tham chiếu tường minh và dữ liệu tham chiếu                             | RESOLVED — CF-OPEN-029E.1 bằng CF-DEC-033; CF-OPEN-029E.2 bằng CF-DEC-034/035. Phạm vi, quyền, vòng đời, lưu Quote, nhiều Quote Block, hành vi chỉnh sửa, chính sách Sub-Branch chưa gộp và Promote đã được chốt ở mức nghiệp vụ; chi tiết kỹ thuật chuyển A-11.                                                                                                                                                                                                                                                              |
-| CF-OPEN-029E.1 | Phạm vi, đơn vị lựa chọn và vòng đời tham chiếu `@Main`                       | RESOLVED — CF-DEC-033: mọi Main còn khả dụng trong cùng Conversation; chọn rõ Main/Chapter/Turn; loại trừ mặc định Turn đã tách và Sub-Branch chưa gộp khi chọn Main/Chapter; chỉ lưu metadata; kiểm tra quyền/trạng thái lúc gửi; đóng gói `EXPLICIT_REFERENCE`.                                                                                                                                                                                                                                                             |
-| CF-OPEN-029E.2 | Quote-to-Prompt: trích đoạn, nội dung độc lập và nguồn gốc                    | RESOLVED — CF-DEC-034/035: phạm vi nguồn cùng Project, quyền/trạng thái/toàn vẹn tại thời điểm gửi, Quote snapshot, nhiều Quote Block, hành vi chỉnh sửa, loại trừ Quote Block khỏi tự động lập chỉ mục KB, Promote có xác nhận riêng, quan hệ với Main auto-KB và Retroactive Branching. Vòng đời Quote sau khi nguồn bị xóa theo CF-DEC-015. Ngân sách Token, hành vi cảnh báo/vượt ngưỡng và schema vật lý/locator/hash chuyển A-11/thiết kế kỹ thuật; nguyên tắc không cắt Quote âm thầm của CF-DEC-034 vẫn có hiệu lực.  |
-| CF-OPEN-029F | Cấu trúc Prompt và xử lý xung đột khi sinh phản hồi | RESOLVED — CF-DEC-036. Chốt Prompt A–E, tín hiệu A-09, ranh giới chỉ dẫn/dữ liệu và xử lý xung đột SoT. A-11 thiết kế schema, serialization, ngân sách và cắt giảm xác định theo CF-DEC-048. |
-| CF-OPEN-030 | Thiết kế kỹ thuật Context Compiler, Prompt Builder và Provider Adapter (A-11) | OPEN — 030A/B/D/E/F/G là gói kỹ thuật. 030C đã được giải quyết tại CF-DEC-048. 030A cần PoC để khóa ngân sách. 030B áp dụng cắt giảm xác định, Chapter Summary, Rollover và continuity epoch theo CF-DEC-040/041/048. |
-| CF-OPEN-030C | Xử lý khi vượt ngân sách ngữ cảnh | RESOLVED — CF-DEC-048 (CONFIRMED). Context Condensation DEFERRED — Post-V6. |
-| CF-OPEN-031 | Thiết kế Quote Persistence và Project KB Ingestion/Promotion (A-11) | OPEN — 031A–031E thiết kế Quote, Promote/Cherry-pick/AI Condense, Note thành Knowledge Item, Embedding/FTS và vòng đời nguồn. Áp dụng CF-DEC-035/042/043/047. |
-| CF-OPEN-032 | Lỗi/hủy khi xóa độc lập một Main Stage | RESOLVED — CF-DEC-049 (CONFIRMED). ABORT/UNLOCK trả đúng trạng thái trước đó. SKIP có cảnh báo và xác nhận cuối. |
-| CF-OPEN-033 | BYOK Terms & Public-Release Compliance Review | OPEN — Rà soát điều khoản Google Gemini API cho BYOK, thị trường cung cấp, dữ liệu và trách nhiệm tài khoản. Phải hoàn tất và lưu bằng chứng trước public release. Không chặn A-11. |
+| Mã             | Vấn đề                                                                        | Ghi chú                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| -------------- | ----------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| CF-OPEN-003    | Dọn dữ liệu sau khi xóa Project                                               | RESOLVED — CF-DEC-017: vô hiệu hóa ngay sau xác nhận và dọn vật lý bất đồng bộ; không hỗ trợ khôi phục. Các chi tiết backup và vận hành vẫn được tách riêng.                                                                                                                                                                                                                                                                                                                                                                 |
+| CF-OPEN-004    | Embedding và chỉ mục (nhóm quyết định tổng)                                   | RESOLVED — CF-DEC-018 đến CF-DEC-022 đã giải quyết CF-OPEN-004A–004E; nhóm kiến trúc truy xuất Project KB A-08 hoàn tất. Các thông số triển khai và đánh giá chất lượng vẫn thuộc thiết kế kỹ thuật.                                                                                                                                                                                                                                                                                                                         |
+| CF-OPEN-004A   | Kiến trúc tìm kiếm và lưu trữ chỉ mục                                         | RESOLVED — CF-DEC-018: PostgreSQL + pgvector/HNSW + Full-Text Search/GIN; hợp nhất bằng RRF; không Vector Database riêng hoặc Reranker trong V6.                                                                                                                                                                                                                                                                                                                                                                             |
+| CF-OPEN-004B   | Mô hình Embedding và số chiều                                                 | RESOLVED — CF-DEC-019: Gemini Embedding 2 (`gemini-embedding-2`), 1.536 chiều; query và document dùng cùng model/cấu hình.                                                                                                                                                                                                                                                                                                                                                                                                   |
+| CF-OPEN-004C   | Chiến lược chia Knowledge Chunk                                               | RESOLVED — CF-DEC-020: ưu tiên cấu trúc và ý nghĩa hội thoại; chia nhỏ dự phòng theo token khi quá dài; giữ nguyên nội dung gốc và metadata nguồn. Kích thước/overlap cụ thể để kiểm chứng ở thiết kế kỹ thuật.                                                                                                                                                                                                                                                                                                              |
+| CF-OPEN-004D   | Vòng đời Embedding và chỉ mục                                                 | RESOLVED — CF-DEC-021: PostgreSQL Transactional Outbox + Spring Boot Background Worker; idempotency, retry, Index Generation và kiểm tra trạng thái nguồn trước khi lưu vector; không dùng Kafka/RabbitMQ/Redis riêng cho tác vụ này trong V6.                                                                                                                                                                                                                                                                               |
+| CF-OPEN-004E   | Cấu hình Full-Text Search cho tiếng Việt                                      | RESOLVED — CF-DEC-022: PostgreSQL Full-Text Search với `unaccent` + `simple`, GIN, tìm kiếm cụm từ và trường riêng cho mã định danh/thuật ngữ kỹ thuật; không dùng PGroonga hoặc bộ phân đoạn từ riêng trong V6.                                                                                                                                                                                                                                                                                                             |
+| CF-OPEN-005    | Hợp đồng API/SSE                                                              | RESOLVED — CF-DEC-050 (CONFIRMED). Tạo request idempotent, SSE reconnect và hủy qua Core theo phạm vi đã chốt.                                                                                                                                                                                                                                                                                                                                                                                                               |
+| CF-OPEN-006    | Model, API/SDK và gán khóa theo tác vụ                                        | RESOLVED — CF-OPEN-006A/006B/006C được giải quyết bằng CF-DEC-037/038/039. PoC Gate của CF-DEC-038 tiếp tục PENDING.                                                                                                                                                                                                                                                                                                                                                                                                         |
+| CF-OPEN-006A   | Model sinh văn bản mặc định và cấu hình model theo tác vụ                     | RESOLVED — CF-DEC-037. Mặc định `gemini-3.8-flash` cho tác vụ sinh văn bản thuộc V6, cấu hình theo Task Type. Embedding vẫn dùng `gemini-embedding-2` 1.536 chiều.                                                                                                                                                                                                                                                                                                                                                           |
+| CF-OPEN-006B   | API Interface và SDK cho Gemini                                               | RESOLVED — CF-DEC-038. Interactions API + `google-genai`, Stateless `store=false`, native steps, Client Factory theo request, Chat streaming và Token Usage thực tế. Context Condensation DEFERRED — Post-V6 theo CF-DEC-048. PoC Gate PENDING.                                                                                                                                                                                                                                                                              |
+| CF-OPEN-006C   | Phân bổ API Key và credential routing theo tác vụ                             | RESOLVED — CF-DEC-039. User Credential chỉ dùng Chat. Platform Credential cho Embedding và các tác vụ AI được phép tại CF-DEC-042/047. Không fallback chéo. Xem CF-DEC-044/045 về tier và vòng đời khóa.                                                                                                                                                                                                                                                                                                                     |
+| CF-OPEN-007    | Export Knowledge Base và Source of Truth                                      | RESOLVED — CF-DEC-051 (CONFIRMED). Markdown/JSON tách KB/SoT, chặn khi DELETING, dọn file máy chủ và loại Genesis Block.                                                                                                                                                                                                                                                                                                                                                                                                     |
+| CF-OPEN-020    | Xử lý các mục Knowledge Base gốc khi xóa nguồn hội thoại                      | RESOLVED — CF-DEC-013: xóa mềm mục KB gốc sau khi các đơn vị tri thức độc lập được người dùng xác nhận và lưu thành công.                                                                                                                                                                                                                                                                                                                                                                                                    |
+| CF-OPEN-021    | Tham chiếu đến Main Stage/Conversation đã xóa                                 | RESOLVED — CF-DEC-015: giữ tombstone tối thiểu; không giữ nội dung gốc; bảo toàn KB, SoT và nội dung Quote độc lập.                                                                                                                                                                                                                                                                                                                                                                                                          |
+| CF-OPEN-022    | Lỗi/hủy trong quy trình xóa có cô đọng                                        | RESOLVED — CF-DEC-016: xử lý độc lập từng Main Stage; hủy thì mở khóa Conversation và giữ tri thức đã lưu thành công.                                                                                                                                                                                                                                                                                                                                                                                                        |
+| CF-OPEN-024A   | Chiến lược kích hoạt các nhánh truy xuất                                      | RESOLVED — CF-DEC-023: luôn chạy song song Vector Search và Full-Text Search; Exact Lookup bổ trợ khi phát hiện mã định danh/thuật ngữ cần khớp chính xác.                                                                                                                                                                                                                                                                                                                                                                   |
+| CF-OPEN-024B   | Số lượng candidate và cách hợp nhất kết quả truy xuất                         | RESOLVED — CF-DEC-024: Vector 20, Full-Text 20, Exact Lookup tối đa 10; sau RRF tối đa 20; Exact Lookup được bảo toàn thành tập riêng. Việc kết hợp Exact Lookup với RRF, xếp hạng cuối và khử trùng lặp đã được giải quyết riêng bằng CF-DEC-025 / CF-OPEN-024C; CF-OPEN-024B không còn đầu việc tiếp nối.                                                                                                                                                                                                                  |
+| CF-OPEN-024C   | Kết hợp Exact Lookup, RRF và khử trùng lặp                                    | RESOLVED — CF-DEC-025: bảo toàn Exact Lookup riêng, hợp nhất với RRF bằng bộ xếp hạng cuối xác định ở Backend; khử trùng theo Chunk ID nhưng giữ metadata các nhánh; không LLM rerank; SoT vẫn là nguồn quyết định chính thức duy nhất.                                                                                                                                                                                                                                                                                      |
+| CF-OPEN-024D   | Lọc candidate không còn hiệu lực, lỗi thời hoặc mâu thuẫn                     | RESOLVED — CF-DEC-026: SoT quản lý trạng thái và quan hệ thay thế; mặc định truy xuất quyết định hiện hành, chỉ truy xuất quyết định cũ cho lịch sử/so sánh/giải thích; KB giữ lịch sử thảo luận nhưng không ghi đè SoT.                                                                                                                                                                                                                                                                                                     |
+| CF-OPEN-024E   | Ngưỡng liên quan và xử lý khi không đủ căn cứ                                 | RESOLVED — CF-DEC-027: Backend Relevance Gate + Evidence Sufficiency; hiệu chỉnh bằng dữ liệu đánh giá; không LLM rerank; SoT truy xuất riêng theo thẩm quyền; trả lời đủ/ một phần/ không đủ căn cứ.                                                                                                                                                                                                                                                                                                                        |
+| CF-OPEN-024F   | Nhận diện mục đích câu hỏi và xác định phạm vi truy xuất                      | RESOLVED — CF-DEC-028: Backend nhận diện tín hiệu mục đích kết hợp Conversation Context; không gọi Gemini riêng để phân loại; không dùng Decision Key/Domain Enum đóng; khi mơ hồ áp dụng phạm vi thận trọng và chỉ hỏi lại nếu ảnh hưởng đáng kể đến tính đúng đắn.                                                                                                                                                                                                                                                         |
+| CF-OPEN-029A   | Mô hình tổ chức nguồn ngữ cảnh                                                | RESOLVED — CF-DEC-029: sử dụng Structured Context Package theo từng lượt gọi AI; mỗi nguồn là một khối riêng, giữ nguồn gốc, phạm vi và trạng thái tương ứng; không tạo database hoặc bộ nhớ mới.                                                                                                                                                                                                                                                                                                                            |
+| CF-OPEN-029B   | Thứ tự ưu tiên giữa các chỉ dẫn và nguồn ngữ cảnh                             | RESOLVED — CF-DEC-030: tách Instruction Precedence và Source Authority; phân định thẩm quyền theo chức năng; kiểm tra cấu trúc/metadata tại Backend; phân loại Project Rule chuyển sang 029D, quy tắc Prompt xử lý xung đột chuyển sang 029F.                                                                                                                                                                                                                                                                                |
+| CF-OPEN-029C   | Chiến lược lựa chọn Conversation History                                      | RESOLVED — CF-DEC-031: kết hợp ngữ cảnh hoạt động hiện tại với Turn liên quan trên tuyến Main tổ tiên còn khả dụng trong cùng Conversation; không nạp toàn bộ lịch sử, không tạo chỉ mục riêng; khử trùng với Project KB; KB và SoT vẫn độc lập toàn Project.                                                                                                                                                                                                                                                                |
+| CF-OPEN-029D   | Phân loại và áp dụng Personal/Project Intelligence                            | RESOLVED — CF-DEC-032: Project Rule gồm MANDATORY/OVERRIDABLE; Project Information là thông tin nền theo công tắc tổng; Project Skill có thể ngoại lệ; phân loại trước priority; thay đổi cấu hình qua màn hình có thẩm quyền. Đã đồng bộ với CF-SRS-V6 Rev 1.1; chi tiết triển khai vẫn theo thiết kế kỹ thuật.                                                                                                                                                                                                             |
+| CF-OPEN-029E   | Xử lý tham chiếu tường minh và dữ liệu tham chiếu                             | RESOLVED — CF-OPEN-029E.1 bằng CF-DEC-033; CF-OPEN-029E.2 bằng CF-DEC-034/035. Phạm vi, quyền, vòng đời, lưu Quote, nhiều Quote Block, hành vi chỉnh sửa, chính sách Sub-Branch chưa gộp và Promote đã được chốt ở mức nghiệp vụ; chi tiết kỹ thuật chuyển A-11.                                                                                                                                                                                                                                                             |
+| CF-OPEN-029E.1 | Phạm vi, đơn vị lựa chọn và vòng đời tham chiếu `@Main`                       | RESOLVED — CF-DEC-033: mọi Main còn khả dụng trong cùng Conversation; chọn rõ Main/Chapter/Turn; loại trừ mặc định Turn đã tách và Sub-Branch chưa gộp khi chọn Main/Chapter; chỉ lưu metadata; kiểm tra quyền/trạng thái lúc gửi; đóng gói `EXPLICIT_REFERENCE`.                                                                                                                                                                                                                                                            |
+| CF-OPEN-029E.2 | Quote-to-Prompt: trích đoạn, nội dung độc lập và nguồn gốc                    | RESOLVED — CF-DEC-034/035: phạm vi nguồn cùng Project, quyền/trạng thái/toàn vẹn tại thời điểm gửi, Quote snapshot, nhiều Quote Block, hành vi chỉnh sửa, loại trừ Quote Block khỏi tự động lập chỉ mục KB, Promote có xác nhận riêng, quan hệ với Main auto-KB và Retroactive Branching. Vòng đời Quote sau khi nguồn bị xóa theo CF-DEC-015. Ngân sách Token, hành vi cảnh báo/vượt ngưỡng và schema vật lý/locator/hash chuyển A-11/thiết kế kỹ thuật; nguyên tắc không cắt Quote âm thầm của CF-DEC-034 vẫn có hiệu lực. |
+| CF-OPEN-029F   | Cấu trúc Prompt và xử lý xung đột khi sinh phản hồi                           | RESOLVED — CF-DEC-036. Chốt Prompt A–E, tín hiệu A-09, ranh giới chỉ dẫn/dữ liệu và xử lý xung đột SoT. A-11 thiết kế schema, serialization, ngân sách và cắt giảm xác định theo CF-DEC-048.                                                                                                                                                                                                                                                                                                                                 |
+| CF-OPEN-030    | Thiết kế kỹ thuật Context Compiler, Prompt Builder và Provider Adapter (A-11) | OPEN — 030A/B/D/E/F/G là gói kỹ thuật. 030C đã được giải quyết tại CF-DEC-048. 030A cần PoC để khóa ngân sách. 030B áp dụng cắt giảm xác định, Chapter Summary, Rollover và continuity epoch theo CF-DEC-040/041/048.                                                                                                                                                                                                                                                                                                        |
+| CF-OPEN-030C   | Xử lý khi vượt ngân sách ngữ cảnh                                             | RESOLVED — CF-DEC-048 (CONFIRMED). Context Condensation DEFERRED — Post-V6.                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| CF-OPEN-031    | Thiết kế Quote Persistence và Project KB Ingestion/Promotion (A-11)           | OPEN — 031A–031E thiết kế Quote, Promote/Cherry-pick/AI Condense, Note thành Knowledge Item, Embedding/FTS và vòng đời nguồn. Áp dụng CF-DEC-035/042/043/047.                                                                                                                                                                                                                                                                                                                                                                |
+| CF-OPEN-032    | Lỗi/hủy khi xóa độc lập một Main Stage                                        | RESOLVED — CF-DEC-049 (CONFIRMED). ABORT/UNLOCK trả đúng trạng thái trước đó. SKIP có cảnh báo và xác nhận cuối.                                                                                                                                                                                                                                                                                                                                                                                                             |
+| CF-OPEN-033    | BYOK Terms & Public-Release Compliance Review                                 | OPEN — Rà soát điều khoản Google Gemini API cho BYOK, thị trường cung cấp, dữ liệu và trách nhiệm tài khoản. Phải hoàn tất và lưu bằng chứng trước public release. Không chặn A-11.                                                                                                                                                                                                                                                                                                                                          |
 
 ### CF-OPEN-006 — Model, API/SDK và phân bổ khóa theo tác vụ
 
@@ -3345,7 +3336,7 @@ CF-OPEN-005/007/030C/032 đã được giải quyết bằng CF-DEC-050/051/048/
 
 **Ranh giới kỹ thuật:** Quota số, billing/chargeback, schema vật lý Credential/Usage, xác minh tier tự động, ngân sách/ngưỡng context, Prompt Caching và Provider Adapter internals tiếp tục ở A-11. CF-OPEN-030C/032/005/007 được truy vết tại CF-DEC-048/049/050/051.
 
-------------------------------------------------------------------------
+---
 
 ### CF-OPEN-030 — Thiết kế kỹ thuật Context Compiler, Prompt Builder và Provider Adapter (A-11)
 
@@ -3360,19 +3351,19 @@ CF-OPEN-005/007/030C/032 đã được giải quyết bằng CF-DEC-050/051/048/
 
 #### Phân rã công việc
 
-| Mã | Nội dung cần giải quyết | Trạng thái | Kết quả cần có / ràng buộc |
-|---|---|---|---|
-| CF-OPEN-030A | Ngân sách Token và phân bổ theo nguồn/khối | OPEN | Xác định budget input, dự phòng output và phân bổ cho History, KB, SoT, Intelligence và Explicit Reference. Xác minh giới hạn model/API trong PoC. Phân biệt ước lượng trước request với Token Usage thực tế. |
-| CF-OPEN-030B | Lựa chọn, sắp xếp và cắt giảm ngữ cảnh | OPEN | Main Lineage Resolver chọn Turn theo tuyến Main tổ tiên, điểm tách, relevance, authority và trạng thái nguồn. Khử trùng với KB, không tạo chỉ mục lịch sử riêng. Khi History vượt ngân sách, cắt giảm xác định và gợi ý Rollover theo CF-DEC-048. Chỉ dùng Chapter Summary đủ điều kiện. Giữ nguyên @Main/Quote đã chọn hoặc chặn gửi. Thiết kế seed, epoch, re-seed và invalidation theo CF-DEC-040/041. |
-| CF-OPEN-030C | Cảnh báo và tương tác khi vượt ngân sách | RESOLVED — CF-DEC-048 (CONFIRMED) | Context Condensation `DEFERRED — Post-V6`. Dùng lựa chọn xác định, Rollover và Chapter Summary đã lưu/duyệt trong phạm vi được phép. |
-| CF-OPEN-030D | Schema vật lý Structured Context Package / Prompt Envelope | OPEN | Thiết kế kiểu/trường/validation cho Intent, Evidence, nguồn, phạm vi, trạng thái, authority, Quote Block, locator/revision/hash và Retrieval Status. Tách continuity allowlist/epoch khỏi nguồn tri thức. Mô hình hóa Attribution Context/Usage Record của Core với User/Project/Conversation/Turn/Job, Knowledge Item/Chunk/Batch/Index Generation, Provider Call/Correlation ID, Credential ID/version/owner scope/tier, Google Cloud Project ref, timestamps, attempt và usage status. Cho phép source Conversation/Turn refs NULL với KB độc lập hoặc batch/rebuild. |
-| CF-OPEN-030E | Serialization và Provider Adapter | OPEN | Ánh xạ A–E, native steps, tích lũy step từ stream và xử lý lỗi/hủy theo CF-DEC-038/040/041/050. Dùng Interactions API và `google-genai`. GenerateContent chỉ theo điều kiện PoC, không tái sử dụng step không tương thích. Duy trì Credential Resolver và allowlist. Không đưa B/D vào `system_instruction`. Đánh giá ánh xạ A/C/E trước khi khóa. |
-| CF-OPEN-030F | Đánh giá Prompt Caching và tối ưu vận hành | OPEN | Đo cache, tính ổn định Prompt, chi phí và độ trễ theo model/API, Credential Owner Scope và Google Cloud Project Tier. Bảo toàn đúng đắn, quyền riêng tư và thẩm quyền nguồn. |
-| CF-OPEN-030G | Prompt Execution Logging & Audit | OPEN | Core sở hữu Attribution Context và Usage Record. Metadata truy vết qua FastAPI chỉ có `correlation_id` và `provider_call_id`. Thiết kế metadata Core về scope, phiên bản Prompt/Adapter, Provider/model/task, Credential ID/version/owner/tier, Google Cloud Project ref, attempt, dispatch/completion, lỗi và Token Usage `AVAILABLE`/`PARTIAL`/`UNAVAILABLE`. Tách audit khỏi continuity và không nhân bản raw steps. Không ghi secret hoặc gửi raw Prompt/Response hay ID nghiệp vụ sang FastAPI chỉ để tracing. Xác định quyền, redaction, retention và điều kiện lưu nội dung audit. |
+| Mã           | Nội dung cần giải quyết                                    | Trạng thái                        | Kết quả cần có / ràng buộc                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| ------------ | ---------------------------------------------------------- | --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| CF-OPEN-030A | Ngân sách Token và phân bổ theo nguồn/khối                 | OPEN                              | Xác định budget input, dự phòng output và phân bổ cho History, KB, SoT, Intelligence và Explicit Reference. Xác minh giới hạn model/API trong PoC. Phân biệt ước lượng trước request với Token Usage thực tế.                                                                                                                                                                                                                                                                                                                                                                             |
+| CF-OPEN-030B | Lựa chọn, sắp xếp và cắt giảm ngữ cảnh                     | OPEN                              | Main Lineage Resolver chọn Turn theo tuyến Main tổ tiên, điểm tách, relevance, authority và trạng thái nguồn. Khử trùng với KB, không tạo chỉ mục lịch sử riêng. Khi History vượt ngân sách, cắt giảm xác định và gợi ý Rollover theo CF-DEC-048. Chỉ dùng Chapter Summary đủ điều kiện. Giữ nguyên @Main/Quote đã chọn hoặc chặn gửi. Thiết kế seed, epoch, re-seed và invalidation theo CF-DEC-040/041.                                                                                                                                                                                 |
+| CF-OPEN-030C | Cảnh báo và tương tác khi vượt ngân sách                   | RESOLVED — CF-DEC-048 (CONFIRMED) | Context Condensation `DEFERRED — Post-V6`. Dùng lựa chọn xác định, Rollover và Chapter Summary đã lưu/duyệt trong phạm vi được phép.                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| CF-OPEN-030D | Schema vật lý Structured Context Package / Prompt Envelope | OPEN                              | Thiết kế kiểu/trường/validation cho Intent, Evidence, nguồn, phạm vi, trạng thái, authority, Quote Block, locator/revision/hash và Retrieval Status. Tách continuity allowlist/epoch khỏi nguồn tri thức. Mô hình hóa Attribution Context/Usage Record của Core với User/Project/Conversation/Turn/Job, Knowledge Item/Chunk/Batch/Index Generation, Provider Call/Correlation ID, Credential ID/version/owner scope/tier, Google Cloud Project ref, timestamps, attempt và usage status. Cho phép source Conversation/Turn refs NULL với KB độc lập hoặc batch/rebuild.                  |
+| CF-OPEN-030E | Serialization và Provider Adapter                          | OPEN                              | Ánh xạ A–E, native steps, tích lũy step từ stream và xử lý lỗi/hủy theo CF-DEC-038/040/041/050. Dùng Interactions API và `google-genai`. GenerateContent chỉ theo điều kiện PoC, không tái sử dụng step không tương thích. Duy trì Credential Resolver và allowlist. Không đưa B/D vào `system_instruction`. Đánh giá ánh xạ A/C/E trước khi khóa.                                                                                                                                                                                                                                        |
+| CF-OPEN-030F | Đánh giá Prompt Caching và tối ưu vận hành                 | OPEN                              | Đo cache, tính ổn định Prompt, chi phí và độ trễ theo model/API, Credential Owner Scope và Google Cloud Project Tier. Bảo toàn đúng đắn, quyền riêng tư và thẩm quyền nguồn.                                                                                                                                                                                                                                                                                                                                                                                                              |
+| CF-OPEN-030G | Prompt Execution Logging & Audit                           | OPEN                              | Core sở hữu Attribution Context và Usage Record. Metadata truy vết qua FastAPI chỉ có `correlation_id` và `provider_call_id`. Thiết kế metadata Core về scope, phiên bản Prompt/Adapter, Provider/model/task, Credential ID/version/owner/tier, Google Cloud Project ref, attempt, dispatch/completion, lỗi và Token Usage `AVAILABLE`/`PARTIAL`/`UNAVAILABLE`. Tách audit khỏi continuity và không nhân bản raw steps. Không ghi secret hoặc gửi raw Prompt/Response hay ID nghiệp vụ sang FastAPI chỉ để tracing. Xác định quyền, redaction, retention và điều kiện lưu nội dung audit. |
 
 **Phụ thuộc dữ liệu và nghiệp vụ:** CF-DEC-019–021 về Embedding, Chunking và Outbox, CF-DEC-024–028 về retrieval/SoT, CF-DEC-029–036 về Context Package, quyền và Prompt, CF-DEC-037–051 về model/API/Credential, continuity, privacy, retrieval, tác vụ, lifecycle, SSE và Export. A-11 thiết kế chi tiết đáp ứng chính sách đã xác nhận. Nếu phát hiện xung đột kỹ thuật, ghi cùng mã quyết định liên quan để xử lý có truy vết.
 
-------------------------------------------------------------------------
+---
 
 ### CF-OPEN-031 — Thiết kế Quote Persistence và Project KB Ingestion/Promotion (A-11)
 
@@ -3380,13 +3371,13 @@ CF-OPEN-005/007/030C/032 đã được giải quyết bằng CF-DEC-050/051/048/
 **Nguồn phân rã:** CF-DEC-015/021/029/034/035, với các cập nhật tính nhất quán tại CF-DEC-040–043/047/051.  
 **Phạm vi:** Thiết kế kỹ thuật cho Quote Block và Project KB, gồm Promote nguyên văn, Condensed Context Note, Embedding và Index Generation. Quote độc lập và Provider Continuity Payload có vòng đời riêng.
 
-| Mã | Nội dung cần giải quyết | Trạng thái | Kết quả cần có / ràng buộc |
-|---|---|---|---|
-| CF-OPEN-031A | Quote Block Persistence và Data Model | OPEN | Lưu nhiều Quote Block trong một Turn. Giữ snapshot nguyên văn, metadata nguồn, locator, revision/hash và trạng thái liên kết. Tách Quote Block khỏi văn bản thường và bảo toàn nội dung nguồn. |
-| CF-OPEN-031B | KB Ingestion Exclusion | OPEN | Chỉ loại Quote Block có nguồn từ Sub-Branch chưa gộp khỏi auto-KB, Full-Text Search và Embedding. Phần văn bản Main thông thường và câu trả lời AI tiếp tục auto-KB. Quote loại khác theo quy tắc đã xác nhận. |
-| CF-OPEN-031C | Promote Quote và Cherry-pick/AI Condense | OPEN | Promote nguyên văn có xác nhận riêng. Cherry-pick nguyên văn không gọi AI. Lưu Condensed Context Note đã được User xác nhận thành Knowledge Item độc lập truy xuất bằng Hybrid Retrieval. Core kiểm tra quyền ghi KB và Project còn khả dụng. Không Merge Sub-Branch hoặc ghi SoT từ các thao tác này. |
-| CF-OPEN-031D | Index Lifecycle sau Promote/Condense | OPEN | Dùng `KB_CHUNK_EMBEDDING` qua Core → FastAPI → Gemini Embeddings API theo CF-DEC-042. Core quản lý Chunk/FTS/pgvector, Transactional Outbox, idempotency, retry có phân loại, Index Generation và chấp nhận kết quả theo trạng thái nguồn. Giữ Project ID, Job ID, Knowledge Item/Chunk/Batch/Index Generation refs và cho phép source Conversation/Turn refs NULL theo CF-DEC-043. V6 dùng Outbox PostgreSQL cho tác vụ Embedding. |
-| CF-OPEN-031E | Integrity, Authorization và Source Lifecycle | OPEN | Kiểm tra quyền, Project, trạng thái và tính toàn vẹn của từng Quote Block khi gửi theo CF-DEC-034. Khi nguồn bị xóa, giữ Quote snapshot đã gửi và đánh dấu nguồn không khả dụng theo CF-DEC-015. Tombstone không trở thành dữ liệu Prompt/RAG. |
+| Mã           | Nội dung cần giải quyết                      | Trạng thái | Kết quả cần có / ràng buộc                                                                                                                                                                                                                                                                                                                                                                                                          |
+| ------------ | -------------------------------------------- | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| CF-OPEN-031A | Quote Block Persistence và Data Model        | OPEN       | Lưu nhiều Quote Block trong một Turn. Giữ snapshot nguyên văn, metadata nguồn, locator, revision/hash và trạng thái liên kết. Tách Quote Block khỏi văn bản thường và bảo toàn nội dung nguồn.                                                                                                                                                                                                                                      |
+| CF-OPEN-031B | KB Ingestion Exclusion                       | OPEN       | Chỉ loại Quote Block có nguồn từ Sub-Branch chưa gộp khỏi auto-KB, Full-Text Search và Embedding. Phần văn bản Main thông thường và câu trả lời AI tiếp tục auto-KB. Quote loại khác theo quy tắc đã xác nhận.                                                                                                                                                                                                                      |
+| CF-OPEN-031C | Promote Quote và Cherry-pick/AI Condense     | OPEN       | Promote nguyên văn có xác nhận riêng. Cherry-pick nguyên văn không gọi AI. Lưu Condensed Context Note đã được User xác nhận thành Knowledge Item độc lập truy xuất bằng Hybrid Retrieval. Core kiểm tra quyền ghi KB và Project còn khả dụng. Không Merge Sub-Branch hoặc ghi SoT từ các thao tác này.                                                                                                                              |
+| CF-OPEN-031D | Index Lifecycle sau Promote/Condense         | OPEN       | Dùng `KB_CHUNK_EMBEDDING` qua Core → FastAPI → Gemini Embeddings API theo CF-DEC-042. Core quản lý Chunk/FTS/pgvector, Transactional Outbox, idempotency, retry có phân loại, Index Generation và chấp nhận kết quả theo trạng thái nguồn. Giữ Project ID, Job ID, Knowledge Item/Chunk/Batch/Index Generation refs và cho phép source Conversation/Turn refs NULL theo CF-DEC-043. V6 dùng Outbox PostgreSQL cho tác vụ Embedding. |
+| CF-OPEN-031E | Integrity, Authorization và Source Lifecycle | OPEN       | Kiểm tra quyền, Project, trạng thái và tính toàn vẹn của từng Quote Block khi gửi theo CF-DEC-034. Khi nguồn bị xóa, giữ Quote snapshot đã gửi và đánh dấu nguồn không khả dụng theo CF-DEC-015. Tombstone không trở thành dữ liệu Prompt/RAG.                                                                                                                                                                                      |
 
 **Phụ thuộc:** CF-DEC-008, CF-DEC-013/015, CF-DEC-018–022, CF-DEC-029/034/035, CF-DEC-039, CF-DEC-042/043 và CF-DEC-047. Thiết kế schema và ingestion độc lập Provider có thể tiến hành song song với PoC những hạng mục phụ thuộc Provider.
 
@@ -3432,39 +3423,39 @@ CF-OPEN-005/007/030C/032 đã được giải quyết bằng CF-DEC-050/051/048/
 
 Nguồn tham chiếu của bản ghi gồm [Gemini API Additional Terms of Service](https://ai.google.dev/gemini-api/terms), [Gemini API Pricing](https://ai.google.dev/gemini-api/docs/pricing) và [Gemini API Getting Started](https://ai.google.dev/gemini-api/docs/get-started).
 
-------------------------------------------------------------------------
+---
 
 ## 16. Trạng thái xử lý các quyết định
 
-| Giai đoạn             | Nội dung                                                                                   | Trạng thái                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-|-----------------------|--------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| 0                     | Rà soát baseline và hợp nhất yêu cầu                                                       | DONE                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| A-01                  | Cách lưu trữ Project Knowledge Base                                                        | DONE — CF-DEC-008                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| A-02                  | Cấu trúc Project → Conversation → Main Stage                                               | DONE — CF-DEC-009                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| A-03                  | Chính sách xóa riêng Main Stage                                                            | DONE — CF-DEC-010                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| A-04                  | Chính sách xóa Conversation chứa nhiều Main Stage                                          | DONE — CF-DEC-011; CF-OPEN-019 RESOLVED                                                                                                                                                                                                                                                                                                                                                                                                         |
-| A-05                  | Vòng đời mục KB gốc sau khi cô đọng và xóa nguồn                                           | DONE — CF-DEC-013; CF-OPEN-020 RESOLVED                                                                                                                                                                                                                                                                                                                                                                                                         |
-| A-06                  | Tham chiếu và xử lý lỗi trong quy trình xóa                                                | DONE — CF-DEC-015 và CF-DEC-016; CF-OPEN-021/022 RESOLVED                                                                                                                                                                                                                                                                                                                                                                                       |
-| A-07                  | Chính sách xóa dữ liệu Project                                                             | DONE — CF-DEC-017; CF-OPEN-003 RESOLVED                                                                                                                                                                                                                                                                                                                                                                                                         |
-| A-08                  | Kiến trúc truy xuất Project Knowledge Base                                                 | DONE — CF-DEC-018 đến CF-DEC-022 giải quyết CF-OPEN-004A–004E; CF-OPEN-004 đã RESOLVED. Các thông số triển khai, schema và đánh giá chất lượng chuyển sang thiết kế kỹ thuật.                                                                                                                                                                                                                                                                   |
-| A-09                  | Chính sách truy xuất Project Knowledge Base                                                | DONE ở mức chính sách — CF-DEC-023 đến CF-DEC-028 giải quyết CF-OPEN-024A–024F. Công thức xếp hạng, ngưỡng định lượng, bộ dữ liệu đánh giá, số Chunk cuối cùng, ngân sách Token và chi tiết thuật toán nhận diện được chuyển sang thiết kế kỹ thuật/kiểm thử; không xem các tham số này là đã chốt.                                                                                                                                             |
-| A-10                  | Biên dịch ngữ cảnh và xây dựng Prompt                                                      | DONE ở mức chính sách/kiến trúc logic — CF-DEC-029 đến CF-DEC-036 giải quyết CF-OPEN-029A–029F. Các chi tiết kỹ thuật và ánh xạ Provider được chuyển sang A-11; CF-SRS-V6 Rev 1.1 đã đồng bộ các quyết định CF-DEC-032–036 ở mức yêu cầu/chính sách.                                                                                                                                                                                            |
-| A-11 | Thiết kế kỹ thuật Context Compiler, Prompt Builder, Provider Adapter và Quote/KB lifecycle | NEXT / OPEN — CF-OPEN-030A/B/D/E/F/G và CF-OPEN-031A–031E. CF-OPEN-030C giải quyết bằng CF-DEC-048. Thực hiện thiết kế trên các quyết định CF-DEC-040–051 đã xác nhận. Tiếp tục theo dõi PoC Gate và cổng public release riêng. |
-| CF-OPEN-005 | API/SSE contract | RESOLVED — CF-DEC-050 (CONFIRMED) |
-| CF-OPEN-006 | Model, API/SDK và Credential routing | RESOLVED — CF-DEC-037/038/039 |
-| CF-OPEN-007 | Export KB/SoT | RESOLVED — CF-DEC-051 (CONFIRMED) |
-| CF-OPEN-030C | Ngân sách ngữ cảnh, Chapter Summary và Rollover | RESOLVED — CF-DEC-048 (CONFIRMED) |
-| CF-OPEN-032 | Xóa độc lập Main Stage khi lỗi/hủy | RESOLVED — CF-DEC-049 (CONFIRMED) |
-| CF-OPEN-033 | BYOK Terms & Public-Release Compliance Review | OPEN. Phải đóng trước public release. A-11 có thể tiếp tục. |
-| PoC Gate — CF-DEC-038 | Xác minh SDK/API, stateless replay, streaming và usage                                     | PENDING — chưa có bằng chứng PASS; không pin phiên bản chính thức trước khi đạt gate.                                                                                                                                                                                                                                                                                                                                                           |
-| CF-DEC-040–051 | Nhánh tám quyết định và bốn quyết định xử lý CF-OPEN | CONFIRMED — CF-DEC-043 được xác nhận từ V4.0.8. Các quyết định còn lại được phê chuẩn sau hiệu chỉnh V4.1.1. |
+| Giai đoạn             | Nội dung                                                                                   | Trạng thái                                                                                                                                                                                                                                                                                          |
+| --------------------- | ------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0                     | Rà soát baseline và hợp nhất yêu cầu                                                       | DONE                                                                                                                                                                                                                                                                                                |
+| A-01                  | Cách lưu trữ Project Knowledge Base                                                        | DONE — CF-DEC-008                                                                                                                                                                                                                                                                                   |
+| A-02                  | Cấu trúc Project → Conversation → Main Stage                                               | DONE — CF-DEC-009                                                                                                                                                                                                                                                                                   |
+| A-03                  | Chính sách xóa riêng Main Stage                                                            | DONE — CF-DEC-010                                                                                                                                                                                                                                                                                   |
+| A-04                  | Chính sách xóa Conversation chứa nhiều Main Stage                                          | DONE — CF-DEC-011; CF-OPEN-019 RESOLVED                                                                                                                                                                                                                                                             |
+| A-05                  | Vòng đời mục KB gốc sau khi cô đọng và xóa nguồn                                           | DONE — CF-DEC-013; CF-OPEN-020 RESOLVED                                                                                                                                                                                                                                                             |
+| A-06                  | Tham chiếu và xử lý lỗi trong quy trình xóa                                                | DONE — CF-DEC-015 và CF-DEC-016; CF-OPEN-021/022 RESOLVED                                                                                                                                                                                                                                           |
+| A-07                  | Chính sách xóa dữ liệu Project                                                             | DONE — CF-DEC-017; CF-OPEN-003 RESOLVED                                                                                                                                                                                                                                                             |
+| A-08                  | Kiến trúc truy xuất Project Knowledge Base                                                 | DONE — CF-DEC-018 đến CF-DEC-022 giải quyết CF-OPEN-004A–004E; CF-OPEN-004 đã RESOLVED. Các thông số triển khai, schema và đánh giá chất lượng chuyển sang thiết kế kỹ thuật.                                                                                                                       |
+| A-09                  | Chính sách truy xuất Project Knowledge Base                                                | DONE ở mức chính sách — CF-DEC-023 đến CF-DEC-028 giải quyết CF-OPEN-024A–024F. Công thức xếp hạng, ngưỡng định lượng, bộ dữ liệu đánh giá, số Chunk cuối cùng, ngân sách Token và chi tiết thuật toán nhận diện được chuyển sang thiết kế kỹ thuật/kiểm thử; không xem các tham số này là đã chốt. |
+| A-10                  | Biên dịch ngữ cảnh và xây dựng Prompt                                                      | DONE ở mức chính sách/kiến trúc logic — CF-DEC-029 đến CF-DEC-036 giải quyết CF-OPEN-029A–029F. Các chi tiết kỹ thuật và ánh xạ Provider được chuyển sang A-11; CF-SRS-V6 Rev 1.1 đã đồng bộ các quyết định CF-DEC-032–036 ở mức yêu cầu/chính sách.                                                |
+| A-11                  | Thiết kế kỹ thuật Context Compiler, Prompt Builder, Provider Adapter và Quote/KB lifecycle | NEXT / OPEN — CF-OPEN-030A/B/D/E/F/G và CF-OPEN-031A–031E. CF-OPEN-030C giải quyết bằng CF-DEC-048. Thực hiện thiết kế trên các quyết định CF-DEC-040–051 đã xác nhận. Tiếp tục theo dõi PoC Gate và cổng public release riêng.                                                                     |
+| CF-OPEN-005           | API/SSE contract                                                                           | RESOLVED — CF-DEC-050 (CONFIRMED)                                                                                                                                                                                                                                                                   |
+| CF-OPEN-006           | Model, API/SDK và Credential routing                                                       | RESOLVED — CF-DEC-037/038/039                                                                                                                                                                                                                                                                       |
+| CF-OPEN-007           | Export KB/SoT                                                                              | RESOLVED — CF-DEC-051 (CONFIRMED)                                                                                                                                                                                                                                                                   |
+| CF-OPEN-030C          | Ngân sách ngữ cảnh, Chapter Summary và Rollover                                            | RESOLVED — CF-DEC-048 (CONFIRMED)                                                                                                                                                                                                                                                                   |
+| CF-OPEN-032           | Xóa độc lập Main Stage khi lỗi/hủy                                                         | RESOLVED — CF-DEC-049 (CONFIRMED)                                                                                                                                                                                                                                                                   |
+| CF-OPEN-033           | BYOK Terms & Public-Release Compliance Review                                              | OPEN. Phải đóng trước public release. A-11 có thể tiếp tục.                                                                                                                                                                                                                                         |
+| PoC Gate — CF-DEC-038 | Xác minh SDK/API, stateless replay, streaming và usage                                     | PENDING — chưa có bằng chứng PASS; không pin phiên bản chính thức trước khi đạt gate.                                                                                                                                                                                                               |
+| CF-DEC-040–051        | Nhánh tám quyết định và bốn quyết định xử lý CF-OPEN                                       | CONFIRMED — CF-DEC-043 được xác nhận từ V4.0.8. Các quyết định còn lại được phê chuẩn sau hiệu chỉnh V4.1.1.                                                                                                                                                                                        |
 
-------------------------------------------------------------------------
+---
 
 ## 17. Lịch sử phiên bản
 
 | Phiên bản | Ngày       | Nội dung                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-|-----------|------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| --------- | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 1.0       | 23/11/2026 | Khởi tạo Master Decision Notes và quy trình xác nhận theo từng quyết định nhỏ.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | 1.1       | 23/11/2026 | Rà soát baseline V6, phân biệt yêu cầu đã chốt và nội dung còn mở.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | 1.2       | 23/11/2026 | Ghi nhận phương án lưu Project Knowledge Base bằng một PostgreSQL dùng chung, cách ly theo `project_id`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
@@ -3506,9 +3497,9 @@ Nguồn tham chiếu của bản ghi gồm [Gemini API Additional Terms of Servi
 | 4.0.8     | 24/11/2026 | Corrective branch update trên baseline V4.0.6: khôi phục/duy trì nhánh tám quyết định riêng CF-DEC-040–047, không trộn mapping gộp của V4.0.7; chỉ xác nhận CF-DEC-043 theo phương án B sau khi bổ sung năm điều chỉnh về data minimization Core/FastAPI, lifecycle Usage Record và ADM-07, credential_tier snapshot/timestamp, KB_CHUNK_EMBEDDING và KB/batch/index attribution, dispatch condition/idempotency. Bổ sung CF-OPEN-033 là gate tuân thủ BYOK độc lập, OPEN và không chặn A-11. Cập nhật dependency CF-OPEN-030D/030G/031D và đánh dấu SRS Rev 1.2 REQUIRED/PENDING; không đồng bộ SRS trong phiên bản này. CF-DEC-040–042 và CF-DEC-044–047 vẫn PROPOSED; PoC Gate CF-DEC-038 vẫn PENDING.        |
 | 4.0.9     | 24/11/2026 | Corrective baseline update trên V4.0.8: bảo toàn nội dung CF-DEC-000–039 và CF-DEC-043; bổ sung ghi chú phạm vi CF-DEC-000–007; sửa các tham chiếu CF-OPEN-006C đã được CF-DEC-039 giải quyết; làm rõ Context Condensation chưa bật mặc định; phân biệt phần kỹ thuật A-11 với các đề xuất CF-DEC-040/041; sửa CF-OPEN-032 về đúng CF-OPEN-022/CF-DEC-016; chuẩn hóa heading CF-DEC-039; bổ sung trạng thái CF-OPEN-006, PoC Gate và nhánh CF-DEC-040–047. Không thay đổi trạng thái CONFIRMED/PROPOSED và không đồng bộ SRS.                                                                                                                                                                                    |
 | 4.1.0     | 24/11/2026 | Hoàn tất phân tích và lựa chọn theo ủy quyền: bổ sung ba phương án, so sánh và lựa chọn cho CF-DEC-040/041/042/044/045/046/047; giữ nguyên CF-DEC-043 CONFIRMED; bổ sung CF-DEC-048–051 để xử lý CF-OPEN-030C/032/005/007. Cập nhật tác động xuyên quyết định, continuity isolation/epoch/deletion, embedding recovery, effective privacy tier, credential boundary/key rotation, retrieval degradation, Sub-Branch Condense mapping, API/SSE và Export KB/SoT. Các lựa chọn mới mang trạng thái ASSISTANT-SELECTED, chưa giả định là user-confirmed. CF-OPEN-030/031 và CF-OPEN-033 vẫn OPEN; PoC Gate và SRS Rev 1.2 vẫn PENDING.                                                                              |
-| 4.1.1 | 24/11/2026 | Khôi phục nguyên văn CF-DEC-019/037/038/039 và ghi chú hiệu chỉnh có truy vết. Phê chuẩn CF-DEC-040–042 và CF-DEC-044–051 sau hiệu chỉnh. Bảo toàn CF-DEC-043. CF-OPEN-030C/032/005/007 RESOLVED theo CF-DEC-048/049/050/051. CF-OPEN-030/031 và 033 tiếp tục OPEN. PoC Gate CF-DEC-038 PENDING và CF-SRS-V6 Rev 1.2 REQUIRED — PENDING. |
+| 4.1.1     | 24/11/2026 | Khôi phục nguyên văn CF-DEC-019/037/038/039 và ghi chú hiệu chỉnh có truy vết. Phê chuẩn CF-DEC-040–042 và CF-DEC-044–051 sau hiệu chỉnh. Bảo toàn CF-DEC-043. CF-OPEN-030C/032/005/007 RESOLVED theo CF-DEC-048/049/050/051. CF-OPEN-030/031 và 033 tiếp tục OPEN. PoC Gate CF-DEC-038 PENDING và CF-SRS-V6 Rev 1.2 REQUIRED — PENDING.                                                                                                                                                                                                                                                                                                                                                                         |
 
-------------------------------------------------------------------------
+---
 
 Ngày 24/11/2026 đã đối chiếu hai bản SRS Rev 1.2 và cập nhật trạng thái hiện hành tại Mục 2.2. Dòng lịch sử V4.1.1 ghi trạng thái tại thời điểm phát hành Master Decision Notes.
 
