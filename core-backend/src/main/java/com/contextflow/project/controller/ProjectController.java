@@ -9,14 +9,11 @@ import com.contextflow.project.service.ProjectService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
-import java.beans.PropertyEditorSupport;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.validation.annotation.Validated;
-import org.springframework.web.bind.WebDataBinder;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.InitBinder;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -32,23 +29,6 @@ import org.springframework.web.bind.annotation.RestController;
 @Validated
 public class ProjectController {
     private final ProjectService projects;
-
-    @InitBinder("projectId")
-    void bindProjectId(WebDataBinder binder) {
-        binder.registerCustomEditor(
-                UUID.class,
-                new PropertyEditorSupport() {
-                    @Override
-                    public void setAsText(String text) {
-                        UUID id = UUID.fromString(text);
-                        // UUID.fromString also accepts shortened groups such as 1-1-1-1-1.
-                        if (!id.toString().equalsIgnoreCase(text)) {
-                            throw new IllegalArgumentException("Expected a canonical UUID.");
-                        }
-                        setValue(id);
-                    }
-                });
-    }
 
     @GetMapping
     public ProjectsPageResponse list(
