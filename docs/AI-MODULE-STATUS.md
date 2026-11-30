@@ -8,20 +8,21 @@
 
 ## 1. Tổng quan tiến độ 6 hạng mục mảng AI
 
-| # | Module / Phạm vi | Trạng thái | Ghi chú & Kiểm chứng |
-| :-: | :--- | :---: | :--- |
-| 1 | `ai-service/` — XML `PromptBuilder` (A–E), Mock Scenarios, Redaction | **DONE** | Đã merge `develop` (PR #6) + sửa thứ tự ưu tiên `mandatory_rules > current_user_request` (`4c7fa90`). |
-| 2 | `poc/` — PoC Gate `CF-DEC-038` | **DONE** | Đã merge `develop` (PR #7). LIVE 5/5 PASS trên `gemini-3.5-flash-lite` + `gemini-embedding-2` (1536d), T2B cross-key replay ACCEPTED (`poc/CF-DEC-038-REPORT.md`). |
-| 3 | `ai-service/` — `GeminiInteractionsAdapter` + Error Mapper (7 nhóm) + Validators | **DONE** | Đã merge `develop` (PR #10) + chặn trạng thái `failed`/`cancelled`/thiếu `status` (`6263041`). Đã verify LIVE 4/4 luồng + Docker `--no-dev` + 129 pytest PASS. |
-| 4 | `core-backend/.../context/` — Context Compiler 3 tầng, khử lặp 4 tầng, SoftCap 32K, API `context-indicator` | **DONE** | Đã merge `develop` (PR #11). MapStruct, enum chuẩn `internal.openapi.yaml`, PG16 Testcontainers + Spotless PASS. |
-| 5 | `core-backend/.../knowledge/` — Auto-KB Projection, Pre-Chunking Exclusion, Chunker, `EmbeddingOutboxWorker` | **DONE** | Đã merge `develop`. Ghi nguyên tử, idempotent, 5 vector-write guards, 7 nhóm lỗi, `HttpEmbeddingClient` test qua HTTP thật + PG16 PASS. |
-| 6 | `core-backend/.../retrieval/` — Hybrid RAG (`pgvector` HNSW `relaxed_order` + FTS `public.cf_vi` + Exact Lookup) | **DONE** | Đã merge `develop` (PR #12). Đã tự cắm vào `KnowledgeRetrievalPort`, RRF ($k=60$), `RelevanceGate`, `RetrievalDegraded`, PG16 PASS. |
+|  #  | Module / Phạm vi                                                                                                 | Trạng thái | Ghi chú & Kiểm chứng                                                                                                                                               |
+| :-: | :--------------------------------------------------------------------------------------------------------------- | :--------: | :----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+|  1  | `ai-service/` — XML `PromptBuilder` (A–E), Mock Scenarios, Redaction                                             |  **DONE**  | Đã merge `develop` (PR #6) + sửa thứ tự ưu tiên `mandatory_rules > current_user_request` (`4c7fa90`).                                                              |
+|  2  | `poc/` — PoC Gate `CF-DEC-038`                                                                                   |  **DONE**  | Đã merge `develop` (PR #7). LIVE 5/5 PASS trên `gemini-3.5-flash-lite` + `gemini-embedding-2` (1536d), T2B cross-key replay ACCEPTED (`poc/CF-DEC-038-REPORT.md`). |
+|  3  | `ai-service/` — `GeminiInteractionsAdapter` + Error Mapper (7 nhóm) + Validators                                 |  **DONE**  | Đã merge `develop` (PR #10) + chặn trạng thái `failed`/`cancelled`/thiếu `status` (`6263041`). Đã verify LIVE 4/4 luồng + Docker `--no-dev` + 129 pytest PASS.     |
+|  4  | `core-backend/.../context/` — Context Compiler 3 tầng, khử lặp 4 tầng, SoftCap 32K, API `context-indicator`      |  **DONE**  | Đã merge `develop` (PR #11). MapStruct, enum chuẩn `internal.openapi.yaml`, PG16 Testcontainers + Spotless PASS.                                                   |
+|  5  | `core-backend/.../knowledge/` — Auto-KB Projection, Pre-Chunking Exclusion, Chunker, `EmbeddingOutboxWorker`     |  **DONE**  | Đã merge `develop`. Ghi nguyên tử, idempotent, 5 vector-write guards, 7 nhóm lỗi, `HttpEmbeddingClient` test qua HTTP thật + PG16 PASS.                            |
+|  6  | `core-backend/.../retrieval/` — Hybrid RAG (`pgvector` HNSW `relaxed_order` + FTS `public.cf_vi` + Exact Lookup) |  **DONE**  | Đã merge `develop` (PR #12). Đã tự cắm vào `KnowledgeRetrievalPort`, RRF ($k=60$), `RelevanceGate`, `RetrievalDegraded`, PG16 PASS.                                |
 
 ---
 
 ## 2. Entry Points & Interface đã sẵn sàng để tích hợp
 
 ### A. Python `ai-service/` (Stateless FastAPI — không kết nối DB)
+
 - **Hợp đồng chuẩn:** `contracts/internal.openapi.yaml` (`snake_case`, không nhận `user_id`/`project_id`/`turn_id`).
 - **Xác thực nội bộ:** Header `Authorization: Bearer <CF_INTERNAL_SERVICE_TOKEN>` + `X-Provider-Credential: <api_key>` (tự động redact khỏi log/exception).
 - **4 endpoints nội bộ:**

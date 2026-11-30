@@ -7,7 +7,7 @@ thức dự án
 **Phiên bản** Rev 1.2, hiệu chỉnh ngày 24/11/2026  
 **Trạng thái** Đã đồng bộ CF-DEC-000–051 ở mức yêu cầu và chính sách. PoC Gate CF-DEC-038 PENDING. A-11 OPEN gồm CF-OPEN-030A/B/D/E/F/G và CF-OPEN-031A–031E. CF-OPEN-033 OPEN trước public release.
 
-**Nguồn đối chiếu** *ContextFlow V6 — Master Decision Notes V4.1.1*
+**Nguồn đối chiếu** _ContextFlow V6 — Master Decision Notes V4.1.1_
 
 ## Tóm tắt thay đổi Rev 1.2
 
@@ -40,22 +40,22 @@ lượt, chọn nội dung có giá trị đưa vào kho tri thức dự án và
 chuẩn bị phản hồi theo phạm vi của người dùng, dự án và cuộc trò chuyện. Người dùng có thể tìm lại
 quyết định và căn cứ còn khả dụng.
 
-| Phạm vi | Nội dung |
-| --- | --- |
+| Phạm vi                 | Nội dung                                                                                                                                                                                                                   |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Triển khai trong đề tài | Chat văn bản với Gemini, Project/Conversation/Main Stage/Sub-Branch, Rollover không Genesis Block, ngữ cảnh ba lớp, Project KB, SoT, Hybrid Retrieval, @Main, Quote-to-Prompt/Promote, tìm kiếm, xuất dữ liệu và quản trị. |
-| Giai đoạn sau | Platform RAG và tải tài liệu. V6 hình thành Project KB từ hội thoại và nội dung do người dùng chọn/xác nhận. |
-| Ngoài phạm vi hiện tại | AST và phân tích mã nguồn, IDE/môi trường chạy mã, tích hợp GitHub/Confluence/IDE, tác nhân thao tác máy tính, cộng tác thời gian thực và thanh toán. |
+| Giai đoạn sau           | Platform RAG và tải tài liệu. V6 hình thành Project KB từ hội thoại và nội dung do người dùng chọn/xác nhận.                                                                                                               |
+| Ngoài phạm vi hiện tại  | AST và phân tích mã nguồn, IDE/môi trường chạy mã, tích hợp GitHub/Confluence/IDE, tác nhân thao tác máy tính, cộng tác thời gian thực và thanh toán.                                                                      |
 
 #### Nội dung tài liệu
 
-| Nội dung | Mục |
-| --- | --- |
-| Bối cảnh, mục tiêu và phạm vi | a) |
-| Giải pháp đề xuất và mô hình dữ liệu | b) |
-| Yêu cầu chức năng User/Administrator | c) |
-| Quy tắc xử lý ngữ cảnh và truy xuất | d) |
-| Thiết kế tổng thể và công nghệ | e) |
-| Sản phẩm dự kiến và nhiệm vụ | f)–g) |
+| Nội dung                                    | Mục     |
+| ------------------------------------------- | ------- |
+| Bối cảnh, mục tiêu và phạm vi               | a)      |
+| Giải pháp đề xuất và mô hình dữ liệu        | b)      |
+| Yêu cầu chức năng User/Administrator        | c)      |
+| Quy tắc xử lý ngữ cảnh và truy xuất         | d)      |
+| Thiết kế tổng thể và công nghệ              | e)      |
+| Sản phẩm dự kiến và nhiệm vụ                | f)–g)   |
 | Ma trận truy xuất quyết định và điểm còn mở | Phụ lục |
 
 ### b) Giải pháp đề xuất
@@ -81,26 +81,26 @@ ngữ cảnh, thư viện mẫu, mẫu prompt, hạn mức cơ bản và trạng
 
 #### Các nguồn dữ liệu của một dự án
 
-| Nguồn | Dữ liệu lưu | Quy tắc sử dụng |
-| --- | --- | --- |
-| Conversation History | Nội dung gốc Main/Sub-Branch, vị trí, thứ tự, quan hệ neo và tuyến Main tổ tiên. | Chọn cửa sổ hiện tại và Turn liên quan từ Main tổ tiên trong cùng Conversation. Loại nhánh anh em chưa gộp, nguồn đã xóa/tombstone và Macro-Fork ngoài tuyến kế thừa. |
-| Project Knowledge Base | Knowledge Item/Chunk từ Main, phần Sub-Branch được chọn và xác nhận, bản cô đọng độc lập đã duyệt, metadata nguồn và trạng thái. | Dùng chung toàn Project theo quyền. Main Turn hợp lệ tự động vào KB, tách Turn khỏi Main làm xóa mềm mục tương ứng. Loại riêng Quote Block từ Sub-Branch chưa gộp khỏi auto-index. Promote cần xác nhận. |
-| Source of Truth | Quyết định chính thức, phạm vi áp dụng, trạng thái, quan hệ thay thế, xác nhận User và căn cứ. | Nguồn xác định quyết định hiện hành. Truy xuất quyết định cũ khi cần lịch sử, so sánh hoặc giải thích. Căn cứ mất khả dụng không làm quyết định tự mất hiệu lực. |
-| Explicit Reference / Quote Block | Metadata @Main, Quote snapshot nguyên văn và metadata nguồn trong Turn đích. | @Main cùng Conversation và có hiệu lực một Turn. Quote cùng Project. Core kiểm tra quyền, trạng thái và tính toàn vẹn. Quote từ Sub-Branch chưa gộp không auto-index. |
-| Tombstone | Định danh, loại đối tượng, nhãn tối thiểu, trạng thái và thời điểm xóa. | Dùng để truy nguyên và hiển thị nguồn không khả dụng. Không chứa nội dung gốc hoặc dữ liệu phục vụ RAG/Prompt. |
+| Nguồn                            | Dữ liệu lưu                                                                                                                      | Quy tắc sử dụng                                                                                                                                                                                          |
+| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Conversation History             | Nội dung gốc Main/Sub-Branch, vị trí, thứ tự, quan hệ neo và tuyến Main tổ tiên.                                                 | Chọn cửa sổ hiện tại và Turn liên quan từ Main tổ tiên trong cùng Conversation. Loại nhánh anh em chưa gộp, nguồn đã xóa/tombstone và Macro-Fork ngoài tuyến kế thừa.                                    |
+| Project Knowledge Base           | Knowledge Item/Chunk từ Main, phần Sub-Branch được chọn và xác nhận, bản cô đọng độc lập đã duyệt, metadata nguồn và trạng thái. | Dùng chung toàn Project theo quyền. Main Turn hợp lệ tự động vào KB, tách Turn khỏi Main làm xóa mềm mục tương ứng. Loại riêng Quote Block từ Sub-Branch chưa gộp khỏi auto-index. Promote cần xác nhận. |
+| Source of Truth                  | Quyết định chính thức, phạm vi áp dụng, trạng thái, quan hệ thay thế, xác nhận User và căn cứ.                                   | Nguồn xác định quyết định hiện hành. Truy xuất quyết định cũ khi cần lịch sử, so sánh hoặc giải thích. Căn cứ mất khả dụng không làm quyết định tự mất hiệu lực.                                         |
+| Explicit Reference / Quote Block | Metadata @Main, Quote snapshot nguyên văn và metadata nguồn trong Turn đích.                                                     | @Main cùng Conversation và có hiệu lực một Turn. Quote cùng Project. Core kiểm tra quyền, trạng thái và tính toàn vẹn. Quote từ Sub-Branch chưa gộp không auto-index.                                    |
+| Tombstone                        | Định danh, loại đối tượng, nhãn tối thiểu, trạng thái và thời điểm xóa.                                                          | Dùng để truy nguyên và hiển thị nguồn không khả dụng. Không chứa nội dung gốc hoặc dữ liệu phục vụ RAG/Prompt.                                                                                           |
 
 #### Vòng đời nội dung và căn cứ
 
-| Sự kiện | Project Knowledge Base | Source of Truth |
-| --- | --- | --- |
-| Lưu Turn hoàn tất trên Main | Tự động ghi nội dung Main đủ điều kiện vào KB theo quy tắc ingestion. | Chỉ ghi quyết định khi User xác nhận theo USR-08. |
-| Xác nhận gộp phần chọn ở Sub-Branch | Lưu phần chọn hoặc Note đã duyệt thành tri thức độc lập. Nội dung Main giữ nguyên. | Nội dung đã chọn có thể làm căn cứ cho quyết định được User chốt. |
-| Tách Turn khỏi Main | Xóa mềm mục tương ứng và loại khỏi RAG ngay khi thao tác có hiệu lực. | Quyết định vẫn có hiệu lực, căn cứ có thể không còn khả dụng. |
-| Gộp lại Turn từng bị tách | Chỉ khôi phục mục của Turn được chọn. Mục tương ứng với Turn bị bỏ qua vẫn xóa mềm. | Trạng thái quyết định được giữ. |
-| Quote từ Sub-Branch chưa gộp | Lưu snapshot ở Turn đích. Loại riêng Quote Block khỏi auto-index. Câu hỏi Main thông thường và AI response vẫn auto-KB. | Quote không tạo hoặc thay đổi quyết định. |
-| Promote Quote | Tạo mục KB độc lập từ snapshot sau xác nhận riêng, không Merge Sub-Branch. | Giữ nguyên SoT. |
-| Xóa Main Stage hoặc Conversation | Sau xác nhận cuối, xóa mềm mục nguồn theo USR-02A/02B. Luồng bảo toàn lưu tri thức độc lập trước. Luồng SKIP yêu cầu lựa chọn có cảnh báo. Giữ mục độc lập còn khả dụng. | Giữ quyết định. Hiển thị căn cứ đã xóa là không khả dụng. |
-| Xóa Project | Chặn retrieval ngay ở DELETING. Dọn KB, embedding và index bất đồng bộ. | Vô hiệu hóa SoT của Project ngay, sau đó dọn theo phạm vi xóa Project. |
+| Sự kiện                             | Project Knowledge Base                                                                                                                                                   | Source of Truth                                                        |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------- |
+| Lưu Turn hoàn tất trên Main         | Tự động ghi nội dung Main đủ điều kiện vào KB theo quy tắc ingestion.                                                                                                    | Chỉ ghi quyết định khi User xác nhận theo USR-08.                      |
+| Xác nhận gộp phần chọn ở Sub-Branch | Lưu phần chọn hoặc Note đã duyệt thành tri thức độc lập. Nội dung Main giữ nguyên.                                                                                       | Nội dung đã chọn có thể làm căn cứ cho quyết định được User chốt.      |
+| Tách Turn khỏi Main                 | Xóa mềm mục tương ứng và loại khỏi RAG ngay khi thao tác có hiệu lực.                                                                                                    | Quyết định vẫn có hiệu lực, căn cứ có thể không còn khả dụng.          |
+| Gộp lại Turn từng bị tách           | Chỉ khôi phục mục của Turn được chọn. Mục tương ứng với Turn bị bỏ qua vẫn xóa mềm.                                                                                      | Trạng thái quyết định được giữ.                                        |
+| Quote từ Sub-Branch chưa gộp        | Lưu snapshot ở Turn đích. Loại riêng Quote Block khỏi auto-index. Câu hỏi Main thông thường và AI response vẫn auto-KB.                                                  | Quote không tạo hoặc thay đổi quyết định.                              |
+| Promote Quote                       | Tạo mục KB độc lập từ snapshot sau xác nhận riêng, không Merge Sub-Branch.                                                                                               | Giữ nguyên SoT.                                                        |
+| Xóa Main Stage hoặc Conversation    | Sau xác nhận cuối, xóa mềm mục nguồn theo USR-02A/02B. Luồng bảo toàn lưu tri thức độc lập trước. Luồng SKIP yêu cầu lựa chọn có cảnh báo. Giữ mục độc lập còn khả dụng. | Giữ quyết định. Hiển thị căn cứ đã xóa là không khả dụng.              |
+| Xóa Project                         | Chặn retrieval ngay ở DELETING. Dọn KB, embedding và index bất đồng bộ.                                                                                                  | Vô hiệu hóa SoT của Project ngay, sau đó dọn theo phạm vi xóa Project. |
 
 Vòng đời Provider Continuity. Khi xóa Main Stage, Conversation hoặc Project, phải xóa toàn bộ Provider Continuity Steps thuộc nguồn bị xóa, gồm User Request, model output, thought/signatures, metadata continuation và steps của AI Job cô đọng. Không lưu Provider steps trong tombstone. Quote snapshot ở Turn đích còn sống có vòng đời độc lập theo CF-DEC-015/035; nếu chính Turn đích/Conversation/Project đích bị xóa thì snapshot và steps thuộc đích bị xóa. Project DELETING chặn mọi ghi lại từ kết quả Provider đến muộn.
 
@@ -231,9 +231,9 @@ Ngoại lệ. Khi hủy ở bước xem trước, KB giữ nguyên. Nguồn mấ
    thể tham chiếu căn cứ trong Project Knowledge Base. Khi căn cứ bị xóa mềm hoặc nguồn không còn
    khả dụng, quyết định vẫn giữ hiệu lực; AI phải thể hiện tình trạng căn cứ thay vì tự thu hồi quyết
    định.
-Giới hạn ghi. Phương án trong chat chỉ có hiệu lực khi người dùng chốt. Hủy hoặc tiếp tục thảo luận giữ
-nguyên quyết định hiện hành. Thao tác cập nhật Source of Truth không sửa nội dung Turn Main đã lưu.
-V6 không sử dụng luồng Squash & Patch hoặc lưu phiên bản riêng cho thao tác xác nhận tri thức.
+   Giới hạn ghi. Phương án trong chat chỉ có hiệu lực khi người dùng chốt. Hủy hoặc tiếp tục thảo luận giữ
+   nguyên quyết định hiện hành. Thao tác cập nhật Source of Truth không sửa nội dung Turn Main đã lưu.
+   V6 không sử dụng luồng Squash & Patch hoặc lưu phiên bản riêng cho thao tác xác nhận tri thức.
 
 #### USR-09 Tách lượt lạc đề từ Main
 
@@ -247,7 +247,7 @@ V6 không sử dụng luồng Squash & Patch hoặc lưu phiên bản riêng cho
    chọn mới được khôi phục để RAG sử dụng; Turn bị bỏ qua tiếp tục xóa mềm. Việc tách, xóa hoặc
    giữ phần nguồn trong nhánh không tự thu hồi hoặc thay đổi quyết định đã chốt trong Source of
    Truth.
-Ví dụ kiểm tra hành vi. Tách A và B khỏi Main khi A là căn cứ cho quyết định D. RAG loại A và B ngay khi tách có hiệu lực, còn D tiếp tục là quyết định hiện hành trong SoT. Nếu người dùng chỉ chọn B khi gộp, B được khôi phục cho RAG và A vẫn xóa mềm.
+   Ví dụ kiểm tra hành vi. Tách A và B khỏi Main khi A là căn cứ cho quyết định D. RAG loại A và B ngay khi tách có hiệu lực, còn D tiếp tục là quyết định hiện hành trong SoT. Nếu người dùng chỉ chọn B khi gộp, B được khôi phục cho RAG và A vẫn xóa mềm.
 4. Retroactive Branching đánh dấu epoch Main hiện hành `INVALIDATED` và khởi tạo hai epoch mới độc lập cho tuyến Main còn lại và Sub-Branch mới. Dựng lại từ Conversation Turns còn hợp lệ của từng tuyến, gồm các Turn Main còn hợp lệ sau điểm tách. Không cắt giữa chuỗi rồi phát lại suffix raw steps cũ. Áp dụng CF-DEC-031/040/041.
 
 #### Chuyển chặng điều hướng và xuất dữ liệu
@@ -292,29 +292,31 @@ Ví dụ kiểm tra hành vi. Tách A và B khỏi Main khi A là căn cứ cho 
   thời điểm gửi.
 
 Quy tắc Quote Block và chia sẻ Project KB
+
 1. Một Turn có thể chứa nhiều Quote Block độc lập. Mỗi Block có nội dung snapshot, metadata nguồn
-và trạng thái xác thực riêng. Quote chỉ đọc đối với nguồn; người dùng không thể sửa nội dung gốc thông
-qua Quote.
+   và trạng thái xác thực riêng. Quote chỉ đọc đối với nguồn; người dùng không thể sửa nội dung gốc thông
+   qua Quote.
 2. Nếu người dùng chỉnh sửa văn bản bên trong một Quote Block trước khi gửi, Block đó chuyển thành
-văn bản thông thường và hệ thống gỡ trạng thái Quote cùng metadata/liên kết nguồn của riêng Block đã
-chỉnh sửa. Các Quote Block khác không bị ảnh hưởng.
+   văn bản thông thường và hệ thống gỡ trạng thái Quote cùng metadata/liên kết nguồn của riêng Block đã
+   chỉnh sửa. Các Quote Block khác không bị ảnh hưởng.
 3. Quote từ Sub-Branch chưa gộp được phép dùng để phân tích trong Prompt. Khi gửi thành công, hệ
-thống lưu nguyên văn Quote snapshot và metadata nguồn tại Turn đích. Nếu nguồn bị xóa về sau,
-snapshot vẫn được giữ; liên kết nguồn chuyển sang không khả dụng theo CF-DEC-015.
+   thống lưu nguyên văn Quote snapshot và metadata nguồn tại Turn đích. Nếu nguồn bị xóa về sau,
+   snapshot vẫn được giữ; liên kết nguồn chuyển sang không khả dụng theo CF-DEC-015.
 
 4. Chỉ Quote Block có nguồn từ Sub-Branch chưa gộp mới bị loại khỏi tự động tạo mục/Chunk, Full-
-Text Search và Embedding của Project KB. Ngoại lệ không áp dụng cho toàn bộ Turn: văn bản Main
-thông thường và câu trả lời AI trên Main vẫn tự động vào KB theo baseline.
+   Text Search và Embedding của Project KB. Ngoại lệ không áp dụng cho toàn bộ Turn: văn bản Main
+   thông thường và câu trả lời AI trên Main vẫn tự động vào KB theo baseline.
 5. Muốn đưa chính đoạn Quote từ Sub-Branch chưa gộp vào Project KB phải có xác nhận riêng qua
-Promote Quote to Project KB hoặc luồng chọn lọc tương đương. Kết quả là mục KB độc lập, không
-Merge Sub-Branch. Promote sử dụng Quote snapshot đã lưu tại Turn đích, không đọc lại hoặc khôi phục
-nguồn; nếu nguồn đã bị xóa, snapshot vẫn có thể được dùng theo quyền ghi KB và Project đích còn khả
-dụng, còn liên kết nguồn vẫn hiển thị không khả dụng. Nếu dùng Cherry-pick/Condense, phải phân biệt
-bản cô đọng đã xác nhận với Quote nguyên văn; hai kết quả không được mô tả là tương đương.
+   Promote Quote to Project KB hoặc luồng chọn lọc tương đương. Kết quả là mục KB độc lập, không
+   Merge Sub-Branch. Promote sử dụng Quote snapshot đã lưu tại Turn đích, không đọc lại hoặc khôi phục
+   nguồn; nếu nguồn đã bị xóa, snapshot vẫn có thể được dùng theo quyền ghi KB và Project đích còn khả
+   dụng, còn liên kết nguồn vẫn hiển thị không khả dụng. Nếu dùng Cherry-pick/Condense, phải phân biệt
+   bản cô đọng đã xác nhận với Quote nguyên văn; hai kết quả không được mô tả là tương đương.
 6. Quote Block không tự trở thành quyết định chính thức và không ghi đè Project Rule hoặc Source of
-Truth. Promote kiểm tra quyền ghi KB và Project còn khả dụng; thao tác Promote không thay đổi trạng
-thái Merge của Sub-Branch.
-Provider Continuity Chain và Quote lịch sử
+   Truth. Promote kiểm tra quyền ghi KB và Project còn khả dụng; thao tác Promote không thay đổi trạng
+   thái Merge của Sub-Branch.
+   Provider Continuity Chain và Quote lịch sử
+
 - Continuity Chain chỉ lưu/replay yêu cầu gốc của User tại Turn tương ứng, Quote snapshot gắn với chính Turn đó (nếu có) và Provider-native model output steps cần thiết để tiếp tục multi-turn, gồm thought/signatures nếu Provider có.
 - Quote User gửi trong request hiện tại thuộc D — KNOWLEDGE & EVIDENCE DATA, dưới EXPLICIT_REFERENCE, sau khi Backend xác thực quyền, Project, trạng thái nguồn và tính toàn vẹn.
 - Quote snapshot lịch sử trong Continuity Chain được đóng khung như trích dẫn lịch sử của đúng Turn gốc; không nhập vào B — CURRENT USER REQUEST, không trộn vào EXPLICIT_REFERENCE của request hiện tại và không xem là Quote mới của Turn hiện tại.
@@ -358,17 +360,17 @@ quyền sở hữu của Project.
 
 ContextFlow V6 sử dụng hai nhóm Credential độc lập; quyền sở hữu nghiệp vụ không chuyển giao giữa các nhóm:
 
-| Nhóm tác vụ | Credential | Model/API và ranh giới |
-|---|---|---|
-| Chat Main / Chat Sub-Branch | User Credential do User sở hữu | Interactions API; model mặc định `gemini-3.8-flash`; `stream=true`; chỉ dùng Credential của User sở hữu yêu cầu. |
-| Main Stage / Conversation Condensation | Platform Credential do Administrator quản lý | Interactions API; model mặc định `gemini-3.8-flash`; `stream=false` khi cần đầu ra hoàn chỉnh/structured output. |
-| Project KB Chunk Embedding | Platform Credential | Gemini Embeddings API riêng; `gemini-embedding-2`, vector 1.536 chiều; Core Worker gọi FastAPI để thực hiện Provider call. |
-| Project KB Query Embedding | Platform Credential | Cùng model/chiều/không gian vector với KB Chunk Embedding; Core gọi FastAPI đồng bộ trước khi Core truy vấn pgvector. |
-| Cherry-pick nguyên văn | Không cần Gemini Credential | Sao chép/trích dẫn. Promote nguyên văn theo USR-12. |
-| Sub-Branch AI Condense | Platform Credential | `SUB_BRANCH_CHERRY_PICK_CONDENSE` hoặc `SUB_BRANCH_CONDENSE_ALL` qua Interactions API và Task Model Registry. Note được xác nhận thành Knowledge Item độc lập. |
-| Chapter Topic Detection / Chapter Summary Generation | Platform Credential | Interactions API + Task Model Registry; kết quả được Core kiểm tra và lưu. |
-| Context Condensation giữa phiên Chat | Không dispatch trong V6 | `DEFERRED — Post-V6` (CF-DEC-048). Tái sử dụng Chapter Summary đã lưu theo USR-11. |
-| Intent Resolution, Full-Text Search, Exact Lookup, RRF, Final Ranking, Context Package Assembly | Không cần Gemini Credential | Tác vụ Backend/PostgreSQL; không gọi Gemini chỉ để thực hiện xử lý nội bộ. |
+| Nhóm tác vụ                                                                                     | Credential                                   | Model/API và ranh giới                                                                                                                                         |
+| ----------------------------------------------------------------------------------------------- | -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Chat Main / Chat Sub-Branch                                                                     | User Credential do User sở hữu               | Interactions API; model mặc định `gemini-3.8-flash`; `stream=true`; chỉ dùng Credential của User sở hữu yêu cầu.                                               |
+| Main Stage / Conversation Condensation                                                          | Platform Credential do Administrator quản lý | Interactions API; model mặc định `gemini-3.8-flash`; `stream=false` khi cần đầu ra hoàn chỉnh/structured output.                                               |
+| Project KB Chunk Embedding                                                                      | Platform Credential                          | Gemini Embeddings API riêng; `gemini-embedding-2`, vector 1.536 chiều; Core Worker gọi FastAPI để thực hiện Provider call.                                     |
+| Project KB Query Embedding                                                                      | Platform Credential                          | Cùng model/chiều/không gian vector với KB Chunk Embedding; Core gọi FastAPI đồng bộ trước khi Core truy vấn pgvector.                                          |
+| Cherry-pick nguyên văn                                                                          | Không cần Gemini Credential                  | Sao chép/trích dẫn. Promote nguyên văn theo USR-12.                                                                                                            |
+| Sub-Branch AI Condense                                                                          | Platform Credential                          | `SUB_BRANCH_CHERRY_PICK_CONDENSE` hoặc `SUB_BRANCH_CONDENSE_ALL` qua Interactions API và Task Model Registry. Note được xác nhận thành Knowledge Item độc lập. |
+| Chapter Topic Detection / Chapter Summary Generation                                            | Platform Credential                          | Interactions API + Task Model Registry; kết quả được Core kiểm tra và lưu.                                                                                     |
+| Context Condensation giữa phiên Chat                                                            | Không dispatch trong V6                      | `DEFERRED — Post-V6` (CF-DEC-048). Tái sử dụng Chapter Summary đã lưu theo USR-11.                                                                             |
+| Intent Resolution, Full-Text Search, Exact Lookup, RRF, Final Ranking, Context Package Assembly | Không cần Gemini Credential                  | Tác vụ Backend/PostgreSQL; không gọi Gemini chỉ để thực hiện xử lý nội bộ.                                                                                     |
 
 Administrator quản lý Platform Credential; User quản lý User Credential của chính tài khoản. Administrator không được đọc giá trị bí mật User Credential. Không dùng User Credential thay Platform Credential, Platform Credential thay User Credential hoặc Credential của User khác. Không fallback chéo khi thiếu khóa, bị thu hồi, lỗi hoặc hết quota.
 
@@ -418,14 +420,14 @@ Administrator gồm tài khoản, Gemini, bộ biên dịch, mẫu, hạn mức 
 
 #### Các nguồn bộ biên dịch có thể dùng
 
-| Lớp | Nguồn | Điều kiện |
-| --- | --- | --- |
-| 1. Trí thông minh cá nhân | Thông tin, hồ sơ, sở thích, chỉ dẫn và kỹ năng User. || Công tắc cá nhân | Công tắc dự án | Các lớp được xét |
-| --- | --- | --- |
-| Tắt | Tắt | Lớp 3 |
-| Bật | Tắt | Lớp 1 và 3 |
-| Tắt | Bật | Lớp 2 và 3 |
-| Bật | Bật | Lớp 1, 2 và 3 |
+| Lớp                       | Nguồn                                                | Điều kiện     |
+| ------------------------- | ---------------------------------------------------- | ------------- | ---------------- | -------------- | ---------------- |
+| 1. Trí thông minh cá nhân | Thông tin, hồ sơ, sở thích, chỉ dẫn và kỹ năng User. |               | Công tắc cá nhân | Công tắc dự án | Các lớp được xét |
+| ---                       | ---                                                  | ---           |
+| Tắt                       | Tắt                                                  | Lớp 3         |
+| Bật                       | Tắt                                                  | Lớp 1 và 3    |
+| Tắt                       | Bật                                                  | Lớp 2 và 3    |
+| Bật                       | Bật                                                  | Lớp 1, 2 và 3 |
 
 Main và Sub-Branch đều có thể truy xuất Project Knowledge Base và Source of Truth của cùng Project
 theo quyền, trong cả bốn tổ hợp công tắc cá nhân/dự án. Tắt Personal Intelligence chỉ loại nguồn Lớp 1;
@@ -480,67 +482,64 @@ tránh áp dụng trên dữ liệu đã thay đổi.
 #### Truy xuất Project Knowledge Base
 
 1. V6 dùng một PostgreSQL 16 chung cho dữ liệu Project; cách ly logic bằng project_id và kiểm tra
-quyền tại Core Backend. Project Knowledge Base dùng PostgreSQL + pgvector/HNSW cho Vector
-Search và PostgreSQL Full-Text Search/GIN cho tìm kiếm từ khóa; kết quả hai nhánh được hợp nhất
-bằng Reciprocal Rank Fusion (RRF). Không triển khai Vector Database riêng hoặc LLM Reranker
-trong V6.
+   quyền tại Core Backend. Project Knowledge Base dùng PostgreSQL + pgvector/HNSW cho Vector
+   Search và PostgreSQL Full-Text Search/GIN cho tìm kiếm từ khóa; kết quả hai nhánh được hợp nhất
+   bằng Reciprocal Rank Fusion (RRF). Không triển khai Vector Database riêng hoặc LLM Reranker
+   trong V6.
 2. Vector Search và Full-Text Search luôn chạy song song. Exact Lookup được kích hoạt bổ trợ khi
-nhận diện mã định danh hoặc thuật ngữ kỹ thuật cần khớp chính xác. Cấu hình candidate khởi đầu:
-Vector Search 20, Full-Text Search 20, Exact Lookup tối đa 10; sau RRF giữ tối đa 20 kết quả. Exact
-Lookup được bảo toàn thành tập riêng và được hợp nhất với tập RRF bằng Final Ranker xác định tại
-Backend; khử trùng theo Chunk ID nhưng giữ metadata các nhánh tìm thấy.
+   nhận diện mã định danh hoặc thuật ngữ kỹ thuật cần khớp chính xác. Cấu hình candidate khởi đầu:
+   Vector Search 20, Full-Text Search 20, Exact Lookup tối đa 10; sau RRF giữ tối đa 20 kết quả. Exact
+   Lookup được bảo toàn thành tập riêng và được hợp nhất với tập RRF bằng Final Ranker xác định tại
+   Backend; khử trùng theo Chunk ID nhưng giữ metadata các nhánh tìm thấy.
 3. Embedding Project KB sử dụng Gemini Embedding 2 (gemini-embedding-2), vector 1.536 chiều.
-Query Embedding và KB Chunk Embedding phải dùng cùng model, số chiều và không gian vector tương
-thích. Chunk ưu tiên ranh giới cấu trúc/ý nghĩa hội thoại; chỉ chia nhỏ dự phòng theo token khi đơn vị
-quá dài. Nội dung nguồn và metadata nguồn phải được giữ nguyên; dữ liệu chuẩn hóa phục vụ tìm kiếm
-được lưu riêng.
+   Query Embedding và KB Chunk Embedding phải dùng cùng model, số chiều và không gian vector tương
+   thích. Chunk ưu tiên ranh giới cấu trúc/ý nghĩa hội thoại; chỉ chia nhỏ dự phòng theo token khi đơn vị
+   quá dài. Nội dung nguồn và metadata nguồn phải được giữ nguyên; dữ liệu chuẩn hóa phục vụ tìm kiếm
+   được lưu riêng.
 4. Tạo/cập nhật Embedding và chỉ mục thực hiện bất đồng bộ bằng PostgreSQL Transactional Outbox
-và Spring Boot Background Worker. Áp dụng idempotency, retry, Index Generation và kiểm tra trạng
-thái nguồn trước khi lưu vector. Không dùng Kafka, RabbitMQ hoặc Redis riêng chỉ cho tác vụ
-Embedding trong V6.
+   và Spring Boot Background Worker. Áp dụng idempotency, retry, Index Generation và kiểm tra trạng
+   thái nguồn trước khi lưu vector. Không dùng Kafka, RabbitMQ hoặc Redis riêng chỉ cho tác vụ
+   Embedding trong V6.
 5. Full-Text Search tiếng Việt dùng unaccent + simple, GIN, tìm kiếm cụm từ và các trường tìm kiếm
-riêng cho mã định danh/thuật ngữ kỹ thuật. Không triển khai PGroonga hoặc bộ phân đoạn từ tiếng Việt
-riêng trong V6.
+   riêng cho mã định danh/thuật ngữ kỹ thuật. Không triển khai PGroonga hoặc bộ phân đoạn từ tiếng Việt
+   riêng trong V6.
 
 #### Source of Truth, Relevance Gate và Intent Context
 
 1. Source of Truth là nguồn chính thức duy nhất xác định quyết định hiện hành. SoT quản lý trạng thái
-và quan hệ thay thế của quyết định. Mặc định truy xuất quyết định hiện hành; quyết định cũ chỉ được lấy
-khi câu hỏi yêu cầu lịch sử, so sánh hoặc giải thích thay đổi. Project KB giữ lịch sử thảo luận và căn cứ
-nhưng không ghi đè SoT. SoT được truy xuất riêng theo thẩm quyền.
+   và quan hệ thay thế của quyết định. Mặc định truy xuất quyết định hiện hành; quyết định cũ chỉ được lấy
+   khi câu hỏi yêu cầu lịch sử, so sánh hoặc giải thích thay đổi. Project KB giữ lịch sử thảo luận và căn cứ
+   nhưng không ghi đè SoT. SoT được truy xuất riêng theo thẩm quyền.
 2. Backend áp dụng Relevance Gate cho kết quả Project KB và xác định Evidence Sufficiency theo ba
-mức: đủ căn cứ, đủ căn cứ một phần hoặc không đủ căn cứ. Ngưỡng liên quan phải được hiệu chỉnh
-bằng dữ liệu đánh giá thực tế, không đặt tùy ý. SoT được truy xuất riêng và không bị loại bởi ngưỡng
-Project KB. Đủ căn cứ thì trả lời trong phạm vi bằng chứng; đủ một phần thì trả lời có giới hạn; không
-đủ thì thông báo thiếu căn cứ và không suy diễn.
+   mức: đủ căn cứ, đủ căn cứ một phần hoặc không đủ căn cứ. Ngưỡng liên quan phải được hiệu chỉnh
+   bằng dữ liệu đánh giá thực tế, không đặt tùy ý. SoT được truy xuất riêng và không bị loại bởi ngưỡng
+   Project KB. Đủ căn cứ thì trả lời trong phạm vi bằng chứng; đủ một phần thì trả lời có giới hạn; không
+   đủ thì thông báo thiếu căn cứ và không suy diễn.
 3. Intent Resolver nhận diện mục đích và phạm vi câu hỏi bằng tín hiệu trong yêu cầu hiện tại kết hợp
-Conversation Context. Không gọi Gemini riêng để phân loại, không dùng Decision Key/Domain Enum
-đóng. Khi câu hỏi mơ hồ, chọn phạm vi truy xuất thận trọng và chỉ hỏi lại khi sự mơ hồ ảnh hưởng đáng
-kể đến tính đúng đắn.
+   Conversation Context. Không gọi Gemini riêng để phân loại, không dùng Decision Key/Domain Enum
+   đóng. Khi câu hỏi mơ hồ, chọn phạm vi truy xuất thận trọng và chỉ hỏi lại khi sự mơ hồ ảnh hưởng đáng
+   kể đến tính đúng đắn.
 
 #### Structured Context Package và Prompt A–E
 
 1. Mỗi lượt gọi AI sử dụng Structured Context Package làm cấu trúc dữ liệu trung gian. Đây là cấu trúc
-logic theo lượt, không phải Database hoặc bộ nhớ mới. Các nguồn được tổ chức thành khối riêng, giữ
-nguồn gốc, phạm vi, trạng thái và thẩm quyền.
+   logic theo lượt, không phải Database hoặc bộ nhớ mới. Các nguồn được tổ chức thành khối riêng, giữ
+   nguồn gốc, phạm vi, trạng thái và thẩm quyền.
 2. Prompt logic gồm: A — System/Platform Policy; B — Current User Request (nguyên văn yêu cầu và
-định dạng do User nêu); C — Intelligence Context; D — Knowledge & Evidence Data; E — Response
-Instructions (Intent Context và Evidence Sufficiency do Backend xác định/tổng hợp cùng quy tắc xử lý).
-Trong C, Project Information và thông tin cá nhân là dữ liệu nền; Project Rules/Skills là nội dung chỉ
+   định dạng do User nêu); C — Intelligence Context; D — Knowledge & Evidence Data; E — Response
+   Instructions (Intent Context và Evidence Sufficiency do Backend xác định/tổng hợp cùng quy tắc xử lý).
+   Trong C, Project Information và thông tin cá nhân là dữ liệu nền; Project Rules/Skills là nội dung chỉ
 
 dẫn và phải giữ đúng phân loại/phạm vi. Provider Adapter không đưa B hoặc D vào system instruction
 như chỉ dẫn nền tảng. Cách ánh xạ A, các thành phần C và E phụ thuộc API/Provider và được chốt ở
-A-11. Cấu trúc A–E không tạo cấp ưu tiên mới và không phải schema vật lý.
-3. Instruction Precedence: System/Platform Instructions > Current User Request > Project Intelligence >
+A-11. Cấu trúc A–E không tạo cấp ưu tiên mới và không phải schema vật lý. 3. Instruction Precedence: System/Platform Instructions > Current User Request > Project Intelligence >
 Personal Intelligence, đồng thời áp dụng phân loại Project Rule trước priority: MANDATORY không bị
 yêu cầu chat ghi đè; OVERRIDABLE và Project Skill chỉ có thể được ngoại lệ cục bộ trong phạm vi đã
 xác nhận. Source Authority được phân biệt theo chức năng; SoT có thẩm quyền quyết định chính thức,
-còn KB/History/Explicit Reference là căn cứ hoặc dữ liệu tham khảo.
-4. Project Information thuộc Lớp 2 và bật/tắt theo công tắc tổng Project Intelligence. Tắt công tắc cá
+còn KB/History/Explicit Reference là căn cứ hoặc dữ liệu tham khảo. 4. Project Information thuộc Lớp 2 và bật/tắt theo công tắc tổng Project Intelligence. Tắt công tắc cá
 nhân hoặc dự án chỉ loại khối tương ứng khỏi Context Package; không ảnh hưởng Conversation History,
 Project KB hoặc SoT. Nội dung trong KB, Conversation History và Explicit Reference phải được đóng
-khung là dữ liệu, không tự trở thành chỉ dẫn điều khiển.
-5. Khi Project KB mâu thuẫn SoT, Gemini trình bày SoT là quyết định hiện hành và nêu rõ khác biệt.
+khung là dữ liệu, không tự trở thành chỉ dẫn điều khiển. 5. Khi Project KB mâu thuẫn SoT, Gemini trình bày SoT là quyết định hiện hành và nêu rõ khác biệt.
 Khi MANDATORY Project Rule mâu thuẫn SoT, câu hỏi thông tin/đối chiếu vẫn có thể được trả lời
 kèm cảnh báo; tác vụ triển khai không thể đáp ứng đồng thời phải dừng và yêu cầu rà soát.
 OVERRIDABLE mâu thuẫn SoT được đối chiếu theo SoT; AI hướng dẫn người dùng cập nhật Rule tại
@@ -551,18 +550,18 @@ SoT.
 #### Quy tắc tham chiếu @Main và Quote-to-Prompt
 
 1. @Main chỉ tham chiếu Main Stage còn khả dụng trong cùng Conversation, gồm Main đã khóa chỉ
-đọc sau Rollover và Main thuộc tuyến Macro-Fork song song. Người dùng phải chọn rõ Main, Chapter
-hoặc Turn; khi chọn Main/Chapter, mặc định loại Turn đã tách và Sub-Branch chưa gộp. @Main chỉ có
-hiệu lực ở Turn hiện tại, lưu metadata tham chiếu thay vì sao chép toàn bộ nguồn; Backend kiểm tra
-quyền và trạng thái tại thời điểm gửi.
+   đọc sau Rollover và Main thuộc tuyến Macro-Fork song song. Người dùng phải chọn rõ Main, Chapter
+   hoặc Turn; khi chọn Main/Chapter, mặc định loại Turn đã tách và Sub-Branch chưa gộp. @Main chỉ có
+   hiệu lực ở Turn hiện tại, lưu metadata tham chiếu thay vì sao chép toàn bộ nguồn; Backend kiểm tra
+   quyền và trạng thái tại thời điểm gửi.
 2. Quote-to-Prompt có thể trích từ nguồn còn khả dụng mà User có quyền truy cập trong cùng Project,
-kể cả Conversation khác, Main, Chapter, Turn, Sub-Branch, mục KB độc lập và SoT nếu giao diện hỗ
-trợ hiển thị. Backend kiểm tra quyền, ranh giới Project, trạng thái và tính toàn vẹn nội dung tại thời
-điểm gửi. Không được xóa Turn thuộc mạch hội thoại đang hoạt động khi khử trùng lặp với Quote.
+   kể cả Conversation khác, Main, Chapter, Turn, Sub-Branch, mục KB độc lập và SoT nếu giao diện hỗ
+   trợ hiển thị. Backend kiểm tra quyền, ranh giới Project, trạng thái và tính toàn vẹn nội dung tại thời
+   điểm gửi. Không được xóa Turn thuộc mạch hội thoại đang hoạt động khi khử trùng lặp với Quote.
 3. Quote snapshot được lưu nguyên văn tại Turn đích cùng metadata nguồn. Quote từ Sub-Branch chưa
-gộp không tự động được lập chỉ mục Project KB; chỉ Block đó bị loại, không loại toàn bộ Turn Main.
-Muốn chia sẻ Quote vào KB phải có xác nhận Promote riêng; mục KB được tạo độc lập, không Merge
-nhánh. Nếu nguồn bị xóa, snapshot vẫn giữ và liên kết nguồn không khả dụng.
+   gộp không tự động được lập chỉ mục Project KB; chỉ Block đó bị loại, không loại toàn bộ Turn Main.
+   Muốn chia sẻ Quote vào KB phải có xác nhận Promote riêng; mục KB được tạo độc lập, không Merge
+   nhánh. Nếu nguồn bị xóa, snapshot vẫn giữ và liên kết nguồn không khả dụng.
 
 #### Ranh giới giữa các thành phần
 
@@ -577,19 +576,19 @@ flowchart TD
     core -.->|Dữ liệu tạm khi cần| redis["Redis"]
 ```
 
-| Thành phần | Công nghệ nền và trách nhiệm |
-|---|---|
-| Giao diện Web | Next.js 15, React 19, TypeScript, Tailwind CSS, shadcn/ui; Zustand/TanStack Query; hiển thị hội thoại Markdown, bảng, mã và công thức; nhận SSE và cảnh báo Retrieval PARTIAL/Privacy Tier. |
-| Core Backend | Java Spring Boot 3 và Spring Security. Xác thực, phân quyền, Project/Conversation lifecycle, API/SSE, Intent Resolution, điều phối Retrieval, quyền sở hữu Credential, Outbox/Worker, Index Generation, truy vấn PostgreSQL/pgvector/FTS, lưu dữ liệu và chặn kết quả AI đến muộn. |
-| Intent Resolver | Trách nhiệm logic tại Core Backend; xác định mục đích/phạm vi từ yêu cầu hiện tại và Conversation Context; không gọi Gemini riêng để phân loại. |
-| Retrieval Orchestrator | Trách nhiệm điều phối logic thuộc Core Backend; điều phối Vector/Full-Text/Exact Lookup, RRF/Final Ranker và trạng thái PARTIAL. Mọi truy vấn Database vẫn do Core thực hiện. |
-| Context Compiler / Prompt Builder | Trách nhiệm logic biên dịch Structured Context Package và Prompt A–E. Vị trí triển khai vật lý chưa được quyết định; tiếp tục A-11/CF-OPEN-030. Không gán mặc định toàn bộ hai thành phần cho FastAPI. |
+| Thành phần                            | Công nghệ nền và trách nhiệm                                                                                                                                                                                                                                                                                                                       |
+| ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Giao diện Web                         | Next.js 15, React 19, TypeScript, Tailwind CSS, shadcn/ui; Zustand/TanStack Query; hiển thị hội thoại Markdown, bảng, mã và công thức; nhận SSE và cảnh báo Retrieval PARTIAL/Privacy Tier.                                                                                                                                                        |
+| Core Backend                          | Java Spring Boot 3 và Spring Security. Xác thực, phân quyền, Project/Conversation lifecycle, API/SSE, Intent Resolution, điều phối Retrieval, quyền sở hữu Credential, Outbox/Worker, Index Generation, truy vấn PostgreSQL/pgvector/FTS, lưu dữ liệu và chặn kết quả AI đến muộn.                                                                 |
+| Intent Resolver                       | Trách nhiệm logic tại Core Backend; xác định mục đích/phạm vi từ yêu cầu hiện tại và Conversation Context; không gọi Gemini riêng để phân loại.                                                                                                                                                                                                    |
+| Retrieval Orchestrator                | Trách nhiệm điều phối logic thuộc Core Backend; điều phối Vector/Full-Text/Exact Lookup, RRF/Final Ranker và trạng thái PARTIAL. Mọi truy vấn Database vẫn do Core thực hiện.                                                                                                                                                                      |
+| Context Compiler / Prompt Builder     | Trách nhiệm logic biên dịch Structured Context Package và Prompt A–E. Vị trí triển khai vật lý chưa được quyết định; tiếp tục A-11/CF-OPEN-030. Không gán mặc định toàn bộ hai thành phần cho FastAPI.                                                                                                                                             |
 | AI Service / FastAPI Provider Adapter | Python FastAPI và Google Gen AI Python SDK (`google-genai`). Thực hiện Provider execution cho Embeddings API và các AI tasks được định tuyến; nhận API Credential tạm thời theo request từ Core qua kênh nội bộ có xác thực; không nhận master encryption key, không lưu Credential, không truy cập PostgreSQL và không chạy retry loop nghiệp vụ. |
-| Project KB Retrieval | PostgreSQL 16 + pgvector/HNSW + Full-Text Search/GIN; Vector Search và Full-Text Search hợp nhất bằng RRF; Exact Lookup bổ trợ; không Vector Database riêng hoặc LLM Reranker trong V6. |
-| KB Chunk Embedding | PostgreSQL Transactional Outbox → Spring Boot Background Worker → FastAPI (authenticated internal channel) → Gemini Embeddings API bằng `google-genai` → kết quả về Core; Core kiểm tra source/version/Index Generation và lưu vector. |
-| Query Embedding | Core Query Processing → FastAPI → Gemini Embeddings API bằng `google-genai` → vector về Core → Core truy vấn pgvector và tiếp tục Retrieval. Query Embedding không chạy qua Outbox Worker. |
-| Provider AI | Interactions API + `google-genai` cho tác vụ sinh văn bản; `store=false`; Chat streaming; GenerateContent chỉ là compatibility mode có cấu hình nếu PoC chứng minh giới hạn chặn. Embeddings API là đường riêng, không chuyển sang Interactions API. |
-| Lưu trữ và đóng gói | PostgreSQL 16 lưu dữ liệu nghiệp vụ, hội thoại, Project KB, SoT, Outbox và vector. Core là thành phần duy nhất truy cập PostgreSQL. Redis 7 chỉ dùng cho dữ liệu tạm/tác vụ khác khi có nhu cầu riêng; không thay Transactional Outbox. Docker Compose khởi chạy các thành phần. |
+| Project KB Retrieval                  | PostgreSQL 16 + pgvector/HNSW + Full-Text Search/GIN; Vector Search và Full-Text Search hợp nhất bằng RRF; Exact Lookup bổ trợ; không Vector Database riêng hoặc LLM Reranker trong V6.                                                                                                                                                            |
+| KB Chunk Embedding                    | PostgreSQL Transactional Outbox → Spring Boot Background Worker → FastAPI (authenticated internal channel) → Gemini Embeddings API bằng `google-genai` → kết quả về Core; Core kiểm tra source/version/Index Generation và lưu vector.                                                                                                             |
+| Query Embedding                       | Core Query Processing → FastAPI → Gemini Embeddings API bằng `google-genai` → vector về Core → Core truy vấn pgvector và tiếp tục Retrieval. Query Embedding không chạy qua Outbox Worker.                                                                                                                                                         |
+| Provider AI                           | Interactions API + `google-genai` cho tác vụ sinh văn bản; `store=false`; Chat streaming; GenerateContent chỉ là compatibility mode có cấu hình nếu PoC chứng minh giới hạn chặn. Embeddings API là đường riêng, không chuyển sang Interactions API.                                                                                               |
+| Lưu trữ và đóng gói                   | PostgreSQL 16 lưu dữ liệu nghiệp vụ, hội thoại, Project KB, SoT, Outbox và vector. Core là thành phần duy nhất truy cập PostgreSQL. Redis 7 chỉ dùng cho dữ liệu tạm/tác vụ khác khi có nhu cầu riêng; không thay Transactional Outbox. Docker Compose khởi chạy các thành phần.                                                                   |
 
 **Ranh giới thành phần:** FastAPI chỉ thực hiện Provider execution và trả kết quả chuẩn hóa về Core; không được đọc/ghi Database, lưu vector, sở hữu Outbox, quyết định persistence hoặc chạy retry nghiệp vụ. Core giải mã API Credential trong bộ nhớ và chỉ truyền API Credential cần thiết theo request; master encryption key không rời Core. FastAPI phải redaction Credential khỏi application/access log, exception, tracing, telemetry và error report.
 
@@ -611,15 +610,15 @@ flowchart TD
 
 #### Phân loại lỗi Provider/Embedding và Outbox Recovery
 
-| Nhóm lỗi | Điều kiện nhận diện | Hành vi bắt buộc |
-| --- | --- | --- |
-| `TRANSIENT_RETRYABLE` | Timeout, connection reset hoặc Provider 5xx tạm thời. | Retry có giới hạn với backoff/jitter. |
-| `RATE_LIMIT_RETRYABLE` | 429 do RPM/TPM hoặc giới hạn tốc độ có thể phục hồi. | Retry có giới hạn theo retry metadata/Retry-After khi có. |
-| `CONFIGURATION_BLOCKED` | Credential thiếu, sai, bị thu hồi, sai quyền hoặc endpoint/model cấu hình sai. | Chờ xử lý cấu hình hoặc quyền trước khi tiếp tục. |
-| `HARD_QUOTA_BLOCKED` | Hết RPD/quota ngày, chạm spend cap hoặc billing cap. | Chờ quota reset hoặc Administrator xử lý trước khi tiếp tục. |
-| `PERMANENT_INPUT_ERROR` | Payload, định dạng hoặc số chiều không hợp lệ. | Dừng retry tự động và ghi lý do. |
-| `SOURCE_INVALIDATED` | Nguồn bị xóa, đổi phiên bản hoặc mất hiệu lực. | Bỏ kết quả. Không retry trên Index Generation cũ. |
-| `UNKNOWN_REQUIRES_REVIEW` | Chưa phân loại được sau số lần thử giới hạn. | Dừng retry tự động và cho phép đối soát. |
+| Nhóm lỗi                  | Điều kiện nhận diện                                                            | Hành vi bắt buộc                                             |
+| ------------------------- | ------------------------------------------------------------------------------ | ------------------------------------------------------------ |
+| `TRANSIENT_RETRYABLE`     | Timeout, connection reset hoặc Provider 5xx tạm thời.                          | Retry có giới hạn với backoff/jitter.                        |
+| `RATE_LIMIT_RETRYABLE`    | 429 do RPM/TPM hoặc giới hạn tốc độ có thể phục hồi.                           | Retry có giới hạn theo retry metadata/Retry-After khi có.    |
+| `CONFIGURATION_BLOCKED`   | Credential thiếu, sai, bị thu hồi, sai quyền hoặc endpoint/model cấu hình sai. | Chờ xử lý cấu hình hoặc quyền trước khi tiếp tục.            |
+| `HARD_QUOTA_BLOCKED`      | Hết RPD/quota ngày, chạm spend cap hoặc billing cap.                           | Chờ quota reset hoặc Administrator xử lý trước khi tiếp tục. |
+| `PERMANENT_INPUT_ERROR`   | Payload, định dạng hoặc số chiều không hợp lệ.                                 | Dừng retry tự động và ghi lý do.                             |
+| `SOURCE_INVALIDATED`      | Nguồn bị xóa, đổi phiên bản hoặc mất hiệu lực.                                 | Bỏ kết quả. Không retry trên Index Generation cũ.            |
+| `UNKNOWN_REQUIRES_REVIEW` | Chưa phân loại được sau số lần thử giới hạn.                                   | Dừng retry tự động và cho phép đối soát.                     |
 
 Core phân loại 429 theo Provider reason/metadata, ghi FAILED khi lỗi vĩnh viễn hoặc hết lượt retry chưa có kết quả. Job blocked giữ cùng idempotency khi resume. Query Embedding chạy đồng bộ, xử lý trong ngân sách request và áp dụng Retrieval Degradation nếu không khả dụng. FastAPI không chạy retry loop nghiệp vụ. Generation mới chỉ active khi đầy đủ đơn vị bắt buộc. Nếu full rebuild thất bại, giữ generation cũ còn hợp lệ.
 
@@ -642,33 +641,33 @@ flowchart TD
 
 #### Mô hình dữ liệu logic
 
-| Nhóm | Dữ liệu và quan hệ |
-|---|---|
-| Tài khoản và cấu hình | User, vai trò, trạng thái, đăng nhập, hồ sơ và Personal Intelligence. User/Platform Credential quản lý theo Owner Scope và Credential Version. Lưu ciphertext, wrapped DEK, phiên bản KEK và metadata tier, không lưu raw key. |
-| Project | Chủ sở hữu, tên, mô tả, trạng thái, công tắc Project Intelligence, Project Information, Rules và Skills; Project có trạng thái DELETING/DELETED trong vòng đời xóa. |
-| Cây hội thoại | Project chứa Conversation; Conversation chứa Main Stage; Main Stage chứa Chapter và Turn; Sub-Branch neo vào một Turn Main. Rollover tạo Main Stage mới; không có thực thể Genesis Block. |
-| Provider Continuity | Chain/Epoch/Step theo Main hoặc Sub-Branch, Turn và thứ tự. Lưu B nguyên văn, tham chiếu/snapshot Quote lịch sử của đúng Turn và native model output steps nguyên cấu trúc. Quản lý epoch hiện hành/INVALIDATED, re-seed và purge theo CF-DEC-041. Dữ liệu động C/KB/SoT/@Main/E nằm ngoài store. |
-| Project Knowledge Base | Knowledge Item và Knowledge Chunk thuộc Project, có nội dung nguồn, metadata nguồn, trạng thái khả dụng/xóa mềm và quan hệ cha-con. Quote Block từ Sub-Branch chưa gộp bị loại riêng khỏi auto-index; Promote/Condensed Context Note tạo Knowledge Item độc lập sau xác nhận. |
-| Source of Truth | Quyết định chính thức thuộc Project, có nội dung, phạm vi, trạng thái/quan hệ thay thế, xác nhận User và tham chiếu căn cứ. Trạng thái quyết định độc lập với khả dụng của nguồn căn cứ. |
-| Explicit Reference / Quote | @Main reference metadata có phạm vi Conversation; Quote Block snapshot nguyên văn nằm trong Turn đích, có locator/revision/hash và trạng thái liên kết nguồn. Quote hiện tại thuộc D/EXPLICIT_REFERENCE; Quote lịch sử trong continuity chain có ranh giới riêng. |
-| Tombstone và tham chiếu | Tombstone chỉ giữ metadata tối thiểu của nguồn đã xóa; không giữ nội dung Turn/Conversation hoặc Provider Continuity Steps. Tham chiếu hiển thị không khả dụng khi nguồn bị xóa. |
-| Credential và Usage | Core lưu Usage Record theo provider_call_id, correlation_id, Task Type, Provider/API/model, execution/usage status, actual token usage, Credential ID/version/owner/tier, tham chiếu Google Cloud Project, attempt_number, occurred_at và completed_at. Attribution gồm ContextFlow User/Project, source_conversation_id/source_turn_id khi có, Job và tham chiếu KB Item/Chunk/Batch/Index Generation. Cho phép nguồn Conversation/Turn NULL với KB độc lập hoặc batch/rebuild không có nguồn hội thoại. FastAPI chỉ nhận correlation_id và provider_call_id để truy vết. |
-| Điều hành và chỉ mục | Outbox, Background Worker, Embedding/Index Generation và AI Job, phân loại lỗi, blocked/resume và idempotency. Core sở hữu lifecycle và chỉ kích hoạt generation đủ dữ liệu. Usage Record theo Project được dọn khi xóa Project, bộ đếm tài khoản độc lập. |
-| Chapter Summary | Phiên bản summary đã lưu của Chapter, trạng thái User xem/duyệt hoặc chỉnh sửa, nguồn gốc và lịch sử sử dụng trong phạm vi CF-DEC-048. |
-| Chat request và SSE | User scope, idempotency key, đối chiếu payload, project/conversation/stage/branch, trạng thái request, event ID/cursor và tham chiếu Turn/Message khi đã lưu. |
-| Export | Project/Conversation và phạm vi quyền, định dạng và file nếu lưu phía máy chủ. Core xử lý chặn công bố và dọn file theo trạng thái Project. |
+| Nhóm                       | Dữ liệu và quan hệ                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Tài khoản và cấu hình      | User, vai trò, trạng thái, đăng nhập, hồ sơ và Personal Intelligence. User/Platform Credential quản lý theo Owner Scope và Credential Version. Lưu ciphertext, wrapped DEK, phiên bản KEK và metadata tier, không lưu raw key.                                                                                                                                                                                                                                                                                                                                             |
+| Project                    | Chủ sở hữu, tên, mô tả, trạng thái, công tắc Project Intelligence, Project Information, Rules và Skills; Project có trạng thái DELETING/DELETED trong vòng đời xóa.                                                                                                                                                                                                                                                                                                                                                                                                        |
+| Cây hội thoại              | Project chứa Conversation; Conversation chứa Main Stage; Main Stage chứa Chapter và Turn; Sub-Branch neo vào một Turn Main. Rollover tạo Main Stage mới; không có thực thể Genesis Block.                                                                                                                                                                                                                                                                                                                                                                                  |
+| Provider Continuity        | Chain/Epoch/Step theo Main hoặc Sub-Branch, Turn và thứ tự. Lưu B nguyên văn, tham chiếu/snapshot Quote lịch sử của đúng Turn và native model output steps nguyên cấu trúc. Quản lý epoch hiện hành/INVALIDATED, re-seed và purge theo CF-DEC-041. Dữ liệu động C/KB/SoT/@Main/E nằm ngoài store.                                                                                                                                                                                                                                                                          |
+| Project Knowledge Base     | Knowledge Item và Knowledge Chunk thuộc Project, có nội dung nguồn, metadata nguồn, trạng thái khả dụng/xóa mềm và quan hệ cha-con. Quote Block từ Sub-Branch chưa gộp bị loại riêng khỏi auto-index; Promote/Condensed Context Note tạo Knowledge Item độc lập sau xác nhận.                                                                                                                                                                                                                                                                                              |
+| Source of Truth            | Quyết định chính thức thuộc Project, có nội dung, phạm vi, trạng thái/quan hệ thay thế, xác nhận User và tham chiếu căn cứ. Trạng thái quyết định độc lập với khả dụng của nguồn căn cứ.                                                                                                                                                                                                                                                                                                                                                                                   |
+| Explicit Reference / Quote | @Main reference metadata có phạm vi Conversation; Quote Block snapshot nguyên văn nằm trong Turn đích, có locator/revision/hash và trạng thái liên kết nguồn. Quote hiện tại thuộc D/EXPLICIT_REFERENCE; Quote lịch sử trong continuity chain có ranh giới riêng.                                                                                                                                                                                                                                                                                                          |
+| Tombstone và tham chiếu    | Tombstone chỉ giữ metadata tối thiểu của nguồn đã xóa; không giữ nội dung Turn/Conversation hoặc Provider Continuity Steps. Tham chiếu hiển thị không khả dụng khi nguồn bị xóa.                                                                                                                                                                                                                                                                                                                                                                                           |
+| Credential và Usage        | Core lưu Usage Record theo provider_call_id, correlation_id, Task Type, Provider/API/model, execution/usage status, actual token usage, Credential ID/version/owner/tier, tham chiếu Google Cloud Project, attempt_number, occurred_at và completed_at. Attribution gồm ContextFlow User/Project, source_conversation_id/source_turn_id khi có, Job và tham chiếu KB Item/Chunk/Batch/Index Generation. Cho phép nguồn Conversation/Turn NULL với KB độc lập hoặc batch/rebuild không có nguồn hội thoại. FastAPI chỉ nhận correlation_id và provider_call_id để truy vết. |
+| Điều hành và chỉ mục       | Outbox, Background Worker, Embedding/Index Generation và AI Job, phân loại lỗi, blocked/resume và idempotency. Core sở hữu lifecycle và chỉ kích hoạt generation đủ dữ liệu. Usage Record theo Project được dọn khi xóa Project, bộ đếm tài khoản độc lập.                                                                                                                                                                                                                                                                                                                 |
+| Chapter Summary            | Phiên bản summary đã lưu của Chapter, trạng thái User xem/duyệt hoặc chỉnh sửa, nguồn gốc và lịch sử sử dụng trong phạm vi CF-DEC-048.                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| Chat request và SSE        | User scope, idempotency key, đối chiếu payload, project/conversation/stage/branch, trạng thái request, event ID/cursor và tham chiếu Turn/Message khi đã lưu.                                                                                                                                                                                                                                                                                                                                                                                                              |
+| Export                     | Project/Conversation và phạm vi quyền, định dạng và file nếu lưu phía máy chủ. Core xử lý chặn công bố và dọn file theo trạng thái Project.                                                                                                                                                                                                                                                                                                                                                                                                                                |
 
 PostgreSQL là nơi lưu trạng thái nghiệp vụ chính thức và Project Knowledge Base. Core Backend là thành phần duy nhất truy cập PostgreSQL và thực hiện thay đổi chính thức đối với lịch sử hội thoại, Project KB, Source of Truth, Outbox, vector và Index Generation. FastAPI không truy cập Database, không lưu vector và không tự quyết định persistence. Schema vật lý, index/constraint và API nội bộ thuộc thiết kế chi tiết A-11.
 
 #### Nhóm giao tiếp cần có
 
-| Nhóm giao tiếp | Hành vi bắt buộc |
-| --- | --- |
-| Tài khoản và cấu hình | Quản lý phiên, hồ sơ, Project, Conversation, hai công tắc, Project Rules/Skills và Credential Chat. |
-| Hội thoại và AI | Đọc cây hội thoại, gửi Chat và nhận SSE, quản lý Main/Sub-Branch, Rollover không Genesis Block, Chapter và Context Package. |
-| Tri thức và quyết định | Xem trước/xác nhận gộp, tách Turn, quản lý KB, Promote Quote, đọc SoT và xác nhận bổ sung/thay thế. |
+| Nhóm giao tiếp          | Hành vi bắt buộc                                                                                                            |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| Tài khoản và cấu hình   | Quản lý phiên, hồ sơ, Project, Conversation, hai công tắc, Project Rules/Skills và Credential Chat.                         |
+| Hội thoại và AI         | Đọc cây hội thoại, gửi Chat và nhận SSE, quản lý Main/Sub-Branch, Rollover không Genesis Block, Chapter và Context Package. |
+| Tri thức và quyết định  | Xem trước/xác nhận gộp, tách Turn, quản lý KB, Promote Quote, đọc SoT và xác nhận bổ sung/thay thế.                         |
 | Truy xuất và tham chiếu | Hybrid Retrieval, Exact Lookup, Relevance Gate, Evidence Sufficiency, @Main, Quote-to-Prompt, kiểm tra nguồn và điều hướng. |
-| Quản trị | Quản lý tài khoản, Platform Credential, cấu hình Provider/Context, mẫu, hạn mức và trạng thái tác vụ. |
+| Quản trị                | Quản lý tài khoản, Platform Credential, cấu hình Provider/Context, mẫu, hạn mức và trạng thái tác vụ.                       |
 
 #### Quyền truy cập gắn với chức năng
 
@@ -688,16 +687,16 @@ Hợp đồng logic Chat/SSE và Export áp dụng CF-DEC-050/051. DTO, bảng m
 
 #### Điều kiện hoàn thành chức năng
 
-| Luồng minh họa | Kết quả có thể kiểm tra |
-| --- | --- |
-| Tạo Project và Chat thật | User đăng nhập, thiết lập khóa, tạo Project và Chat ở Main/Sub-Branch. Turn hoàn tất mở lại được và nằm đúng vị trí. |
-| Gộp và tách nội dung | Lưu phần Sub-Branch đã chọn thành mục độc lập. Turn tách khỏi Main bị loại khỏi RAG. Chỉ mục được chọn khi gộp mới được khôi phục. |
-| Chốt và tra quyết định | Đề xuất chưa chốt giữ nguyên SoT. Sau xác nhận, truy xuất quyết định và căn cứ còn khả dụng theo thẩm quyền. |
-| Rollover và biên dịch ngữ cảnh | Rollover tạo Main Stage mới không có Genesis Block. Context Compiler chọn History, Project KB và SoT theo từng yêu cầu. |
-| @Main, Quote và Promote | @Main cùng Conversation, Quote cùng Project. Quote từ Sub-Branch chưa gộp không auto-index. Promote cần xác nhận riêng. |
+| Luồng minh họa                   | Kết quả có thể kiểm tra                                                                                                                                                                                            |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Tạo Project và Chat thật         | User đăng nhập, thiết lập khóa, tạo Project và Chat ở Main/Sub-Branch. Turn hoàn tất mở lại được và nằm đúng vị trí.                                                                                               |
+| Gộp và tách nội dung             | Lưu phần Sub-Branch đã chọn thành mục độc lập. Turn tách khỏi Main bị loại khỏi RAG. Chỉ mục được chọn khi gộp mới được khôi phục.                                                                                 |
+| Chốt và tra quyết định           | Đề xuất chưa chốt giữ nguyên SoT. Sau xác nhận, truy xuất quyết định và căn cứ còn khả dụng theo thẩm quyền.                                                                                                       |
+| Rollover và biên dịch ngữ cảnh   | Rollover tạo Main Stage mới không có Genesis Block. Context Compiler chọn History, Project KB và SoT theo từng yêu cầu.                                                                                            |
+| @Main, Quote và Promote          | @Main cùng Conversation, Quote cùng Project. Quote từ Sub-Branch chưa gộp không auto-index. Promote cần xác nhận riêng.                                                                                            |
 | Xóa Main Stage hoặc Conversation | Xóa Main Stage độc lập theo luồng bảo toàn tri thức hoặc SKIP có cảnh báo và xác nhận cuối. ABORT/UNLOCK khôi phục trạng thái trước khóa. Hủy xóa Conversation trước xác nhận cuối mở khóa và giữ tri thức đã lưu. |
-| Xóa Project | DELETING chặn truy cập ngay. Worker dọn dữ liệu, lỗi giữ DELETING. Không khôi phục sau xác nhận. |
-| Quản trị | Administrator cấu hình nền tảng, quản lý mẫu và xem trạng thái tác vụ theo quyền. |
+| Xóa Project                      | DELETING chặn truy cập ngay. Worker dọn dữ liệu, lỗi giữ DELETING. Không khôi phục sau xác nhận.                                                                                                                   |
+| Quản trị                         | Administrator cấu hình nền tảng, quản lý mẫu và xem trạng thái tác vụ theo quyền.                                                                                                                                  |
 
 Các kết quả trên mô tả hành vi chức năng cần hoạt động khi bàn giao. Chỉ tiêu định lượng về hiệu năng
 hoặc chất lượng AI, bộ kiểm thử tự động, báo cáo thực nghiệm, bảo mật nâng cao và lịch triển khai theo
@@ -716,16 +715,16 @@ tuần nằm ngoài phạm vi yêu cầu đề tài.
 
 ## Phụ lục đối chiếu yêu cầu
 
-| Nhóm yêu cầu cũ | Xử lý trong V6 |
-| --- | --- |
-| Tài khoản, Project, Conversation và cây hai tầng | Giữ USR-01, USR-02 và USR-06. Vòng đời xóa theo CF-DEC-010–017 và CF-DEC-049. |
-| Trí thông minh ba lớp | Giữ ba lớp và hai công tắc. Project Information thuộc Lớp 2. Project Rule/Skill theo CF-DEC-032. |
-| Main, chọn lọc, cô đọng, gộp | Main Turn hợp lệ tự động vào KB. Sub-Branch chỉ chia sẻ nội dung User chọn/xác nhận. Ngoại lệ Quote theo CF-DEC-035. |
-| Squash & Patch và phiên bản xác nhận | Dùng luồng User xác nhận bổ sung/thay thế trong SoT. Turn Main đã lưu giữ nguyên. |
-| Tách lượt và truy xuất | Giữ Retroactive Branching. Xóa mềm mục KB khi tách, khôi phục chọn lọc khi gộp. Giữ hiệu lực SoT khi căn cứ rời kho. |
-| Chuyển chặng, Chapter, tra cứu và xuất | Giữ Rollover, Macro-Fork, Living Outline, Context Box, @Main, Dual-Pane và Quote-to-Prompt. Bỏ Genesis Block. Biên dịch theo từng lượt. |
-| Gemini và quản trị | Admin quản lý Platform Credential cho Embedding và các tác vụ AI được phép. User quản lý User Credential dùng cho Chat. Model, API/SDK và phân bổ khóa theo CF-DEC-037/038/039. |
-| Platform RAG, upload, AST và chỉ tiêu V4 | Platform RAG và tải tài liệu để giai đoạn sau. AST, tiêu chí định lượng, kiểm thử chuyên sâu, bảo mật nâng cao và lịch cố định ngoài phạm vi V6. |
+| Nhóm yêu cầu cũ                                  | Xử lý trong V6                                                                                                                                                                  |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Tài khoản, Project, Conversation và cây hai tầng | Giữ USR-01, USR-02 và USR-06. Vòng đời xóa theo CF-DEC-010–017 và CF-DEC-049.                                                                                                   |
+| Trí thông minh ba lớp                            | Giữ ba lớp và hai công tắc. Project Information thuộc Lớp 2. Project Rule/Skill theo CF-DEC-032.                                                                                |
+| Main, chọn lọc, cô đọng, gộp                     | Main Turn hợp lệ tự động vào KB. Sub-Branch chỉ chia sẻ nội dung User chọn/xác nhận. Ngoại lệ Quote theo CF-DEC-035.                                                            |
+| Squash & Patch và phiên bản xác nhận             | Dùng luồng User xác nhận bổ sung/thay thế trong SoT. Turn Main đã lưu giữ nguyên.                                                                                               |
+| Tách lượt và truy xuất                           | Giữ Retroactive Branching. Xóa mềm mục KB khi tách, khôi phục chọn lọc khi gộp. Giữ hiệu lực SoT khi căn cứ rời kho.                                                            |
+| Chuyển chặng, Chapter, tra cứu và xuất           | Giữ Rollover, Macro-Fork, Living Outline, Context Box, @Main, Dual-Pane và Quote-to-Prompt. Bỏ Genesis Block. Biên dịch theo từng lượt.                                         |
+| Gemini và quản trị                               | Admin quản lý Platform Credential cho Embedding và các tác vụ AI được phép. User quản lý User Credential dùng cho Chat. Model, API/SDK và phân bổ khóa theo CF-DEC-037/038/039. |
+| Platform RAG, upload, AST và chỉ tiêu V4         | Platform RAG và tải tài liệu để giai đoạn sau. AST, tiêu chí định lượng, kiểm thử chuyên sâu, bảo mật nâng cao và lịch cố định ngoài phạm vi V6.                                |
 
 #### Điểm cần xác định tiếp
 
@@ -733,53 +732,53 @@ CF-OPEN-005/006/007/030C/032 đã được giải quyết ở mức logic/chính
 
 #### Tài liệu tham chiếu
 
-- *ContextFlow V6 — Master Decision Notes V4.1.1* là nguồn đối chiếu các quyết định CF-DEC-000–051 hiện hành.
+- _ContextFlow V6 — Master Decision Notes V4.1.1_ là nguồn đối chiếu các quyết định CF-DEC-000–051 hiện hành.
 - Yêu cầu đề tài ContextFlow V4/V5, ContextFlow V5 Functional Only và Change Proposal — tài
   liệu lịch sử/baseline, không ghi đè quyết định V6 đã xác nhận.
 - BranOS-00-0 / CF-SRS-V6 Rev 1.1 — bản lịch sử, được cập nhật thành Rev 1.2 trong đợt đồng bộ này.
 
 ## Phụ lục A. Ma trận truy xuất quyết định
 
-| Quyết định | Phạm vi đồng bộ | Vị trí trong SRS | Trạng thái |
-| --- | --- | --- | --- |
-| CF-DEC-000–009 | Governance, phạm vi V6, Project/Conversation/Main Stage, Main/Sub-Branch, Gemini và cách ly dự án. | Mục a)/b)/d)/e), USR-01–14 | ALIGNED — yêu cầu/chính sách |
-| CF-DEC-010–017 | Vòng đời nguồn, bảo toàn tri thức, tombstone, xóa Project và loại Genesis Block. | USR-02A–02C/09/10, Mục d)/e) | ALIGNED — yêu cầu/chính sách |
-| CF-DEC-018–022 | PostgreSQL Hybrid Retrieval, Embedding 1.536 chiều, chunking và Outbox. | Mục e) | ALIGNED — yêu cầu/chính sách |
-| CF-DEC-023–028 | Candidate/RRF/Final Ranker, Exact Lookup, SoT, Evidence Sufficiency và Intent Context. | Mục e) | ALIGNED — yêu cầu/chính sách |
-| CF-DEC-029–031 | Structured Context Package, ưu tiên chỉ dẫn, thẩm quyền và Main lineage. | Mục d)/e) | ALIGNED — yêu cầu/chính sách |
-| CF-DEC-032–036 | Intelligence, @Main/Quote/Promote, Prompt A–E và xử lý xung đột. | USR-04/12, Mục d)/e) | ALIGNED — yêu cầu/chính sách |
-| CF-DEC-037 | Model mặc định, cấu hình theo Task Type, fallback minh bạch và 429. | ADM-02/03, Mục e) | ALIGNED — yêu cầu/chính sách |
-| CF-DEC-038 | Interactions API, Stateless replay, stream, Client Factory và Token Usage. | USR-05/13, ADM-02, Mục d)/e), Phụ lục B | ALIGNED — yêu cầu/chính sách |
-| CF-DEC-039 | Strict Credential Ownership, Task Model Registry, tách User/Platform. | USR-05/06/15, ADM-02/03/05 | ALIGNED — yêu cầu/chính sách |
-| CF-DEC-040 | Allowlist continuity và Dynamic Context Isolation. | USR-12, Mục d), mô hình dữ liệu | ALIGNED — yêu cầu/chính sách |
-| CF-DEC-041 | Epoch, re-seed, retroactive branching, xoay key và purge steps. | USR-02A–02C/06/09/15, Mục d) | ALIGNED — yêu cầu/chính sách |
-| CF-DEC-042 | Outbox, hard quota, hai đường Embedding và Core độc quyền PostgreSQL. | ADM-02, Mục e), mô hình dữ liệu | ALIGNED — yêu cầu/chính sách |
-| CF-DEC-043 | Usage Record Core, snapshot tier, attribution và idempotency theo Provider Call. | USR-13, ADM-07, mô hình dữ liệu | ALIGNED — yêu cầu/chính sách |
-| CF-DEC-044 | Mixed-tier disclosure, kiểm tra pre-dispatch và cổng BYOK. | USR-13, ADM-02, Phụ lục B | ALIGNED — yêu cầu/chính sách |
-| CF-DEC-045 | Envelope encryption, Credential rotation/removal và late result. | USR-15, ADM-02, Mục d)/e), mô hình dữ liệu | ALIGNED — yêu cầu/chính sách |
-| CF-DEC-046 | Retrieval status ở Prompt E/UI, điều kiện PARTIAL vì index. | USR-13, Mục d)/e) | ALIGNED — yêu cầu/chính sách |
-| CF-DEC-047 | Cherry-pick, AI Condense, Chapter AI và Note độc lập trong KB. | USR-07/11, ADM-02/05 | ALIGNED — yêu cầu/chính sách |
-| CF-DEC-048 | Hoãn Context Condensation, giới hạn tham chiếu, CHAPTER_SUMMARY và Rollover. | USR-10/11/13, ADM-03/05, Mục d) | ALIGNED — yêu cầu/chính sách |
-| CF-DEC-049 | Main Stage độc lập ABORT/UNLOCK hoặc SKIP có cảnh báo. | USR-02A, Phụ lục B | ALIGNED — yêu cầu/chính sách |
-| CF-DEC-050 | REST/SSE logic, idempotency, reconnect, cancel, tier và Rollover. | USR-05/13, Mục e), Phụ lục B | ALIGNED — yêu cầu/chính sách |
-| CF-DEC-051 | Export Markdown/JSON, tách KB/SoT, chặn và dọn file khi xóa Project. | USR-02C/14, Phụ lục B | ALIGNED — yêu cầu/chính sách |
+| Quyết định     | Phạm vi đồng bộ                                                                                    | Vị trí trong SRS                           | Trạng thái                   |
+| -------------- | -------------------------------------------------------------------------------------------------- | ------------------------------------------ | ---------------------------- |
+| CF-DEC-000–009 | Governance, phạm vi V6, Project/Conversation/Main Stage, Main/Sub-Branch, Gemini và cách ly dự án. | Mục a)/b)/d)/e), USR-01–14                 | ALIGNED — yêu cầu/chính sách |
+| CF-DEC-010–017 | Vòng đời nguồn, bảo toàn tri thức, tombstone, xóa Project và loại Genesis Block.                   | USR-02A–02C/09/10, Mục d)/e)               | ALIGNED — yêu cầu/chính sách |
+| CF-DEC-018–022 | PostgreSQL Hybrid Retrieval, Embedding 1.536 chiều, chunking và Outbox.                            | Mục e)                                     | ALIGNED — yêu cầu/chính sách |
+| CF-DEC-023–028 | Candidate/RRF/Final Ranker, Exact Lookup, SoT, Evidence Sufficiency và Intent Context.             | Mục e)                                     | ALIGNED — yêu cầu/chính sách |
+| CF-DEC-029–031 | Structured Context Package, ưu tiên chỉ dẫn, thẩm quyền và Main lineage.                           | Mục d)/e)                                  | ALIGNED — yêu cầu/chính sách |
+| CF-DEC-032–036 | Intelligence, @Main/Quote/Promote, Prompt A–E và xử lý xung đột.                                   | USR-04/12, Mục d)/e)                       | ALIGNED — yêu cầu/chính sách |
+| CF-DEC-037     | Model mặc định, cấu hình theo Task Type, fallback minh bạch và 429.                                | ADM-02/03, Mục e)                          | ALIGNED — yêu cầu/chính sách |
+| CF-DEC-038     | Interactions API, Stateless replay, stream, Client Factory và Token Usage.                         | USR-05/13, ADM-02, Mục d)/e), Phụ lục B    | ALIGNED — yêu cầu/chính sách |
+| CF-DEC-039     | Strict Credential Ownership, Task Model Registry, tách User/Platform.                              | USR-05/06/15, ADM-02/03/05                 | ALIGNED — yêu cầu/chính sách |
+| CF-DEC-040     | Allowlist continuity và Dynamic Context Isolation.                                                 | USR-12, Mục d), mô hình dữ liệu            | ALIGNED — yêu cầu/chính sách |
+| CF-DEC-041     | Epoch, re-seed, retroactive branching, xoay key và purge steps.                                    | USR-02A–02C/06/09/15, Mục d)               | ALIGNED — yêu cầu/chính sách |
+| CF-DEC-042     | Outbox, hard quota, hai đường Embedding và Core độc quyền PostgreSQL.                              | ADM-02, Mục e), mô hình dữ liệu            | ALIGNED — yêu cầu/chính sách |
+| CF-DEC-043     | Usage Record Core, snapshot tier, attribution và idempotency theo Provider Call.                   | USR-13, ADM-07, mô hình dữ liệu            | ALIGNED — yêu cầu/chính sách |
+| CF-DEC-044     | Mixed-tier disclosure, kiểm tra pre-dispatch và cổng BYOK.                                         | USR-13, ADM-02, Phụ lục B                  | ALIGNED — yêu cầu/chính sách |
+| CF-DEC-045     | Envelope encryption, Credential rotation/removal và late result.                                   | USR-15, ADM-02, Mục d)/e), mô hình dữ liệu | ALIGNED — yêu cầu/chính sách |
+| CF-DEC-046     | Retrieval status ở Prompt E/UI, điều kiện PARTIAL vì index.                                        | USR-13, Mục d)/e)                          | ALIGNED — yêu cầu/chính sách |
+| CF-DEC-047     | Cherry-pick, AI Condense, Chapter AI và Note độc lập trong KB.                                     | USR-07/11, ADM-02/05                       | ALIGNED — yêu cầu/chính sách |
+| CF-DEC-048     | Hoãn Context Condensation, giới hạn tham chiếu, CHAPTER_SUMMARY và Rollover.                       | USR-10/11/13, ADM-03/05, Mục d)            | ALIGNED — yêu cầu/chính sách |
+| CF-DEC-049     | Main Stage độc lập ABORT/UNLOCK hoặc SKIP có cảnh báo.                                             | USR-02A, Phụ lục B                         | ALIGNED — yêu cầu/chính sách |
+| CF-DEC-050     | REST/SSE logic, idempotency, reconnect, cancel, tier và Rollover.                                  | USR-05/13, Mục e), Phụ lục B               | ALIGNED — yêu cầu/chính sách |
+| CF-DEC-051     | Export Markdown/JSON, tách KB/SoT, chặn và dọn file khi xóa Project.                               | USR-02C/14, Phụ lục B                      | ALIGNED — yêu cầu/chính sách |
 
 ## Phụ lục B. Trạng thái quyết định và cổng triển khai
 
 Bảng ghi quy định đã chốt, các gói kỹ thuật còn mở và các cổng kiểm chứng/phát hành. ALIGNED ở Phụ lục A chỉ phản ánh đồng bộ ở mức yêu cầu/chính sách.
 
-| Mã | Nội dung | Trạng thái và ranh giới |
-| --- | --- | --- |
-| CF-OPEN-005 | API Chat và SSE | RESOLVED — CF-DEC-050 (CONFIRMED). DTO, event store và auth còn ở A-11. |
-| CF-OPEN-006 | Model, API/SDK và Credential | RESOLVED — CF-DEC-037/038/039. Theo dõi PoC Gate riêng. |
-| CF-OPEN-007 | Export KB và SoT | RESOLVED — CF-DEC-051 (CONFIRMED). Serializer, schema và endpoint cụ thể tiếp tục ở thiết kế. |
-| CF-OPEN-030 | Context Compiler, Prompt Builder và Provider Adapter | OPEN — A-11 gồm CF-OPEN-030A/B/D/E/F/G. Vị trí vật lý và các chi tiết phụ thuộc Provider tiếp tục được thiết kế. |
-| CF-OPEN-030C | Ngân sách, Chapter Summary và Rollover | RESOLVED — CF-DEC-048 (CONFIRMED). Context Condensation DEFERRED — Post-V6. |
-| CF-OPEN-031 | Quote Persistence và Project KB Ingestion/Promotion | OPEN — CF-OPEN-031A–031E ở A-11. Thiết kế Quote, Promote/Condense, index và vòng đời nguồn. |
-| CF-OPEN-032 | Xóa độc lập một Main Stage | RESOLVED — CF-DEC-049 (CONFIRMED). ABORT/UNLOCK và SKIP có cảnh báo. |
-| CF-OPEN-033 | BYOK Terms & Public-Release Compliance Review | OPEN — phải hoàn tất trước public release. Điều kiện khu vực theo kết luận review. A-11 có thể tiếp tục. |
-| CF-DEC-038 PoC Gate | Giới hạn model, Interactions API, replay, streaming và usage | PENDING — kết quả PoC là điều kiện pin SDK/API version và triển khai các phần phụ thuộc. |
-| Thiết kế dữ liệu/RAG | Schema, tham số, recovery và xóa | Chi tiết ngưỡng, schema/index, retry và dọn vật lý tiếp tục thuộc A-11/thiết kế kỹ thuật. |
+| Mã                   | Nội dung                                                     | Trạng thái và ranh giới                                                                                          |
+| -------------------- | ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
+| CF-OPEN-005          | API Chat và SSE                                              | RESOLVED — CF-DEC-050 (CONFIRMED). DTO, event store và auth còn ở A-11.                                          |
+| CF-OPEN-006          | Model, API/SDK và Credential                                 | RESOLVED — CF-DEC-037/038/039. Theo dõi PoC Gate riêng.                                                          |
+| CF-OPEN-007          | Export KB và SoT                                             | RESOLVED — CF-DEC-051 (CONFIRMED). Serializer, schema và endpoint cụ thể tiếp tục ở thiết kế.                    |
+| CF-OPEN-030          | Context Compiler, Prompt Builder và Provider Adapter         | OPEN — A-11 gồm CF-OPEN-030A/B/D/E/F/G. Vị trí vật lý và các chi tiết phụ thuộc Provider tiếp tục được thiết kế. |
+| CF-OPEN-030C         | Ngân sách, Chapter Summary và Rollover                       | RESOLVED — CF-DEC-048 (CONFIRMED). Context Condensation DEFERRED — Post-V6.                                      |
+| CF-OPEN-031          | Quote Persistence và Project KB Ingestion/Promotion          | OPEN — CF-OPEN-031A–031E ở A-11. Thiết kế Quote, Promote/Condense, index và vòng đời nguồn.                      |
+| CF-OPEN-032          | Xóa độc lập một Main Stage                                   | RESOLVED — CF-DEC-049 (CONFIRMED). ABORT/UNLOCK và SKIP có cảnh báo.                                             |
+| CF-OPEN-033          | BYOK Terms & Public-Release Compliance Review                | OPEN — phải hoàn tất trước public release. Điều kiện khu vực theo kết luận review. A-11 có thể tiếp tục.         |
+| CF-DEC-038 PoC Gate  | Giới hạn model, Interactions API, replay, streaming và usage | PENDING — kết quả PoC là điều kiện pin SDK/API version và triển khai các phần phụ thuộc.                         |
+| Thiết kế dữ liệu/RAG | Schema, tham số, recovery và xóa                             | Chi tiết ngưỡng, schema/index, retry và dọn vật lý tiếp tục thuộc A-11/thiết kế kỹ thuật.                        |
 
 ## Phụ lục C. Quy tắc bảo toàn quyết định khi triển khai
 
@@ -793,7 +792,7 @@ Bảng ghi quy định đã chốt, các gói kỹ thuật còn mở và các c�
 
 ## Lịch sử sửa đổi SRS
 
-| Phiên bản | Ngày | Nội dung |
-|---|---|---|
-| 1.1 | 24/11/2026 | Baseline đã đồng bộ CF-DEC-000–036 ở mức yêu cầu/chính sách; giữ làm bản lịch sử. |
-| 1.2 | 24/11/2026 | Đồng bộ theo Master Decision Notes V4.1.1. Giữ baseline CF-DEC-000–036, đối chiếu CF-DEC-037–051 theo mapping hiện hành, cập nhật USR-15, Provider Continuity, SSE, Export, SKIP và Chapter Summary. Phụ lục A ghi đồng bộ yêu cầu. PoC Gate PENDING, A-11 và CF-OPEN-033 OPEN. |
+| Phiên bản | Ngày       | Nội dung                                                                                                                                                                                                                                                                        |
+| --------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1.1       | 24/11/2026 | Baseline đã đồng bộ CF-DEC-000–036 ở mức yêu cầu/chính sách; giữ làm bản lịch sử.                                                                                                                                                                                               |
+| 1.2       | 24/11/2026 | Đồng bộ theo Master Decision Notes V4.1.1. Giữ baseline CF-DEC-000–036, đối chiếu CF-DEC-037–051 theo mapping hiện hành, cập nhật USR-15, Provider Continuity, SSE, Export, SKIP và Chapter Summary. Phụ lục A ghi đồng bộ yêu cầu. PoC Gate PENDING, A-11 và CF-OPEN-033 OPEN. |

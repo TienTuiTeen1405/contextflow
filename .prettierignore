@@ -1,16 +1,8 @@
-node_modules
 .next
 package-lock.json
 uv.lock
 target
 .venv
-.mvn
-mvnw
-mvnw.cmd
-*.java
-*.py
 .tools
 .scratch
 agent
-core-backend/mvnw
-core-backend/mvnw.cmd
