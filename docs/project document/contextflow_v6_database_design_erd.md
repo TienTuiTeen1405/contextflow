@@ -6,7 +6,7 @@
 **Schema chính:** `contextflow` (extension `vector` và `unaccent` cài tại `public`)  
 **Căn cứ đồng bộ:** `Master Decision Notes V4.1.1` (`CF-DEC-000–051`), `CF-SRS-V6 Rev 1.2` (`ALIGNED`) và `ContextFlow_A11_Thiet_ke_ky_thuat_v2.md`.
 
-------------------------------------------------------------------------
+---
 
 ## 1. Nguyên tắc kiến trúc dữ liệu & Lộ trình Migration
 
@@ -20,15 +20,15 @@
 
 ### Lộ trình 5 tệp Flyway Migration
 
-| Migration | Phạm vi phân hệ | Mốc triển khai |
-|---|---|---|
-| `V001__identity_credentials_admin.sql` | `users`, `user_oauth_accounts`, `personal_skills`, `ai_credentials`, `privacy_disclosure_acknowledgements`, `task_model_registry`, `platform_settings`, `intelligence_templates`, `prompt_templates`, `usage_quota_limits`, `user_usage_counters` | **Mốc 1 (Chat Main)** |
-| `V002__projects_and_intelligence.sql` | `projects`, `project_rules`, `project_skills` | **Mốc 1 (Chat Main)** |
-| `V003__conversations_chat_sse_continuity.sql` | `conversations`, `main_stages`, `chapters`, `chapter_summaries`, `sub_branches`, `continuity_epochs`, `ai_requests`, `ai_request_events`, `turns`, `turn_main_references`, `turn_quote_references`, `continuity_turn_entries`, `ai_usage_records`, `ai_execution_audits` | **Mốc 1 (Chat Main)** |
-| `V004__knowledge_base_sot_tombstones.sql` | Extensions (`vector`, `unaccent`, `public.cf_vi`), `tombstones`, `index_generations`, `knowledge_items`, `knowledge_chunks` + trigger, `embedding_outbox`, `sot_decisions`, `sot_decision_evidences`, `context_box_items` | **Mốc 2–3 (RAG & SoT)** |
-| `V005__ai_jobs_deletion_and_exports.sql` | `ai_jobs`, `ai_job_provider_steps`, `deletion_sessions`, `deletion_stage_items`, `export_jobs` | **Mốc 3–4 (Lifecycle & Export)** |
+| Migration                                     | Phạm vi phân hệ                                                                                                                                                                                                                                                          | Mốc triển khai                   |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------- |
+| `V001__identity_credentials_admin.sql`        | `users`, `user_oauth_accounts`, `personal_skills`, `ai_credentials`, `privacy_disclosure_acknowledgements`, `task_model_registry`, `platform_settings`, `intelligence_templates`, `prompt_templates`, `usage_quota_limits`, `user_usage_counters`                        | **Mốc 1 (Chat Main)**            |
+| `V002__projects_and_intelligence.sql`         | `projects`, `project_rules`, `project_skills`                                                                                                                                                                                                                            | **Mốc 1 (Chat Main)**            |
+| `V003__conversations_chat_sse_continuity.sql` | `conversations`, `main_stages`, `chapters`, `chapter_summaries`, `sub_branches`, `continuity_epochs`, `ai_requests`, `ai_request_events`, `turns`, `turn_main_references`, `turn_quote_references`, `continuity_turn_entries`, `ai_usage_records`, `ai_execution_audits` | **Mốc 1 (Chat Main)**            |
+| `V004__knowledge_base_sot_tombstones.sql`     | Extensions (`vector`, `unaccent`, `public.cf_vi`), `tombstones`, `index_generations`, `knowledge_items`, `knowledge_chunks` + trigger, `embedding_outbox`, `sot_decisions`, `sot_decision_evidences`, `context_box_items`                                                | **Mốc 2–3 (RAG & SoT)**          |
+| `V005__ai_jobs_deletion_and_exports.sql`      | `ai_jobs`, `ai_job_provider_steps`, `deletion_sessions`, `deletion_stage_items`, `export_jobs`                                                                                                                                                                           | **Mốc 3–4 (Lifecycle & Export)** |
 
-------------------------------------------------------------------------
+---
 
 ## 2. Sơ đồ ERD (Mermaid & DBML)
 
@@ -767,11 +767,12 @@ Table ai_execution_audits {
 }
 ```
 
-------------------------------------------------------------------------
+---
 
 ## 3. Từ điển Dữ liệu & Quy tắc Nghiệp vụ theo 6 Phân hệ
 
 ### Phân hệ 1 — Identity, Credentials & Platform Admin (11 bảng)
+
 - **`users` & `user_oauth_accounts` (`USR-01`, `USR-03`, `ADM-01`):** Lưu tài khoản, mật khẩu băm có salt (`password_hash` nullable nếu chỉ dùng Google OAuth 2.0), vai trò (`USER`/`ADMIN`), trạng thái (`ACTIVE`/`DISABLED`), giao diện sáng/tối, công tắc độc lập `personal_intelligence_enabled` và hồ sơ cá nhân Lớp 1.
 - **`personal_skills` (`USR-03`):** Lưu kỹ năng cá nhân của User; có thể sao chép từ `intelligence_templates` loại `PERSONA`/`PROJECT_SKILL` mà không bị ghi đè khi Admin sửa mẫu.
 - **`ai_credentials` (`USR-15`, `ADM-02`, `CF-DEC-039/045`):** Envelope encryption (`encrypted_secret`, `wrapped_dek`, `kek_version` — KEK nằm hoàn toàn ngoài DB). Ràng buộc partial unique đảm bảo tối đa **1 `PLATFORM` key `ACTIVE`** toàn hệ thống và **1 `USER` key `ACTIVE`** mỗi tài khoản. Phân biệt rõ `ROTATED` với `REMOVED`/`REVOKED`.
@@ -781,31 +782,36 @@ Table ai_execution_audits {
 - **`usage_quota_limits` & `user_usage_counters` (`ADM-07`, `CF-DEC-043`):** Tách hẳn bộ đếm hạn mức cấp tài khoản khỏi bảng `ai_usage_records` để xóa Project không bao giờ reset hạn mức người dùng.
 
 ### Phân hệ 2 — Project & Project Intelligence Lớp 2 (3 bảng)
+
 - **`projects` (`USR-02`, `USR-04`, `CF-DEC-017/032`):** Lưu `project_information` (dữ liệu nền Lớp 2, không có công tắc con), công tắc tổng `project_intelligence_enabled` và vòng đời xóa `DELETING`/`DELETED`.
 - **`project_rules` (`USR-04`, `CF-DEC-032`):** `enforcement_level` chỉ nhận `MANDATORY` hoặc `OVERRIDABLE` (mặc định `OVERRIDABLE`). Khi công tắc tổng Project tắt, `is_enabled` của từng Rule/Skill vẫn được giữ nguyên.
 - **`project_skills` (`USR-04`, `CF-DEC-032`):** Hướng dẫn chuyên môn có thể ngoại lệ cục bộ; không có cột `enforcement_level`.
 
 ### Phân hệ 3 — Hội thoại Hai tầng, Chapters, Explicit References & Continuity (12 bảng)
+
 - **`conversations`, `main_stages`, `sub_branches` (`CF-DEC-009/014`):** `main_stages.parent_stage_id` biểu diễn tuyến Rollover và Macro-Fork (không có Genesis Block). `main_stages.previous_status` lưu trạng thái trước khi khóa (`ACTIVE` hoặc `LOCKED_READONLY`) để `ABORT/UNLOCK` khôi phục chính xác (`CF-DEC-049`).
 - **`chapters` & `chapter_summaries` (`USR-11`, `CF-DEC-047/048`):** `chapters` nhóm các Turn liên tiếp trong cùng Main Stage. `chapter_summaries.approval_status` bắt buộc là `USER_APPROVED` hoặc `USER_EDITED` mới đủ điều kiện để Context Compiler tái sử dụng làm `CHAPTER_SUMMARY` cho Main tổ tiên ngoài Active Window.
 - **`turns`, `turn_main_references`, `turn_quote_references` (`CF-DEC-033/034/035`):** `turns.user_content_blocks` (JSONB) giữ thứ tự hiển thị nhiều block `TEXT`/`QUOTE_REF`. `turn_main_references` lưu metadata `@Main` (cùng Conversation, hiệu lực 1 Turn). `turn_quote_references` lưu snapshot bất biến, Dual-Anchor `locator`, `content_hash` SHA-256 và cờ `exclude_from_auto_kb`.
 - **`continuity_epochs`, `continuity_turn_entries`, `ai_requests`, `ai_request_events` (`CF-DEC-038/040/041/050`):** Giữ nguyên toàn bộ thiết kế đã khóa ở `A-11 v2.0`, gồm 1-slot/tuyến, 1-active-epoch/tuyến, `ON DELETE SET NULL (epoch_id)` và `one_terminal_event_per_request`.
 
 ### Phân hệ 4 — Project Knowledge Base, Hybrid Retrieval & Outbox (4 bảng)
+
 - **`index_generations`, `knowledge_items`, `knowledge_chunks`, `embedding_outbox` (`CF-DEC-018–022`, `042`):** Khớp hoàn toàn `A-11 v2.0` (`V002`): vector `1536` chiều HNSW cosine, trigger `public.cf_vi` điền `tsvector` GIN, `technical_terms text[]` GIN cho Exact Lookup, và Outbox 7 nhóm lỗi.
 
 ### Phân hệ 5 — Source of Truth, Context Box & Tombstones (4 bảng)
+
 - **`tombstones` (`CF-DEC-015`):** Chỉ lưu metadata tối thiểu (`object_type`, `original_object_id`, `display_label`, `deleted_at`) — cấm lưu nội dung hội thoại hoặc Provider steps.
 - **`sot_decisions` & `sot_decision_evidences` (`USR-08`, `CF-DEC-005/012/026`):** Quản lý trạng thái hiệu lực (`ACTIVE`, `SUPERSEDED`, `REVOKED`) và quan hệ thay thế (`supersedes_decision_id`) không dùng Domain Enum đóng. Khi nguồn căn cứ bị xóa, `sot_decision_evidences.evidence_status` chuyển `UNAVAILABLE` và trỏ `tombstone_id`, tuyệt đối không thu hồi quyết định trong `sot_decisions`.
 - **`context_box_items` (`USR-12`, `CF-DEC-006/015`):** Chỉ phục vụ điều hướng. Khi Turn bị tách sang Sub-Branch, vẫn lần theo `target_id`; khi nguồn bị xóa, `link_status` chuyển `UNAVAILABLE` và xóa `summary_snippet` xem trước thành chuỗi rỗng/nhãn trạng thái.
 
 ### Phân hệ 6 — AI Jobs, Deletion State Machine, Usage, Audit & Exports (7 bảng)
+
 - **`ai_jobs` & `ai_job_provider_steps` (`ADM-06`, `CF-DEC-041/047`):** Theo dõi trạng thái mọi tác vụ AI bất đồng bộ (`MAIN_STAGE_CONDENSATION`, `CONVERSATION_CONDENSATION`, `SUB_BRANCH_CHERRY_PICK_CONDENSE`, `SUB_BRANCH_CONDENSE_ALL`, `CHAPTER_TOPIC_DETECTION`, `CHAPTER_SUMMARY_GENERATION`, `PROJECT_DELETION`). Tách `ai_job_provider_steps` riêng có chỉ mục `(project_id, source_scope_type, source_scope_id)` để purge sạch ngay khi xóa nguồn hội thoại (`CF-DEC-041` Mục 7).
 - **`deletion_sessions` & `deletion_stage_items` (`USR-02A/02B/02C`, `CF-DEC-016/049`):** Quản lý máy trạng thái xóa có cô đọng cho cả Main Stage độc lập (`ABORT`/`UNLOCK`/`SKIP` có cảnh báo) lẫn Conversation nhiều Main Stage (`PENDING`/`PROCESSING`/`REVIEW_REQUIRED`/`SAVED`/`FAILED`/`SKIPPED`).
 - **`export_jobs` (`USR-14`, `CF-DEC-051`):** Lưu yêu cầu xuất Markdown/JSON; bị chặn tạo mới và chặn công bố khi Project ở trạng thái `DELETING`, đồng thời hỗ trợ Worker dọn file trên object storage/đĩa khi xóa Project.
 - **`ai_usage_records` & `ai_execution_audits` (`CF-DEC-043`, `030G`):** Core-owned SoR; không lưu raw prompt/steps/secret.
 
-------------------------------------------------------------------------
+---
 
 ## 4. Bộ DDL PostgreSQL 16 Hoàn chỉnh (`V001` – `V005`)
 
@@ -1724,19 +1730,19 @@ CREATE TABLE export_jobs (
 CREATE INDEX export_jobs_project_idx ON export_jobs (project_id, status);
 ```
 
-------------------------------------------------------------------------
+---
 
 ## 5. Ma trận Vòng đời Xóa, Cascade & Purge (`CF-DEC-013/015/016/017/041/043/049/051`)
 
-| Thao tác xóa | Dữ liệu bị xóa cứng / Purge ngay | Dữ liệu bị xóa mềm / Đánh dấu `UNAVAILABLE` | Dữ liệu bắt buộc được BẢO TOÀN |
-|---|---|---|---|
-| **Xóa 1 Turn trong Sub-Branch (`USR-06`)** | `turns` (Turn đó), `continuity_turn_entries` của Turn, `ai_job_provider_steps` gắn Turn. Đánh dấu `continuity_epochs` hiện hành `INVALIDATED` và mở epoch mới. | Tạo `tombstones` (`TURN`), cập nhật `link_status = 'UNAVAILABLE'` cho `turn_quote_references`, `sot_decision_evidences`, `context_box_items` trỏ vào Turn. | Quote snapshot đã gửi ở Turn đích khác; `knowledge_items` độc lập đã Promote/Condense; `sot_decisions`; `ai_usage_records`. |
-| **Xóa toàn bộ Sub-Branch (`USR-06`)** | `sub_branches`, toàn bộ `turns` thuộc nhánh, toàn bộ `continuity_epochs` + `continuity_turn_entries` của nhánh, `ai_job_provider_steps` gắn nhánh. | Tạo `tombstones` (`SUB_BRANCH`), cập nhật `UNAVAILABLE` cho tham chiếu liên quan. | Tri thức độc lập đã lưu trong `knowledge_items`; `sot_decisions`; `ai_usage_records`. |
-| **Xóa Main Stage độc lập sau xác nhận cuối (`USR-02A`, `CF-DEC-049`)** | `main_stages`, `chapters`, `chapter_summaries`, `turns`, `sub_branches` trực thuộc, toàn bộ `continuity_epochs`/`entries` và `ai_job_provider_steps` gắn nguồn. | Xóa mềm `knowledge_items` & `knowledge_chunks` gốc (`is_active = false`, loại khỏi RAG ngay); tạo `tombstones` (`MAIN_STAGE`); đặt `UNAVAILABLE` cho `@Main`, Quote links, SoT evidences, Context Box. | `knowledge_items` độc lập mới cô đọng & đã xác nhận; `sot_decisions`; Quote snapshot ở Turn đích còn sống; `ai_usage_records` & `ai_execution_audits`. |
-| **Xóa Conversation sau xác nhận cuối (`USR-02B`, `CF-DEC-016`)** | `conversations` và toàn bộ cây `main_stages` → `turns` → `sub_branches` → `continuity_*` → `turn_quote_references` thuộc Turn trong Conversation bị xóa; `ai_job_provider_steps` gắn Conversation. | Xóa mềm mục KB gốc theo từng Main Stage; tạo `tombstones` (`CONVERSATION`); đặt `UNAVAILABLE` cho tham chiếu từ nơi khác. | Tri thức độc lập đã xác nhận; mục Sub-Branch đã gộp độc lập; `sot_decisions`; Quote snapshot nằm ở Conversation khác còn sống; `ai_usage_records` & `ai_execution_audits`. |
-| **Xóa Project (`USR-02C`, `CF-DEC-017`)** | Chuyển ngay `projects.status = 'DELETING'` (chặn toàn bộ API/RAG/SoT/Export mới). Deletion Worker dọn file Export trên server, rồi xóa vật lý `projects` (cascade toàn bộ cây hội thoại, KB, chunks/vectors, Outbox, SoT, Rules/Skills, `tombstones`, `export_jobs`, `ai_jobs`, `ai_usage_records`, `ai_execution_audits`). | Không giữ tombstone cấp Project; không hỗ trợ khôi phục. | Dữ liệu cấp User: `users`, `personal_skills`, `ai_credentials`, `user_usage_counters` (`ADM-07`), `intelligence_templates`, và mọi Project khác. |
+| Thao tác xóa                                                           | Dữ liệu bị xóa cứng / Purge ngay                                                                                                                                                                                                                                                                                            | Dữ liệu bị xóa mềm / Đánh dấu `UNAVAILABLE`                                                                                                                                                            | Dữ liệu bắt buộc được BẢO TOÀN                                                                                                                                             |
+| ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Xóa 1 Turn trong Sub-Branch (`USR-06`)**                             | `turns` (Turn đó), `continuity_turn_entries` của Turn, `ai_job_provider_steps` gắn Turn. Đánh dấu `continuity_epochs` hiện hành `INVALIDATED` và mở epoch mới.                                                                                                                                                              | Tạo `tombstones` (`TURN`), cập nhật `link_status = 'UNAVAILABLE'` cho `turn_quote_references`, `sot_decision_evidences`, `context_box_items` trỏ vào Turn.                                             | Quote snapshot đã gửi ở Turn đích khác; `knowledge_items` độc lập đã Promote/Condense; `sot_decisions`; `ai_usage_records`.                                                |
+| **Xóa toàn bộ Sub-Branch (`USR-06`)**                                  | `sub_branches`, toàn bộ `turns` thuộc nhánh, toàn bộ `continuity_epochs` + `continuity_turn_entries` của nhánh, `ai_job_provider_steps` gắn nhánh.                                                                                                                                                                          | Tạo `tombstones` (`SUB_BRANCH`), cập nhật `UNAVAILABLE` cho tham chiếu liên quan.                                                                                                                      | Tri thức độc lập đã lưu trong `knowledge_items`; `sot_decisions`; `ai_usage_records`.                                                                                      |
+| **Xóa Main Stage độc lập sau xác nhận cuối (`USR-02A`, `CF-DEC-049`)** | `main_stages`, `chapters`, `chapter_summaries`, `turns`, `sub_branches` trực thuộc, toàn bộ `continuity_epochs`/`entries` và `ai_job_provider_steps` gắn nguồn.                                                                                                                                                             | Xóa mềm `knowledge_items` & `knowledge_chunks` gốc (`is_active = false`, loại khỏi RAG ngay); tạo `tombstones` (`MAIN_STAGE`); đặt `UNAVAILABLE` cho `@Main`, Quote links, SoT evidences, Context Box. | `knowledge_items` độc lập mới cô đọng & đã xác nhận; `sot_decisions`; Quote snapshot ở Turn đích còn sống; `ai_usage_records` & `ai_execution_audits`.                     |
+| **Xóa Conversation sau xác nhận cuối (`USR-02B`, `CF-DEC-016`)**       | `conversations` và toàn bộ cây `main_stages` → `turns` → `sub_branches` → `continuity_*` → `turn_quote_references` thuộc Turn trong Conversation bị xóa; `ai_job_provider_steps` gắn Conversation.                                                                                                                          | Xóa mềm mục KB gốc theo từng Main Stage; tạo `tombstones` (`CONVERSATION`); đặt `UNAVAILABLE` cho tham chiếu từ nơi khác.                                                                              | Tri thức độc lập đã xác nhận; mục Sub-Branch đã gộp độc lập; `sot_decisions`; Quote snapshot nằm ở Conversation khác còn sống; `ai_usage_records` & `ai_execution_audits`. |
+| **Xóa Project (`USR-02C`, `CF-DEC-017`)**                              | Chuyển ngay `projects.status = 'DELETING'` (chặn toàn bộ API/RAG/SoT/Export mới). Deletion Worker dọn file Export trên server, rồi xóa vật lý `projects` (cascade toàn bộ cây hội thoại, KB, chunks/vectors, Outbox, SoT, Rules/Skills, `tombstones`, `export_jobs`, `ai_jobs`, `ai_usage_records`, `ai_execution_audits`). | Không giữ tombstone cấp Project; không hỗ trợ khôi phục.                                                                                                                                               | Dữ liệu cấp User: `users`, `personal_skills`, `ai_credentials`, `user_usage_counters` (`ADM-07`), `intelligence_templates`, và mọi Project khác.                           |
 
-------------------------------------------------------------------------
+---
 
 ## 6. Chiến lược Index, Truy vấn Trọng yếu & Checklist Kiểm thử Schema
 
