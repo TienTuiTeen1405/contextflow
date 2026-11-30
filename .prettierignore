@@ -1,8 +1,0 @@
-.next
-package-lock.json
-uv.lock
-target
-.venv
-.tools
-.scratch
-agent
