@@ -8,13 +8,13 @@ Mốc triển khai đầu tiên là một request Chat trên Main chạy từ We
 
 ## 1. Ranh giới thành phần
 
-| Thành phần | Trách nhiệm |
-|---|---|
-| Web | Gửi request idempotent, nhận SSE, nối lại theo cursor hoặc lấy trạng thái. Hiển thị tier, suy giảm retrieval và gợi ý Rollover. |
-| Core Backend Spring Boot | Xác thực User và nguồn, điều phối request/retrieval, giải Credential, quản lý dữ liệu hội thoại, epochs, Quote, Outbox, Index Generation và Usage Record. Core là thành phần duy nhất truy cập PostgreSQL. |
+| Thành phần                        | Trách nhiệm                                                                                                                                                                                                     |
+| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Web                               | Gửi request idempotent, nhận SSE, nối lại theo cursor hoặc lấy trạng thái. Hiển thị tier, suy giảm retrieval và gợi ý Rollover.                                                                                 |
+| Core Backend Spring Boot          | Xác thực User và nguồn, điều phối request/retrieval, giải Credential, quản lý dữ liệu hội thoại, epochs, Quote, Outbox, Index Generation và Usage Record. Core là thành phần duy nhất truy cập PostgreSQL.      |
 | Context Compiler / Prompt Builder | Tạo Structured Context Package và Prompt A–E theo từng request. Đề xuất trong mốc Chat Main để Core điều phối khối logic này bằng một interface riêng. Vị trí vật lý và serialization cuối cùng còn thuộc A-11. |
-| FastAPI Provider Adapter | Thực hiện Provider Call qua HTTPS nội bộ có xác thực danh tính dịch vụ. Dùng Credential tạm theo request, chuẩn hóa stream/usage và đóng upstream khi Core hủy. FastAPI stateless và không truy cập PostgreSQL. |
-| PostgreSQL | Dữ liệu nghiệp vụ, dự án, Turn/Quote, epoch, request/SSE, KB, FTS/pgvector, Outbox và usage nội bộ. Core thực thi ranh giới quyền theo `project_id`. |
+| FastAPI Provider Adapter          | Thực hiện Provider Call qua HTTPS nội bộ có xác thực danh tính dịch vụ. Dùng Credential tạm theo request, chuẩn hóa stream/usage và đóng upstream khi Core hủy. FastAPI stateless và không truy cập PostgreSQL. |
+| PostgreSQL                        | Dữ liệu nghiệp vụ, dự án, Turn/Quote, epoch, request/SSE, KB, FTS/pgvector, Outbox và usage nội bộ. Core thực thi ranh giới quyền theo `project_id`.                                                            |
 
 ## 2. Tạo, thực thi và theo dõi request Chat
 
@@ -66,14 +66,14 @@ sequenceDiagram
 
 Khi hai POST tranh cùng key hoặc slot, thao tác thua lùi giao dịch. Core tra lại `(user_id, idempotency_key)` trong giao dịch mới trước khi quyết định trả request cũ, lỗi key khác payload hoặc lỗi tuyến bận. Thứ tự này giữ replay idempotent nếu hai POST giống nhau gặp xung đột unique theo slot trước khi kiểm tra unique của key.
 
-| Trường hợp trước khi chấp nhận | HTTP / mã đề xuất |
-|---|---|
-| Chưa xác thực hoặc ngoài quyền | `401 UNAUTHENTICATED` / `403 FORBIDDEN` theo chính sách bảo vệ tài nguyên |
-| Project đang xóa hoặc tuyến khóa | `409 PROJECT_DELETING` / `409 CHAT_SCOPE_LOCKED` |
-| User Credential không ACTIVE | `422 USER_CREDENTIAL_UNAVAILABLE` |
-| Thiếu acknowledgement phù hợp | `422 DISCLOSURE_REQUIRED` |
+| Trường hợp trước khi chấp nhận                         | HTTP / mã đề xuất                                                           |
+| ------------------------------------------------------ | --------------------------------------------------------------------------- |
+| Chưa xác thực hoặc ngoài quyền                         | `401 UNAUTHENTICATED` / `403 FORBIDDEN` theo chính sách bảo vệ tài nguyên   |
+| Project đang xóa hoặc tuyến khóa                       | `409 PROJECT_DELETING` / `409 CHAT_SCOPE_LOCKED`                            |
+| User Credential không ACTIVE                           | `422 USER_CREDENTIAL_UNAVAILABLE`                                           |
+| Thiếu acknowledgement phù hợp                          | `422 DISCLOSURE_REQUIRED`                                                   |
 | @Main/Quote sai phạm vi, không toàn vẹn hoặc vượt trần | `422 INVALID_EXPLICIT_REFERENCE` / `422 EXPLICIT_REFERENCE_BUDGET_EXCEEDED` |
-| Trùng key khác payload hoặc có request khác giữ slot | `409 IDEMPOTENCY_KEY_REUSED` / `409 CHAT_REQUEST_IN_PROGRESS` |
+| Trùng key khác payload hoặc có request khác giữ slot   | `409 IDEMPOTENCY_KEY_REUSED` / `409 CHAT_REQUEST_IN_PROGRESS`               |
 
 ### 2.2 Worker, cancel và commit
 
@@ -86,12 +86,12 @@ Khi hai POST tranh cùng key hoặc slot, thao tác thua lùi giao dịch. Core 
 
 Chọn **gộp delta tại Core trước khi ghi cursor** cho mốc đầu. Cấu hình thử ban đầu flush sau khoảng 200 ms hoặc 200 ký tự Unicode, tùy mốc nào đến trước, và luôn flush phần còn lại trước terminal event. Một lô chứa một chuỗi delta đã nối theo thứ tự. Core không ghi từng Provider delta thành một INSERT. Giữ event trạng thái theo từng lần chuyển và đo kích thước lô, độ trễ UI và lưu lượng ghi trước khi tinh chỉnh.
 
-| Hành động | Hợp đồng |
-|---|---|
-| Tạo | `POST /api/v1/ai/chat-requests` nhận `Idempotency-Key`. Trả `202` với `requestId`, `status`, `eventsUrl`, `statusUrl`, `cancelUrl`. |
-| Theo dõi | `GET /api/v1/ai/requests/{requestId}/events` nhận `Last-Event-ID` hoặc cursor. Dùng fetch streaming với Authorization Bearer. Sau khi kiểm tra quyền, đọc event `event_id > cursor` theo thứ tự. Đọc lại theo cursor khi có tín hiệu hoặc polling để nhận event vừa commit giữa backlog và live. Cursor hết hạn trả `410 SSE_CURSOR_EXPIRED`. |
-| Trạng thái | `GET /api/v1/ai/requests/{requestId}` trả trạng thái và tham chiếu Turn/Message nếu có. Web dùng endpoint này để đối chiếu trạng thái và tải Turn khi cursor SSE hết hạn. |
-| Hủy | `POST /api/v1/ai/requests/{requestId}/cancel` khóa request, chuyển trạng thái nếu còn đang xử lý rồi đóng kênh ngoài giao dịch. Lặp cancel giữ kết quả hiện hành. |
+| Hành động  | Hợp đồng                                                                                                                                                                                                                                                                                                                                      |
+| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Tạo        | `POST /api/v1/ai/chat-requests` nhận `Idempotency-Key`. Trả `202` với `requestId`, `status`, `eventsUrl`, `statusUrl`, `cancelUrl`.                                                                                                                                                                                                           |
+| Theo dõi   | `GET /api/v1/ai/requests/{requestId}/events` nhận `Last-Event-ID` hoặc cursor. Dùng fetch streaming với Authorization Bearer. Sau khi kiểm tra quyền, đọc event `event_id > cursor` theo thứ tự. Đọc lại theo cursor khi có tín hiệu hoặc polling để nhận event vừa commit giữa backlog và live. Cursor hết hạn trả `410 SSE_CURSOR_EXPIRED`. |
+| Trạng thái | `GET /api/v1/ai/requests/{requestId}` trả trạng thái và tham chiếu Turn/Message nếu có. Web dùng endpoint này để đối chiếu trạng thái và tải Turn khi cursor SSE hết hạn.                                                                                                                                                                     |
+| Hủy        | `POST /api/v1/ai/requests/{requestId}/cancel` khóa request, chuyển trạng thái nếu còn đang xử lý rồi đóng kênh ngoài giao dịch. Lặp cancel giữ kết quả hiện hành.                                                                                                                                                                             |
 
 Core tăng event ID theo request và chỉ phát event đã được ghi. Bộ phát nối lại không gửi trùng batch vào nội dung UI. Phát `assistant.started` cùng `effective_privacy_tier` và `rollover_suggested`, `retrieval.degraded` nếu có và kết thúc bằng đúng một trong `assistant.completed`, `request.failed` hoặc `request.cancelled`. TTL của các event sau terminal cấu hình theo ngân sách vận hành. Raw Provider steps, thought/signatures, Prompt Audit và secret nằm ngoài SSE của Browser.
 
@@ -105,18 +105,17 @@ Căn cứ hợp đồng công khai trong Master Decision Notes V4.1.1 tại CF-D
 
 ## 3. Turn, Quote và continuity epoch
 
-| Bản ghi | Trường tối thiểu đề xuất | Ràng buộc |
-|---|---|---|
-| Conversation Turn | `id`, `project_id`, `conversation_id`, `main_stage_id`, `sub_branch_id` khi có, `sequence_no`, `request_id`, `source_revision`, `user_content_blocks` JSONB, `assistant_text` | Unique request và vị trí trong tuyến. TEXT/QUOTE_REF có thứ tự, giữ B nguyên văn và snapshot riêng. Turn và các đối tượng có liên quan phải cùng Project. |
-| Quote Block | `id`, `turn_id`, `snapshot_text`, `source_type`, `source_ref`, `locator`, `source_revision`, `content_hash`, `link_status` | JSONB user_content_blocks giữ thứ tự hiển thị. Snapshot bất biến sau khi gửi. Xóa Turn đích thì xóa snapshot. Nguồn bị xóa chỉ chuyển link sang không khả dụng. |
-| Continuity Epoch | `id`, `project_id`, tuyến Main/Sub-Branch, `epoch_no`, `status`, `provider`, `api_interface`, `model`, `compatibility_key` | Một epoch hiện hành cho mỗi tuyến. Bảo toàn thứ tự toàn chuỗi còn hiệu lực. Credential Version chỉ tham gia compatibility nếu PoC chứng minh signature phụ thuộc khóa. |
-| Continuity Turn entry | `epoch_id`, `turn_id`, `ordinal`, tham chiếu B/Quote của Turn hoặc snapshot cần thiết, native output steps nguyên cấu trúc theo thứ tự | Commit cùng Turn đã hoàn tất. Chỉ ba loại nội dung được replay. Giữ raw model-native output trong store chuyên biệt, không nhân bản trong audit. |
-| AI Job source | `job_id`, nguồn Turn/Sub-Branch/Main Stage/Conversation hoặc Project và tham chiếu step kỹ thuật nếu có | Khi nguồn bị xóa thành công, purge technical steps phụ thuộc. Knowledge Item độc lập đã duyệt và Usage Record theo vòng đời riêng. |
+| Bản ghi               | Trường tối thiểu đề xuất                                                                                                                                                      | Ràng buộc                                                                                                                                                              |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Conversation Turn     | `id`, `project_id`, `conversation_id`, `main_stage_id`, `sub_branch_id` khi có, `sequence_no`, `request_id`, `source_revision`, `user_content_blocks` JSONB, `assistant_text` | Unique request và vị trí trong tuyến. TEXT/QUOTE_REF có thứ tự, giữ B nguyên văn và snapshot riêng. Turn và các đối tượng có liên quan phải cùng Project.              |
+| Quote Block           | `id`, `turn_id`, `snapshot_text`, `source_type`, `source_ref`, `locator`, `source_revision`, `content_hash`, `link_status`                                                    | JSONB user_content_blocks giữ thứ tự hiển thị. Snapshot bất biến sau khi gửi. Xóa Turn đích thì xóa snapshot. Nguồn bị xóa chỉ chuyển link sang không khả dụng.        |
+| Continuity Epoch      | `id`, `project_id`, tuyến Main/Sub-Branch, `epoch_no`, `status`, `provider`, `api_interface`, `model`, `compatibility_key`                                                    | Một epoch hiện hành cho mỗi tuyến. Bảo toàn thứ tự toàn chuỗi còn hiệu lực. Credential Version chỉ tham gia compatibility nếu PoC chứng minh signature phụ thuộc khóa. |
+| Continuity Turn entry | `epoch_id`, `turn_id`, `ordinal`, tham chiếu B/Quote của Turn hoặc snapshot cần thiết, native output steps nguyên cấu trúc theo thứ tự                                        | Commit cùng Turn đã hoàn tất. Chỉ ba loại nội dung được replay. Giữ raw model-native output trong store chuyên biệt, không nhân bản trong audit.                       |
+| AI Job source         | `job_id`, nguồn Turn/Sub-Branch/Main Stage/Conversation hoặc Project và tham chiếu step kỹ thuật nếu có                                                                       | Khi nguồn bị xóa thành công, purge technical steps phụ thuộc. Knowledge Item độc lập đã duyệt và Usage Record theo vòng đời riêng.                                     |
 
 ### Nội dung Turn có nhiều Quote Block
 
 Chọn `user_content_blocks` JSONB theo thứ tự nhập. Block `TEXT` lưu chuỗi nguyên văn. Block `QUOTE_REF` lưu ID của snapshot đã xác thực trong `turn_quote_references`. Ví dụ `TEXT(1) → QUOTE_REF(q1) → TEXT(2) → QUOTE_REF(q2)` phải hiển thị đúng thứ tự sau reload. Mỗi Quote được tham chiếu từ đúng Turn. Core xác minh mỗi ID thuộc tập snapshot đã đồng ý ở POST, không có Block trỏ ra Turn khác và không có snapshot rời khỏi Turn đã commit. B lấy nguyên văn các block TEXT theo thứ tự. Quote được nạp như dữ liệu D của lượt hiện tại hoặc Quote lịch sử gắn đúng Turn, giữ vị trí qua tham chiếu mà không nhập nội dung Quote vào B.
-
 
 ### Tạo, tách và xóa epoch
 
@@ -131,7 +130,7 @@ Chọn `user_content_blocks` JSONB theo thứ tự nhập. Block `TEXT` lưu chu
 
 - Core xác minh từng Quote tại thời điểm gửi bằng nguồn chuẩn, quyền, Project, locator và revision/hash. Hash hỗ trợ đối chiếu nội dung. Quyền và source state vẫn được xác thực riêng. Một Quote không hợp lệ yêu cầu chọn lại hoặc gỡ. Quote bị sửa trước khi gửi trở thành văn bản thường và gỡ metadata của Block đó.
 - B là nguyên văn yêu cầu hiện tại. Quote hiện tại được đặt riêng trong D/`EXPLICIT_REFERENCE`. Khi replay, Quote lịch sử của đúng Turn mang nhãn lịch sử riêng, không nối vào B và không lấy làm tham chiếu hiện tại.
-- Mỗi request đọc lại C, KB chunks, SoT, @Main và E theo quyền/trạng thái hiện hành. Điều kiện chọn Conversation History theo CF-DEC-031. Khi một Turn đã được biểu diễn bởi native chain, khử trùng ở phần lịch sử bổ sung mà vẫn giữ Active Window. 
+- Mỗi request đọc lại C, KB chunks, SoT, @Main và E theo quyền/trạng thái hiện hành. Điều kiện chọn Conversation History theo CF-DEC-031. Khi một Turn đã được biểu diễn bởi native chain, khử trùng ở phần lịch sử bổ sung mà vẫn giữ Active Window.
 - Giữ nguyên ý nghĩa các phần A–E. B và dữ liệu D không vào `system_instruction` như chỉ dẫn nền tảng. A/C/E được ánh xạ theo kết quả 030E. PoC thử cắt phần ngữ cảnh động cũ khỏi replay mà vẫn bảo toàn các output step nguyên dạng của Provider.
 
 ### Ngân sách và Chapter
@@ -166,12 +165,12 @@ flowchart TD
     validate -->|Đã đổi hoặc mất hiệu lực| reject
 ```
 
-| Nguồn | Nội dung được đưa vào KB | Điều kiện |
-|---|---|---|
-| Turn Main | Văn bản thường và câu trả lời AI, các Quote đủ điều kiện theo CF-DEC-035. | Loại riêng Quote Block từ Sub-Branch chưa gộp khỏi Knowledge Item/Chunk, FTS và embedding. Turn vẫn hiển thị đầy đủ. |
-| Cherry-pick nguyên văn | Đoạn sao chép/trích dẫn theo thao tác User. | Không gọi AI. Promote nguyên văn tạo Knowledge Item độc lập sau xác nhận riêng và không đổi trạng thái Merge của nhánh. |
-| AI Condense | Bản `Condensed Context Note` đã được User xem/sửa/xác nhận. | Platform Credential + Interactions API + Task Model Registry. Note đã lưu truy xuất chung qua Hybrid Retrieval. |
-| Tách Turn và gộp lại | Update khả dụng của mục tương ứng với Turn nguồn. | Tách làm xóa mềm và loại khỏi truy xuất ngay. Chỉ khôi phục mục thuộc tập User chọn theo USR-09. Giữ idempotency khi lặp thao tác. |
+| Nguồn                  | Nội dung được đưa vào KB                                                  | Điều kiện                                                                                                                          |
+| ---------------------- | ------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| Turn Main              | Văn bản thường và câu trả lời AI, các Quote đủ điều kiện theo CF-DEC-035. | Loại riêng Quote Block từ Sub-Branch chưa gộp khỏi Knowledge Item/Chunk, FTS và embedding. Turn vẫn hiển thị đầy đủ.               |
+| Cherry-pick nguyên văn | Đoạn sao chép/trích dẫn theo thao tác User.                               | Không gọi AI. Promote nguyên văn tạo Knowledge Item độc lập sau xác nhận riêng và không đổi trạng thái Merge của nhánh.            |
+| AI Condense            | Bản `Condensed Context Note` đã được User xem/sửa/xác nhận.               | Platform Credential + Interactions API + Task Model Registry. Note đã lưu truy xuất chung qua Hybrid Retrieval.                    |
+| Tách Turn và gộp lại   | Update khả dụng của mục tương ứng với Turn nguồn.                         | Tách làm xóa mềm và loại khỏi truy xuất ngay. Chỉ khôi phục mục thuộc tập User chọn theo USR-09. Giữ idempotency khi lặp thao tác. |
 
 ### Outbox và xử lý đồng thời
 
@@ -252,39 +251,39 @@ Dùng cùng `public.cf_vi` khi tạo `tsquery`. `search_text` lấy từ project
 
 ## 5. Credential, Usage và Prompt Audit
 
-| Điểm xử lý | Quy tắc thiết kế |
-|---|---|
-| Trước Provider Call đầu tiên | Core phân giải User và Platform Credential theo Task Type, kiểm tra quyền và disclosure, tính tier dự kiến. Với Chat User Paid và tác vụ Platform Free/Unknown, giữ cảnh báo tương ứng. |
-| Provider dispatch | FastAPI chỉ nhận secret theo request, Provider payload và hai ID truy vết `correlation_id`, `provider_call_id`. Core giữ các ID nghiệp vụ và snapshot credential tier/version. |
-| Usage Record | Unique `provider_call_id`, ghi khi Call thực sự dispatch. Tách thời điểm dispatch, completion và attempt. Các tham chiếu nguồn hội thoại có thể rỗng đối với KB độc lập hoặc rebuild hợp lệ. Token Usage tách số Provider thực tế khỏi ước lượng. |
-| Logging/Audit | Ghi metadata thực thi và lỗi đã chuẩn hóa tại Core. Raw step chỉ lưu trong continuity store. Không nhân bản secret hoặc raw content vào log. Phạm vi retention, redaction và dispatch acknowledgement thuộc 030G. |
-| Vòng đời dữ liệu | Xóa hội thoại không cascade Usage Record, xóa Project dọn Usage Record theo `contextflow_project_id`. Bộ đếm hạn mức tài khoản theo ADM-07 tách khỏi lịch sử Call. |
+| Điểm xử lý                   | Quy tắc thiết kế                                                                                                                                                                                                                                  |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Trước Provider Call đầu tiên | Core phân giải User và Platform Credential theo Task Type, kiểm tra quyền và disclosure, tính tier dự kiến. Với Chat User Paid và tác vụ Platform Free/Unknown, giữ cảnh báo tương ứng.                                                           |
+| Provider dispatch            | FastAPI chỉ nhận secret theo request, Provider payload và hai ID truy vết `correlation_id`, `provider_call_id`. Core giữ các ID nghiệp vụ và snapshot credential tier/version.                                                                    |
+| Usage Record                 | Unique `provider_call_id`, ghi khi Call thực sự dispatch. Tách thời điểm dispatch, completion và attempt. Các tham chiếu nguồn hội thoại có thể rỗng đối với KB độc lập hoặc rebuild hợp lệ. Token Usage tách số Provider thực tế khỏi ước lượng. |
+| Logging/Audit                | Ghi metadata thực thi và lỗi đã chuẩn hóa tại Core. Raw step chỉ lưu trong continuity store. Không nhân bản secret hoặc raw content vào log. Phạm vi retention, redaction và dispatch acknowledgement thuộc 030G.                                 |
+| Vòng đời dữ liệu             | Xóa hội thoại không cascade Usage Record, xóa Project dọn Usage Record theo `contextflow_project_id`. Bộ đếm hạn mức tài khoản theo ADM-07 tách khỏi lịch sử Call.                                                                                |
 
 ## 6. Các gói A-11 và điều kiện chốt
 
-| Gói | Thiết kế đã có trong bản này | Phần còn chờ |
-|---|---|---|
-| 030A | Precheck trần @Main/Quote và kiểm kê token theo nguồn | Số đo thực tế, phân bổ/ngưỡng cuối cùng sau PoC |
-| 030B | Main lineage, thứ tự trim, re-seed và Rollover | Chi tiết lựa chọn/xếp hạng và budget theo PoC |
-| 030D | Hợp đồng logic Turn/Quote/epoch, nguồn ngữ cảnh và attribution | Migration mốc 1 và JSON nội bộ tại mục 8–9. Kiểm chứng khi tích hợp repo |
-| 030E | Nội bộ FastAPI stream, điều kiện commit, A–E và allowlist replay | SDK/API revision, native stream adapter, chữ ký khi rotate và cancellation qua PoC |
-| 030F | Phạm vi đánh giá caching theo model/tier/cấu hình | Đo trên cùng request/owner với Token Usage sau PoC |
-| 030G | Ranh giới attribution/audit và vòng đời | Xác nhận cơ chế dispatch, trường usage thực tế và TTL/redaction |
-| 031A/E | Quote snapshot, nguồn, validation từng Block và trạng thái liên kết | Kiểu locator/hash và migration cụ thể |
-| 031B/C | Auto-KB exclusion, Promote và Condensed Context Note | Ingestion projection và UI xác nhận |
-| 031D | Idempotency, lease, generation và hai đường gọi Embedding | Schema vật lý, backoff và profiling |
+| Gói    | Thiết kế đã có trong bản này                                        | Phần còn chờ                                                                       |
+| ------ | ------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| 030A   | Precheck trần @Main/Quote và kiểm kê token theo nguồn               | Số đo thực tế, phân bổ/ngưỡng cuối cùng sau PoC                                    |
+| 030B   | Main lineage, thứ tự trim, re-seed và Rollover                      | Chi tiết lựa chọn/xếp hạng và budget theo PoC                                      |
+| 030D   | Hợp đồng logic Turn/Quote/epoch, nguồn ngữ cảnh và attribution      | Migration mốc 1 và JSON nội bộ tại mục 8–9. Kiểm chứng khi tích hợp repo           |
+| 030E   | Nội bộ FastAPI stream, điều kiện commit, A–E và allowlist replay    | SDK/API revision, native stream adapter, chữ ký khi rotate và cancellation qua PoC |
+| 030F   | Phạm vi đánh giá caching theo model/tier/cấu hình                   | Đo trên cùng request/owner với Token Usage sau PoC                                 |
+| 030G   | Ranh giới attribution/audit và vòng đời                             | Xác nhận cơ chế dispatch, trường usage thực tế và TTL/redaction                    |
+| 031A/E | Quote snapshot, nguồn, validation từng Block và trạng thái liên kết | Kiểu locator/hash và migration cụ thể                                              |
+| 031B/C | Auto-KB exclusion, Promote và Condensed Context Note                | Ingestion projection và UI xác nhận                                                |
+| 031D   | Idempotency, lease, generation và hai đường gọi Embedding           | Schema vật lý, backoff và profiling                                                |
 
 CF-OPEN-030C đã được giải quyết bằng CF-DEC-048. CF-OPEN-033 vẫn là cổng trước public release. PoC Gate đang chờ thực nghiệm bằng Free Tier trước khi khóa các phần phụ thuộc Provider. Tài liệu chính thức của Gemini mô tả native model steps, structured output và các sự kiện streaming làm đầu vào để thiết kế phép thử. [Gemini Interactions và stateless](https://ai.google.dev/gemini-api/docs/get-started) · [Gemini streaming](https://ai.google.dev/gemini-api/docs/streaming)
 
 ## 7. Mốc code Chat Main
 
-| Bước | Kết quả thấy được |
-|---|---|
-| 1. Core và PostgreSQL | Precheck trước 202, giữ một slot theo tuyến, tạo request và chạy worker độc lập với GET SSE. Dùng migration mục 8. |
-| 2. FastAPI và Gemini | Gọi Provider bằng User Credential theo request, xử lý stream, native steps hợp lệ sau PoC và prepare/commit tách giao dịch mạng. |
-| 3. Web và SSE | User gửi prompt, thấy text tăng dần, refresh trang và đọc lại đúng Turn. Disconnect/reconnect đọc lại theo cursor và cập nhật text theo batch. |
+| Bước                              | Kết quả thấy được                                                                                                                                                  |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1. Core và PostgreSQL             | Precheck trước 202, giữ một slot theo tuyến, tạo request và chạy worker độc lập với GET SSE. Dùng migration mục 8.                                                 |
+| 2. FastAPI và Gemini              | Gọi Provider bằng User Credential theo request, xử lý stream, native steps hợp lệ sau PoC và prepare/commit tách giao dịch mạng.                                   |
+| 3. Web và SSE                     | User gửi prompt, thấy text tăng dần, refresh trang và đọc lại đúng Turn. Disconnect/reconnect đọc lại theo cursor và cập nhật text theo batch.                     |
 | 4. Kiểm tra lỗi trước khi mở rộng | POST lỗi 4xx không tiêu thụ key. Hai POST trên cùng tuyến giữ một slot. Nối lại không dispatch thêm. Cancel chặn kết quả đến muộn. Completion chỉ phát sau commit. |
-| 5. Mở rộng | Bổ sung epoch khi tách/xóa, Quote, KB ingestion và Hybrid Retrieval theo mục 3–5. |
+| 5. Mở rộng                        | Bổ sung epoch khi tách/xóa, Quote, KB ingestion và Hybrid Retrieval theo mục 3–5.                                                                                  |
 
 Mốc Chat chạy thật cần PoC đạt cho tổ hợp Provider tương ứng. Luồng test dùng Adapter thử nghiệm có thể chạy riêng để kiểm chứng Core, PostgreSQL và SSE trong khi chờ điều kiện Gemini.
 
@@ -588,9 +587,9 @@ Core gọi API nội bộ qua HTTPS xác thực danh tính dịch vụ. API Key 
     "platform_policy": "Chỉ trả lời dựa trên thông tin được phép.",
     "current_user_request": {
       "content_blocks": [
-        {"type": "TEXT", "text": "Giải thích "},
-        {"type": "QUOTE_REF", "quote_ref_id": "q1"},
-        {"type": "TEXT", "text": " bằng một câu."}
+        { "type": "TEXT", "text": "Giải thích " },
+        { "type": "QUOTE_REF", "quote_ref_id": "q1" },
+        { "type": "TEXT", "text": " bằng một câu." }
       ]
     },
     "intelligence_context": [],
@@ -598,7 +597,9 @@ Core gọi API nội bộ qua HTTPS xác thực danh tính dịch vụ. API Key 
       "history": [],
       "knowledge_base": [],
       "source_of_truth": [],
-      "explicit_references": [{"kind": "QUOTE", "id": "q1", "snapshot_text": "Nội dung minh họa."}]
+      "explicit_references": [
+        { "kind": "QUOTE", "id": "q1", "snapshot_text": "Nội dung minh họa." }
+      ]
     },
     "response_instructions": {
       "intent_context": "EXPLAIN",
@@ -612,12 +613,12 @@ Core gọi API nội bộ qua HTTPS xác thực danh tính dịch vụ. API Key 
 
 `quote_ref_id` là ID cục bộ trong envelope, được map từ tham chiếu của Turn tại Core. Với `continuity[]`, mỗi phần tử chứa các text block nguyên văn theo thứ tự, `historical_quotes` của đúng Turn, và `native_output_steps` nguyên thứ tự. Core cấp định danh cục bộ cho các tham chiếu dùng trong envelope. Adapter bảo toàn ranh giới B/D khỏi `system_instruction` và giữ các Quote ở khối riêng.
 
-| Nội bộ | Trường bổ sung | Xử lý tại Core |
-|---|---|---|
-| `provider.dispatched` | `occurred_at` và ID Provider nếu biết | Tạo Usage Record idempotent khi có bằng chứng dispatch. Lỗi local trước khi gửi không phát event này. |
-| `assistant.delta` | `text` | Gộp theo mục 2.3, sau đó ghi/phát event công khai. |
-| `provider.completed` | `assistant_text`, `native_output_steps`, `finish_reason`, `usage_status`, `usage` | Core kiểm tra worker/epoch/state trước commit. Terminal nội bộ xuất hiện tối đa một lần. |
-| `provider.failed` | `error_code`, `retryable`, `usage_status` và `usage` nếu có | Ghi lỗi đã chuẩn hóa và usage thực tế nếu Call đã dispatch. Bỏ steps dở dang. |
+| Nội bộ                | Trường bổ sung                                                                    | Xử lý tại Core                                                                                        |
+| --------------------- | --------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `provider.dispatched` | `occurred_at` và ID Provider nếu biết                                             | Tạo Usage Record idempotent khi có bằng chứng dispatch. Lỗi local trước khi gửi không phát event này. |
+| `assistant.delta`     | `text`                                                                            | Gộp theo mục 2.3, sau đó ghi/phát event công khai.                                                    |
+| `provider.completed`  | `assistant_text`, `native_output_steps`, `finish_reason`, `usage_status`, `usage` | Core kiểm tra worker/epoch/state trước commit. Terminal nội bộ xuất hiện tối đa một lần.              |
+| `provider.failed`     | `error_code`, `retryable`, `usage_status` và `usage` nếu có                       | Ghi lỗi đã chuẩn hóa và usage thực tế nếu Call đã dispatch. Bỏ steps dở dang.                         |
 
 Mọi event mang hai ID truy vết. `usage` chỉ chứa trường số thực tế do Provider trả. Mất kênh mà chưa có tín hiệu terminal là thất bại nội bộ, không được tổng hợp steps dở dang thành output hợp lệ. Nếu không xác minh được Dispatch, ghi bất định trong vận hành theo 030G. Data secret và raw Provider error không được phản ánh ra Browser.
 
