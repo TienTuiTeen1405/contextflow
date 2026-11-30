@@ -1,12 +1,59 @@
 name: CI
 on:
   push:
+    branches:
+      - main
+      - develop
   pull_request:
+    branches:
+      - main
+      - develop
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 permissions:
   contents: read
+  pull-requests: read
 
 jobs:
+  changes:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    outputs:
+      web: ${{ steps.filter.outputs.web }}
+      core: ${{ steps.filter.outputs.core }}
+      ai: ${{ steps.filter.outputs.ai }}
+      compose: ${{ steps.filter.outputs.compose }}
+    steps:
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            web:
+              - 'web/**'
+              - 'contracts/**'
+              - 'scripts/**'
+              - 'package.json'
+              - 'package-lock.json'
+              - '.node-version'
+              - '.github/ownership.json'
+              - '.github/workflows/ci.yaml'
+            core:
+              - 'core-backend/**'
+              - 'contracts/**'
+              - '.github/workflows/ci.yaml'
+            ai:
+              - 'ai-service/**'
+              - 'contracts/**'
+              - '.github/workflows/ci.yaml'
+            compose:
+              - 'infra/**'
+              - '**/Dockerfile*'
+              - '.github/workflows/ci.yaml'
+
   web:
+    needs: changes
+    if: ${{ always() && !cancelled() && needs.changes.result != 'failure' && (github.event_name == 'push' || needs.changes.outputs.web == 'true') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -23,6 +70,8 @@ jobs:
       - run: npm run build:web
 
   core:
+    needs: changes
+    if: ${{ always() && !cancelled() && needs.changes.result != 'failure' && (github.event_name == 'push' || needs.changes.outputs.core == 'true') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -35,6 +84,8 @@ jobs:
         working-directory: core-backend
 
   ai:
+    needs: changes
+    if: ${{ always() && !cancelled() && needs.changes.result != 'failure' && (github.event_name == 'push' || needs.changes.outputs.ai == 'true') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -49,6 +100,8 @@ jobs:
         working-directory: ai-service
 
   compose:
+    needs: changes
+    if: ${{ always() && !cancelled() && needs.changes.result != 'failure' && (github.event_name == 'push' || github.base_ref == 'main' || needs.changes.outputs.compose == 'true') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
