@@ -1,6 +1,7 @@
 package com.contextflow.retrieval.intent;
 
 import com.contextflow.context.dto.IntentContextDto;
+import com.contextflow.context.port.IntentResolutionPort;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -15,7 +16,7 @@ import org.springframework.stereotype.Component;
  * time_scope (CURRENT vs HISTORICAL_OR_COMPARE), exact_lookup, and resolved_entities.
  */
 @Component
-public class IntentResolver {
+public class IntentResolver implements IntentResolutionPort {
     private static final Pattern CODE_ID_PATTERN =
             Pattern.compile("\\b[A-Z]{2,}(?:-[A-Z0-9]+)+\\b");
     private static final Pattern SNAKE_CASE_PATTERN =
@@ -46,6 +47,7 @@ public class IntentResolver {
     private static final List<String> SUMMARIZE_MARKERS =
             List.of("tóm tắt", "tổng hợp", "summarize", "summary", "recap");
 
+    @Override
     public IntentContextDto resolve(String queryText, IntentContextDto supplied) {
         String text = queryText == null ? "" : queryText.trim();
         String lower = text.toLowerCase(Locale.ROOT);

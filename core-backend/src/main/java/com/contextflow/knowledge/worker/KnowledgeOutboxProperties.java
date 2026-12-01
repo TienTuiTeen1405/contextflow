@@ -14,6 +14,10 @@ public class KnowledgeOutboxProperties {
     private int tokensPerMinute = 120_000;
     private int connectTimeoutSeconds = 10;
     private int readTimeoutSeconds = 30;
+    private boolean schedulingEnabled = true;
+    private long pollIntervalMs = 2000L;
+    private long initialDelayMs = 2000L;
+    private int maxBatchesPerTick = 5;
     private String internalServiceToken = "";
     private String platformEmbeddingCredential = "";
 }
