@@ -269,12 +269,16 @@ public class ContextSourceRepository {
                               AND ce.main_stage_id = ?
                               AND ce.sub_branch_id = ?
                               AND ce.status = 'ACTIVE'
+                              AND t.main_stage_id = ?
+                              AND t.sub_branch_id = ?
                             ORDER BY cte.ordinal DESC
                             LIMIT ?
                             """,
                             this::mapActiveWindowTurn,
                             projectId,
                             conversationId,
+                            mainStageId,
+                            subBranchId,
                             mainStageId,
                             subBranchId,
                             limit);
