@@ -45,35 +45,31 @@ public class KnowledgeChunker {
         List<String> units = splitPreservingCodeFences(normalized);
         List<KnowledgeChunkDraft> drafts = new ArrayList<>();
         List<String> currentUnits = new ArrayList<>();
-        int currentTokens = 0;
 
         for (String unit : units) {
             int unitTokens = estimateTokens(unit);
             if (unitTokens > MAX_CHUNK_TOKENS) {
                 if (!currentUnits.isEmpty()) {
-                    drafts.add(toDraft(drafts.size(), String.join("\n\n", currentUnits)));
-                    currentUnits = buildOverlapTail(currentUnits);
-                    currentTokens = estimateTokens(String.join("\n\n", currentUnits));
+                    drafts.add(toDraft(drafts.size(), joinUnits(currentUnits)));
+                    currentUnits.clear();
                 }
                 for (String slice : sliceOversizedUnit(unit)) {
                     drafts.add(toDraft(drafts.size(), slice));
                 }
-                currentUnits.clear();
-                currentTokens = 0;
                 continue;
             }
 
-            if (!currentUnits.isEmpty() && currentTokens + unitTokens > MAX_CHUNK_TOKENS) {
-                drafts.add(toDraft(drafts.size(), String.join("\n\n", currentUnits)));
+            if (!currentUnits.isEmpty()
+                    && estimateTokens(joinUnits(currentUnits) + "\n\n" + unit) > MAX_CHUNK_TOKENS) {
+                drafts.add(toDraft(drafts.size(), joinUnits(currentUnits)));
                 currentUnits = buildOverlapTail(currentUnits);
-                currentTokens = estimateTokens(String.join("\n\n", currentUnits));
+                fitOverlapForNextUnit(currentUnits, unit);
             }
             currentUnits.add(unit);
-            currentTokens += unitTokens;
         }
 
         if (!currentUnits.isEmpty()) {
-            String tail = String.join("\n\n", currentUnits).trim();
+            String tail = joinUnits(currentUnits).trim();
             if (!tail.isEmpty()) {
                 drafts.add(toDraft(drafts.size(), tail));
             }
@@ -165,20 +161,89 @@ public class KnowledgeChunker {
 
     private List<String> buildOverlapTail(List<String> units) {
         List<String> overlap = new ArrayList<>();
-        int tokens = 0;
         for (int i = units.size() - 1; i >= 0; i--) {
             String unit = units.get(i);
-            int unitTokens = estimateTokens(unit);
-            if (!overlap.isEmpty() && tokens + unitTokens > OVERLAP_TOKENS) {
-                break;
-            }
-            overlap.add(0, unit);
-            tokens += unitTokens;
-            if (tokens >= OVERLAP_TOKENS) {
+            List<String> candidate = new ArrayList<>(overlap.size() + 1);
+            candidate.add(unit);
+            candidate.addAll(overlap);
+            if (estimateTokens(joinUnits(candidate)) <= OVERLAP_TOKENS) {
+                overlap = candidate;
+                if (estimateTokens(joinUnits(overlap)) >= OVERLAP_TOKENS) {
+                    break;
+                }
+            } else {
+                if (overlap.isEmpty() && !isFencedCodeBlock(unit)) {
+                    String sliced = extractOverlapTailSlice(unit, OVERLAP_TOKENS);
+                    if (!sliced.isEmpty()) {
+                        overlap.add(sliced);
+                    }
+                }
                 break;
             }
         }
         return overlap;
+    }
+
+    private void fitOverlapForNextUnit(List<String> overlapUnits, String nextUnit) {
+        while (!overlapUnits.isEmpty()
+                && estimateTokens(joinUnits(overlapUnits) + "\n\n" + nextUnit) > MAX_CHUNK_TOKENS) {
+            if (overlapUnits.size() > 1) {
+                overlapUnits.removeFirst();
+                continue;
+            }
+            String single = overlapUnits.getFirst();
+            if (isFencedCodeBlock(single)) {
+                overlapUnits.clear();
+                break;
+            }
+            int remainingChars = (MAX_CHUNK_TOKENS * CHARS_PER_TOKEN) - nextUnit.length() - 2;
+            int remainingTokens = Math.min(OVERLAP_TOKENS, remainingChars / CHARS_PER_TOKEN);
+            if (remainingTokens <= 0) {
+                overlapUnits.clear();
+                break;
+            }
+            String trimmed = extractOverlapTailSlice(single, remainingTokens);
+            if (trimmed.isEmpty()
+                    || estimateTokens(trimmed + "\n\n" + nextUnit) > MAX_CHUNK_TOKENS) {
+                overlapUnits.clear();
+            } else {
+                overlapUnits.set(0, trimmed);
+            }
+            break;
+        }
+    }
+
+    private static String joinUnits(List<String> units) {
+        return String.join("\n\n", units);
+    }
+
+    private static boolean isFencedCodeBlock(String unit) {
+        return unit != null && unit.trim().startsWith("```");
+    }
+
+    private static String extractOverlapTailSlice(String unit, int maxTokens) {
+        if (maxTokens <= 0 || unit == null || unit.isBlank()) {
+            return "";
+        }
+        int maxChars = maxTokens * CHARS_PER_TOKEN;
+        if (unit.length() <= maxChars) {
+            return unit.trim();
+        }
+        int rawStart = unit.length() - maxChars;
+        int start = rawStart;
+        if (rawStart > 0 && !Character.isWhitespace(unit.charAt(rawStart - 1))) {
+            int scan = rawStart;
+            while (scan < unit.length() && !Character.isWhitespace(unit.charAt(scan))) {
+                scan++;
+            }
+            while (scan < unit.length() && Character.isWhitespace(unit.charAt(scan))) {
+                scan++;
+            }
+            if (scan < unit.length()) {
+                start = scan;
+            }
+        }
+        return unit.substring(start).trim();
     }
 
     private List<String> sliceOversizedUnit(String unit) {
