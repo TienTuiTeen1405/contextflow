@@ -2,7 +2,7 @@
 
 > **Dành cho thành viên & AI Agent:** Đọc file này trước khi quét `ai-service/`, `poc/`, hoặc `core-backend/.../{context,knowledge,retrieval}` để nắm nhanh các thành phần đã hoàn thành, interface/endpoint có thể gọi ngay, và các điểm chờ tích hợp.
 
-**Cập nhật lần cuối:** 02/12/2026 (nhánh `fix/ai-memory-group3-hardening` từ `origin/develop` @ `f9ebc0d`)
+**Cập nhật lần cuối:** 02/12/2026 (nhánh `fix/stage0-identity-contracts-hardening` từ `origin/develop` @ `ee534a5`)
 
 ---
 
@@ -23,11 +23,12 @@
 
 | Domain / Phạm vi | Trạng thái | Thành phần đã merge |
 | :--- | :---: | :--- |
-| `identity/` (`PR-5A`) | **DONE (Profile)** | `ProfileController` (`GET/PATCH /api/v1/me`) + `local-demo` identity/seeder (`PR #18`). Chưa có `PersonalIntelligenceController` (`PR-5B`). |
+| `identity/` (`PR-5A`, `PR-5B`) | **DONE** | `ProfileController` (`GET/PATCH /api/v1/me`) (`PR #18`), `PersonalIntelligenceController` (`GET/PUT /api/v1/me/personal-intelligence`, CRUD `/api/v1/me/personal-skills`) (`PR #20`), đã sửa serialization `isEnabled`, clear `description`, `PUT` bảo toàn text nền và bổ sung test PG16 + security test. |
 | `credential/` (`PR-2A`) | **DONE** | `UserCredentialController` (`GET/PUT/DELETE /api/v1/me/credential`, `POST .../verify`, `POST /api/v1/me/privacy-acknowledgements`) + envelope encryption (`PR #24`). |
 | `project/` (`PR-3A`, `PR-3B`) | **DONE** | `ProjectController` (`GET/POST/PATCH /api/v1/projects/...`) + `ProjectIntelligenceController` (`GET/PUT .../intelligence`, CRUD `rules`/`skills`), đã gọi `IndexGenerationBootstrap`. |
 | `conversation/` (`PR-4A`, `PR-4B`) | **DONE** | `ConversationController` (`GET/POST/PATCH .../conversations`, `GET .../outline`, `GET .../stages/{stageId}/turns`), đã gọi `ContinuityEpochBootstrap`. |
-| `ai/` (Bootstrap & Hook) | **PARTIAL** | Đã có `ContinuityEpochBootstrap` và `ChatCredentialRemovalService`; **chưa có** Chat Orchestrator (`POST /api/v1/ai/chat-requests`, SSE streaming, cancel). |
+| `contracts/` & `web/` types | **UPDATED** | Đã đồng bộ toàn bộ các API Mốc 1 đã triển khai vào `contracts/public.openapi.yaml` và sinh lại `web/src/lib/api/generated/public.ts`. |
+| `ai/` (Bootstrap & Hook) | **PARTIAL** | Đã có `ContinuityEpochBootstrap` (đang seed tạm `MOCK/mock`) và `ChatCredentialRemovalService`; **chưa có** Chat Orchestrator (`POST /api/v1/ai/chat-requests`, SSE streaming, cancel), Idempotency (`operation_receipts`), Usage Tracking (`USR-13`). |
 | CI (`.github/workflows/ci.yaml`) | **UPDATED** | Đã thêm `changes` (`dorny/paths-filter@v3`) lọc job `web`/`core`/`ai`/`compose` theo thư mục thay đổi và hủy run cũ trên PR. |
 
 ---
@@ -75,9 +76,9 @@
 
 ### A. Hoàn thiện Mốc 1 (`Chat Main` E2E)
 
-1. **Core Chat Orchestrator & SSE (`com.contextflow.ai`):** Triển khai `POST /api/v1/ai/chat-requests` (precheck đồng bộ, `Idempotency-Key`, giữ slot `one_open_chat_per_main`), Worker gọi `ContextCompilerService.compile(...)` → `ai-service /internal/v1/ai/streams` → commit nguyên tử `turns` + `continuity_turn_entries` → gọi `KnowledgeIngestionService.ingestCommittedMainTurn(...)`, và các endpoint `GET /api/v1/ai/requests/{id}/events` (SSE backlog + live + `Last-Event-ID`), `GET /api/v1/ai/requests/{id}`, `POST /api/v1/ai/requests/{id}/cancel`.
-2. **Hoàn thiện `PR-5B` (`identity/`):** Bổ sung `PersonalIntelligenceController` (`GET/PUT /api/v1/me/personal-intelligence`, CRUD `/api/v1/me/personal-skills`).
-3. **Web Mốc 1 (`web/`):** Xây dựng UI workspace cho Projects, Project/Personal Intelligence, Credential BYOK + Privacy Disclosure, Chat Main SSE + Context Indicator (hiện `web/` mới chỉ có khung `/projects`, `/api/health`, store và generated OpenAPI types).
+1. **Core Chat Orchestrator, Idempotency & SSE (`com.contextflow.ai` + `common/idempotency`):** Triển khai `POST /api/v1/ai/chat-requests` (precheck đồng bộ quyền/Credential/Privacy Disclosure/hạn mức, `Idempotency-Key` với `operation_receipts`, giữ slot `one_open_chat_per_main`), Worker gọi `ContextCompilerService.compile(...)` → `ai-service /internal/v1/ai/streams` → gộp delta ghi `ai_request_events` → commit nguyên tử `turns` + `continuity_turn_entries` → gọi `KnowledgeIngestionService.ingestCommittedMainTurn(...)`, cùng `GET /api/v1/ai/requests/{id}/events` (SSE backlog + live + `Last-Event-ID`), `GET /api/v1/ai/requests/{id}`, `POST /api/v1/ai/requests/{id}/cancel`, và bỏ seed tạm `MOCK/mock` trong `ContinuityEpochBootstrapImpl`.
+2. **Usage Tracking & Audit cơ bản (`USR-13`):** Ghi `ai_usage_records` theo từng `provider_call_id`, cập nhật `user_usage_counters`, ghi `ai_execution_audits` và mở `GET /api/v1/me/usage-summary`.
+3. **Web Mốc 1 (`web/`):** Xây dựng UI workspace cho Projects, Project/Personal Intelligence, Credential BYOK + Privacy Disclosure, Chat Main SSE + Context Indicator + Usage Summary (hiện `web/` mới chỉ có khung `/projects`, `/api/health`, store và generated OpenAPI types).
 
 ### B. Mốc 2–4 & Chuẩn bị Staging/Production
 
