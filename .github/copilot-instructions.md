@@ -27,3 +27,6 @@ Khi sinh hoặc sửa code trong `core-backend/`, **BẮT BUỘC tuân thủ đ�
 5. **Đúng phạm vi domain & format trước khi xong:**
    - Chỉ tạo/sửa file trong package domain và bảng được giao (xem `.github/ownership.json`). Không tạo nhánh hay sửa ngoài phạm vi PR.
    - Chạy `.\mvnw.cmd spotless:apply` và `.\mvnw.cmd -B verify` trước khi mở PR.
+
+6. **Bản đồ trạng thái mảng AI (đọc trước khi quét code AI):**
+   - Trước khi đọc sâu `ai-service/`, `poc/`, hoặc `core-backend/src/main/java/com/contextflow/{context,knowledge,retrieval}/`, hãy đọc `docs/AI-MODULE-STATUS.md` để nắm nhanh các endpoint, interface, extension port và trạng thái hoàn thành của mảng AI.

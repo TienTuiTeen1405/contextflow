@@ -105,25 +105,30 @@ public class ContextSourceRepository {
             return Optional.empty();
         }
         if (subBranchId != null) {
-            List<UUID> anchorIds =
+            List<SubBranchScopeRow> branchRows =
                     jdbcTemplate.query(
                             """
-                            SELECT anchor_turn_id
+                            SELECT anchor_turn_id, status
                             FROM contextflow.sub_branches
                             WHERE project_id = ?
                               AND conversation_id = ?
                               AND main_stage_id = ?
                               AND id = ?
                             """,
-                            (rs, index) -> rs.getObject("anchor_turn_id", UUID.class),
+                            (rs, index) ->
+                                    new SubBranchScopeRow(
+                                            rs.getObject("anchor_turn_id", UUID.class),
+                                            rs.getString("status")),
                             projectId,
                             stage.getConversationId(),
                             stageId,
                             subBranchId);
-            if (anchorIds.isEmpty()) {
+            if (branchRows.isEmpty()) {
                 return Optional.empty();
             }
-            stage.setAnchorTurnId(anchorIds.getFirst());
+            SubBranchScopeRow branchRow = branchRows.getFirst();
+            stage.setAnchorTurnId(branchRow.anchorTurnId);
+            stage.setSubBranchStatus(branchRow.status);
         }
         return Optional.of(stage);
     }
@@ -726,5 +731,15 @@ public class ContextSourceRepository {
     private static Instant readInstant(ResultSet rs, String column) throws SQLException {
         java.sql.Timestamp ts = rs.getTimestamp(column);
         return ts == null ? null : ts.toInstant();
+    }
+
+    private static final class SubBranchScopeRow {
+        private final UUID anchorTurnId;
+        private final String status;
+
+        private SubBranchScopeRow(UUID anchorTurnId, String status) {
+            this.anchorTurnId = anchorTurnId;
+            this.status = status;
+        }
     }
 }

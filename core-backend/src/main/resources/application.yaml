@@ -34,6 +34,12 @@ contextflow:
     base-url: ${CF_AI_BASE_URL:http://127.0.0.1:8000}
   web:
     allowed-origins: ${CF_WEB_ALLOWED_ORIGINS:http://localhost:3000,http://127.0.0.1:3000}
+  knowledge:
+    outbox:
+      scheduling-enabled: ${CF_EMBEDDING_OUTBOX_SCHEDULING_ENABLED:true}
+      poll-interval-ms: ${CF_EMBEDDING_OUTBOX_POLL_INTERVAL_MS:2000}
+      initial-delay-ms: ${CF_EMBEDDING_OUTBOX_INITIAL_DELAY_MS:2000}
+      platform-embedding-credential: ${CF_PLATFORM_EMBEDDING_CREDENTIAL:}
 logging:
   pattern:
     level: "%5p [correlationId=%X{correlationId}]"

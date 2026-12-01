@@ -116,6 +116,7 @@ public class ContextCompilerServiceImpl implements ContextCompilerService {
                                 request.getMainStageId(),
                                 request.getSubBranchId())
                         .orElseThrow(ApiProblem::missing);
+        assertStageScopeNotDeleting(stage);
 
         UserIntelligenceRecord user =
                 contextSourceRepository
@@ -469,6 +470,22 @@ public class ContextCompilerServiceImpl implements ContextCompilerService {
             throw new ApiProblem(ErrorCode.PROJECT_DELETING, "Project is being deleted.");
         }
         return project;
+    }
+
+    private static void assertStageScopeNotDeleting(StageScopeRecord stage) {
+        if (isDeletingScopeStatus(stage.getConversationStatus())) {
+            throw new ApiProblem(ErrorCode.CHAT_SCOPE_LOCKED, "Conversation is being deleted.");
+        }
+        if (isDeletingScopeStatus(stage.getStageStatus())) {
+            throw new ApiProblem(ErrorCode.CHAT_SCOPE_LOCKED, "Main stage is being deleted.");
+        }
+        if (isDeletingScopeStatus(stage.getSubBranchStatus())) {
+            throw new ApiProblem(ErrorCode.CHAT_SCOPE_LOCKED, "Sub-branch is being deleted.");
+        }
+    }
+
+    private static boolean isDeletingScopeStatus(String status) {
+        return "DELETING".equals(status) || "DELETION_PREPARING".equals(status);
     }
 
     private static List<ActiveWindowTurnRecord> capToRecent(
