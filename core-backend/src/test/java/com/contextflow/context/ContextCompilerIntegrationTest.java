@@ -464,6 +464,48 @@ class ContextCompilerIntegrationTest {
         assertEquals(ErrorCode.PROJECT_DELETING, deleting.code());
     }
 
+    @Test
+    void compilePropagatesResolvedIntentToPromptEnvelopeOnRealSpringContext() {
+        bindDemoPrincipal();
+        UUID projectId = UUID.randomUUID();
+        UUID conversationId = UUID.randomUUID();
+        UUID stageId = UUID.randomUUID();
+
+        jdbcTemplate.update(
+                "INSERT INTO contextflow.projects (id, owner_user_id, name) VALUES (?, ?, 'Intent IT')",
+                projectId,
+                LocalDemoIdentity.USER_ID);
+        jdbcTemplate.update(
+                "INSERT INTO contextflow.conversations (id, project_id, title) VALUES (?, ?, 'Conv')",
+                conversationId,
+                projectId);
+        jdbcTemplate.update(
+                "INSERT INTO contextflow.main_stages (id, project_id, conversation_id, stage_order, title) VALUES (?, ?, ?, 1, 'Main 1')",
+                stageId,
+                projectId,
+                conversationId);
+
+        CompiledContextResult compiled =
+                contextCompilerService.compile(
+                        ContextCompileRequest.builder()
+                                .projectId(projectId)
+                                .conversationId(conversationId)
+                                .mainStageId(stageId)
+                                .currentUserContentBlocks(
+                                        List.of(
+                                                ContentBlockDto.textBlock(
+                                                        "So sánh quyết định CF-DEC-038 trước đây với bảng embedding_outbox hiện tại")))
+                                .build());
+
+        var intent = compiled.getPromptEnvelope().getResponseInstructions().getIntentContext();
+        assertEquals("COMPARE", intent.getPrimaryIntent());
+        assertEquals("HISTORICAL_OR_COMPARE", intent.getTimeScope());
+        assertTrue(intent.isExactLookup());
+        assertTrue(
+                intent.getResolvedEntities()
+                        .containsAll(List.of("CF-DEC-038", "embedding_outbox")));
+    }
+
     private void insertEpoch(
             UUID epochId, UUID projectId, UUID convId, UUID stageId, long epochNo, String status) {
         jdbcTemplate.update(
