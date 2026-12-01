@@ -35,11 +35,13 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -72,9 +74,9 @@ class HybridRetrievalIntegrationTest {
     @Autowired private JdbcTemplate jdbcTemplate;
     @Autowired private IndexGenerationBootstrap indexGenerationBootstrap;
     @Autowired private KnowledgeIngestionService ingestionService;
-    @Autowired private HybridRetrievalRepository retrievalRepository;
     @Autowired private KnowledgeRetrievalPort knowledgeRetrievalPort;
 
+    @MockitoSpyBean private HybridRetrievalRepository retrievalRepository;
     @MockitoBean private EmbeddingClient embeddingClient;
     @MockitoBean private EmbeddingCredentialProvider credentialProvider;
 
@@ -103,6 +105,7 @@ class HybridRetrievalIntegrationTest {
 
     @AfterEach
     void cleanUp() {
+        reset(retrievalRepository);
         jdbcTemplate.update("DELETE FROM contextflow.projects");
     }
 
@@ -264,6 +267,80 @@ class HybridRetrievalIntegrationTest {
                 result.getDegradedComponents().getFirst().getStatus());
         assertEquals(
                 "PROVIDER_UNAVAILABLE", result.getDegradedComponents().getFirst().getReasonCode());
+    }
+
+    @Test
+    void marksRetrievalPartialAndUnavailableWhenExactLookupFailsOnRealPostgres() {
+        List<Double> queryVec = basisVector(4);
+        ingestAndEmbed(
+                projectA,
+                "Quyết định CF-DEC-046 yêu cầu báo suy giảm khi nhánh tìm kiếm chính xác gặp lỗi.",
+                queryVec);
+
+        when(embeddingClient.embedBatch(any(EmbeddingBatchRequest.class), anyString()))
+                .thenReturn(
+                        EmbeddingBatchResponse.builder()
+                                .dispatched(true)
+                                .vectors(List.of(queryVec))
+                                .build());
+        doThrow(new DataAccessResourceFailureException("Simulated GIN exact lookup error"))
+                .when(retrievalRepository)
+                .searchExactTerms(any(), any(), anyList(), anyInt());
+
+        KnowledgeRetrievalResult partial =
+                knowledgeRetrievalPort.retrieve(
+                        KnowledgeRetrievalRequest.builder()
+                                .projectId(projectA)
+                                .queryText("Giải thích CF-DEC-046")
+                                .maxCandidates(10)
+                                .build());
+
+        assertEquals(RetrievalStatus.PARTIAL, partial.getRetrievalStatus());
+        assertFalse(partial.getItems().isEmpty(), "Vector + Keyword FTS must still return hits");
+        assertEquals(1, partial.getDegradedComponents().size());
+        assertEquals(
+                DegradedComponentType.KEYWORD_SEARCH,
+                partial.getDegradedComponents().getFirst().getComponent());
+        assertEquals(
+                DegradedComponentStatus.PARTIAL,
+                partial.getDegradedComponents().getFirst().getStatus());
+        assertEquals(
+                "EXACT_LOOKUP_UNAVAILABLE",
+                partial.getDegradedComponents().getFirst().getReasonCode());
+
+        // When Vector, Keyword, and Exact ALL fail -> UNAVAILABLE + INSUFFICIENT with combined
+        // KEYWORD_SEARCH degraded entry (no duplicate component entries).
+        when(embeddingClient.embedBatch(any(EmbeddingBatchRequest.class), anyString()))
+                .thenThrow(
+                        new EmbeddingClientException(
+                                ProviderErrorCategory.TRANSIENT_RETRYABLE,
+                                "PROVIDER_UNAVAILABLE",
+                                true,
+                                null,
+                                false,
+                                "Simulated embedding outage"));
+        doThrow(new DataAccessResourceFailureException("Simulated FTS error"))
+                .when(retrievalRepository)
+                .searchKeyword(any(), any(), anyString(), anyInt());
+
+        KnowledgeRetrievalResult unavailable =
+                knowledgeRetrievalPort.retrieve(
+                        KnowledgeRetrievalRequest.builder()
+                                .projectId(projectA)
+                                .queryText("Giải thích CF-DEC-046")
+                                .maxCandidates(10)
+                                .build());
+
+        assertEquals(RetrievalStatus.UNAVAILABLE, unavailable.getRetrievalStatus());
+        assertEquals(EvidenceSufficiency.INSUFFICIENT, unavailable.getEvidenceSufficiency());
+        assertEquals(2, unavailable.getDegradedComponents().size());
+        assertTrue(
+                unavailable.getDegradedComponents().stream()
+                        .anyMatch(d ->
+                                d.getComponent() == DegradedComponentType.KEYWORD_SEARCH
+                                        && d.getStatus() == DegradedComponentStatus.UNAVAILABLE
+                                        && "KEYWORD_AND_EXACT_LOOKUP_UNAVAILABLE"
+                                                .equals(d.getReasonCode())));
     }
 
     private KnowledgeIngestionResult ingestAndEmbed(

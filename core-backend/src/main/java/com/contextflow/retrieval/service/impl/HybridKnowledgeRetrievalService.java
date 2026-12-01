@@ -101,8 +101,9 @@ public class HybridKnowledgeRetrievalService implements KnowledgeRetrievalPort {
                         () -> runKeywordBranch(request, activeGen, perBranchLimit),
                         retrievalExecutor);
 
-        CompletableFuture<List<RetrievedChunkHit>> exactFuture =
-                intent.isExactLookup() && !intent.getResolvedEntities().isEmpty()
+        boolean exactInvoked = intent.isExactLookup() && !intent.getResolvedEntities().isEmpty();
+        CompletableFuture<BranchOutcome> exactFuture =
+                exactInvoked
                         ? CompletableFuture.supplyAsync(
                                 () ->
                                         runExactBranch(
@@ -111,26 +112,37 @@ public class HybridKnowledgeRetrievalService implements KnowledgeRetrievalPort {
                                                 intent.getResolvedEntities(),
                                                 perBranchLimit),
                                 retrievalExecutor)
-                        : CompletableFuture.completedFuture(List.of());
+                        : CompletableFuture.completedFuture(BranchOutcome.ok(List.of()));
 
         BranchOutcome vectorOutcome = vectorFuture.join();
         BranchOutcome keywordOutcome = keywordFuture.join();
-        List<RetrievedChunkHit> exactHits = exactFuture.join();
+        BranchOutcome exactOutcome = exactFuture.join();
+
+        boolean vectorFailed = vectorOutcome.degradedComponent != null;
+        boolean keywordFailed = keywordOutcome.degradedComponent != null;
+        boolean exactFailed = exactOutcome.degradedComponent != null;
 
         List<DegradedComponentDto> degraded = new ArrayList<>();
-        if (vectorOutcome.degradedComponent != null) {
+        if (vectorFailed) {
             degraded.add(vectorOutcome.degradedComponent);
         }
-        if (keywordOutcome.degradedComponent != null) {
+        if (keywordFailed && exactFailed) {
+            degraded.add(
+                    DegradedComponentDto.builder()
+                            .component(DegradedComponentType.KEYWORD_SEARCH)
+                            .status(DegradedComponentStatus.UNAVAILABLE)
+                            .reasonCode("KEYWORD_AND_EXACT_LOOKUP_UNAVAILABLE")
+                            .build());
+        } else if (keywordFailed) {
             degraded.add(keywordOutcome.degradedComponent);
+        } else if (exactFailed) {
+            degraded.add(exactOutcome.degradedComponent);
         }
 
         RetrievalStatus retrievalStatus;
         if (degraded.isEmpty()) {
             retrievalStatus = RetrievalStatus.COMPLETE;
-        } else if (vectorOutcome.degradedComponent != null
-                && keywordOutcome.degradedComponent != null
-                && exactHits.isEmpty()) {
+        } else if (vectorFailed && keywordFailed && (!exactInvoked || exactFailed)) {
             retrievalStatus = RetrievalStatus.UNAVAILABLE;
         } else {
             retrievalStatus = RetrievalStatus.PARTIAL;
@@ -138,7 +150,7 @@ public class HybridKnowledgeRetrievalService implements KnowledgeRetrievalPort {
 
         RrfFusionRanker.RankedRetrievalOutcome ranked =
                 rrfFusionRanker.fuseAndRank(
-                        vectorOutcome.hits, keywordOutcome.hits, exactHits, maxCandidates);
+                        vectorOutcome.hits, keywordOutcome.hits, exactOutcome.hits, maxCandidates);
 
         return KnowledgeRetrievalResult.builder()
                 .items(ranked.getCandidates())
@@ -215,17 +227,22 @@ public class HybridKnowledgeRetrievalService implements KnowledgeRetrievalPort {
         }
     }
 
-    private List<RetrievedChunkHit> runExactBranch(
+    private BranchOutcome runExactBranch(
             KnowledgeRetrievalRequest request,
             ActiveIndexGenerationDto activeGen,
             List<String> terms,
             int limit) {
         try {
-            return retrievalRepository.searchExactTerms(
-                    request.getProjectId(), activeGen.getId(), terms, limit);
+            List<RetrievedChunkHit> hits =
+                    retrievalRepository.searchExactTerms(
+                            request.getProjectId(), activeGen.getId(), terms, limit);
+            return BranchOutcome.ok(hits);
         } catch (Exception ex) {
-            log.warn("Exact lookup branch failed exc_type={}", ex.getClass().getSimpleName());
-            return List.of();
+            log.warn("Exact lookup degraded exc_type={}", ex.getClass().getSimpleName());
+            return BranchOutcome.degraded(
+                    DegradedComponentType.KEYWORD_SEARCH,
+                    DegradedComponentStatus.PARTIAL,
+                    "EXACT_LOOKUP_UNAVAILABLE");
         }
     }
 
@@ -244,11 +261,16 @@ public class HybridKnowledgeRetrievalService implements KnowledgeRetrievalPort {
         }
 
         private static BranchOutcome degraded(DegradedComponentType type, String reasonCode) {
+            return degraded(type, DegradedComponentStatus.UNAVAILABLE, reasonCode);
+        }
+
+        private static BranchOutcome degraded(
+                DegradedComponentType type, DegradedComponentStatus status, String reasonCode) {
             return new BranchOutcome(
                     List.of(),
                     DegradedComponentDto.builder()
                             .component(type)
-                            .status(DegradedComponentStatus.UNAVAILABLE)
+                            .status(status)
                             .reasonCode(reasonCode)
                             .build());
         }
