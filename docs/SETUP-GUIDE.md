@@ -329,7 +329,7 @@ uv run mypy app tests
 uv run pytest
 ```
 
-Chung tại root sau `npm ci`: `npm run owners:check`, `npm run contracts:check`, `npm run format:check`.
+Chung tại root sau `npm ci`: `npm run owners:check`, `npm run contracts:check`.
 
 Tên branch và commit theo bảng 6.9; không cần mã Jira. Dùng checklist 6.11 và mẫu PR trong `.github/pull_request_template.md` trước khi bàn giao.
 

@@ -25,4 +25,5 @@ public class StageScopeRecord {
     private String stageStatus;
     private String conversationStatus;
     private UUID anchorTurnId;
+    private String subBranchStatus;
 }

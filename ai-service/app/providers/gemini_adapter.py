@@ -233,6 +233,28 @@ def _reconstruct_stream_steps(
     return reconstructed
 
 
+def _require_completed_status(interaction: object) -> str:
+    """Ensure terminal interaction status is strictly 'completed' before returning success."""
+    raw_status = _read_field(interaction, "status")
+    if raw_status is None or not str(raw_status).strip():
+        raise AdapterOutputValidationError(
+            "INVALID_ADAPTER_OUTPUT",
+            "Provider interaction omitted terminal status",
+        )
+    normalized = str(raw_status).strip().lower()
+    if normalized == "completed":
+        return "STOP"
+    if normalized in {"failed", "cancelled"}:
+        raise _build_stream_event_error(
+            interaction,
+            f"Interaction ended with status={normalized}",
+        )
+    raise AdapterOutputValidationError(
+        "INVALID_ADAPTER_OUTPUT",
+        f"Provider interaction returned non-completed status={normalized}",
+    )
+
+
 def _format_embedding_text(task_type: EmbeddingTask, text: str) -> str:
     if task_type == "QUERY_EMBEDDING":
         return f"task: search result | query: {text}"
@@ -427,6 +449,8 @@ class GeminiInteractionsAdapter:
                 if completed_interaction is None:
                     raise RuntimeError("Stream ended before interaction.completed")
 
+                finish_reason = _require_completed_status(completed_interaction)
+
                 native_steps = _reconstruct_stream_steps(
                     completed_interaction,
                     started_steps,
@@ -444,10 +468,6 @@ class GeminiInteractionsAdapter:
 
                 usage_status, usage = map_provider_usage(
                     _read_field(completed_interaction, "usage")
-                )
-                raw_status = _read_field(completed_interaction, "status")
-                finish_reason = (
-                    "STOP" if raw_status in (None, "completed") else str(raw_status).upper()
                 )
                 raw_tier = _read_field(completed_interaction, "service_tier")
                 service_tier = str(raw_tier) if raw_tier is not None else None
@@ -552,6 +572,22 @@ class GeminiInteractionsAdapter:
                 ) from exc
 
         completed_at = datetime.now(UTC)
+        usage_status, usage = map_provider_usage(_read_field(interaction, "usage"))
+        try:
+            finish_reason = _require_completed_status(interaction)
+        except Exception as exc:
+            mapped = map_provider_exception(exc)
+            raise ProviderExecutionError(
+                error_code=mapped.error_code,
+                error_category=mapped.error_category,
+                dispatched=True,
+                occurred_at=occurred_at,
+                retryable=mapped.retryable,
+                retry_after_seconds=mapped.retry_after_seconds,
+                usage_status=usage_status,
+                usage=usage,
+            ) from exc
+
         raw_steps = _read_field(interaction, "steps") or []
         native_steps = [_dump_step_opaque(step) for step in raw_steps]
         raw_output_text = _read_field(interaction, "output_text")
@@ -560,7 +596,6 @@ class GeminiInteractionsAdapter:
             if isinstance(raw_output_text, str) and raw_output_text
             else _extract_model_output_text(native_steps)
         )
-        usage_status, usage = map_provider_usage(_read_field(interaction, "usage"))
 
         try:
             parsed_json: dict[str, JsonValue] | list[JsonValue] | None = (
@@ -579,8 +614,6 @@ class GeminiInteractionsAdapter:
             ) from exc
 
         raw_id = _read_field(interaction, "id")
-        raw_status = _read_field(interaction, "status")
-        finish_reason = "STOP" if raw_status in (None, "completed") else str(raw_status).upper()
         raw_tier = _read_field(interaction, "service_tier")
         raw_model = _read_field(interaction, "model")
 
