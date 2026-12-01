@@ -102,6 +102,134 @@ public class KnowledgeIngestionRepository {
         return itemId;
     }
 
+    /**
+     * Atomically inserts a MAIN_TURN knowledge_item or upgrades an existing row when a strictly
+     * newer source_revision arrives. Returns empty if an equal or newer revision already exists,
+     * allowing concurrent duplicate calls to settle idempotently without constraint errors.
+     */
+    public Optional<UpsertedKnowledgeItem> upsertMainTurnKnowledgeItem(
+            UUID projectId,
+            UUID conversationId,
+            UUID stageId,
+            UUID turnId,
+            long sourceRevision,
+            String title,
+            String content) {
+        UUID candidateId = UUID.randomUUID();
+        List<UpsertedKnowledgeItem> rows =
+                jdbcTemplate.query(
+                        """
+                        INSERT INTO contextflow.knowledge_items (
+                            id, project_id, item_type, source_conversation_id, source_stage_id,
+                            source_turn_id, source_branch_id, source_revision, title, content,
+                            is_active, soft_deleted_at
+                        )
+                        VALUES (?, ?, 'MAIN_TURN', ?, ?, ?, NULL, ?, ?, ?, true, NULL)
+                        ON CONFLICT (project_id, source_turn_id)
+                            WHERE item_type = 'MAIN_TURN' AND source_turn_id IS NOT NULL
+                        DO UPDATE SET
+                            source_conversation_id = EXCLUDED.source_conversation_id,
+                            source_stage_id = EXCLUDED.source_stage_id,
+                            source_revision = EXCLUDED.source_revision,
+                            title = EXCLUDED.title,
+                            content = EXCLUDED.content,
+                            is_active = true,
+                            soft_deleted_at = NULL,
+                            updated_at = now()
+                        WHERE contextflow.knowledge_items.source_revision < EXCLUDED.source_revision
+                        RETURNING id, (xmax = 0) AS inserted
+                        """,
+                        (rs, rowNum) ->
+                                new UpsertedKnowledgeItem(
+                                        rs.getObject("id", UUID.class), rs.getBoolean("inserted")),
+                        candidateId,
+                        projectId,
+                        conversationId,
+                        stageId,
+                        turnId,
+                        sourceRevision,
+                        title,
+                        content);
+        return rows.stream().findFirst();
+    }
+
+    /**
+     * Deactivates an existing MAIN_TURN knowledge_item when a strictly newer revision filters down
+     * to blank indexable content (e.g. only excluded sub-branch quotes remain).
+     */
+    public Optional<UUID> deactivateMainTurnKnowledgeItemIfNewerRevision(
+            UUID projectId,
+            UUID conversationId,
+            UUID stageId,
+            UUID turnId,
+            long sourceRevision,
+            String title) {
+        List<UUID> ids =
+                jdbcTemplate.query(
+                        """
+                        UPDATE contextflow.knowledge_items
+                        SET source_conversation_id = ?,
+                            source_stage_id = ?,
+                            source_revision = ?,
+                            title = ?,
+                            content = '',
+                            is_active = false,
+                            soft_deleted_at = now(),
+                            updated_at = now()
+                        WHERE project_id = ?
+                          AND item_type = 'MAIN_TURN'
+                          AND source_turn_id = ?
+                          AND source_revision < ?
+                        RETURNING id
+                        """,
+                        (rs, rowNum) -> rs.getObject("id", UUID.class),
+                        conversationId,
+                        stageId,
+                        sourceRevision,
+                        title,
+                        projectId,
+                        turnId,
+                        sourceRevision);
+        return ids.stream().findFirst();
+    }
+
+    public int cancelSupersededOutboxItems(
+            UUID projectId, UUID knowledgeItemId, long newerSourceRevision) {
+        return jdbcTemplate.update(
+                """
+                UPDATE contextflow.embedding_outbox
+                SET status = 'CANCELLED',
+                    worker_token = NULL,
+                    lease_expires_at = NULL,
+                    error_category = 'SOURCE_INVALIDATED',
+                    last_error_code = 'SUPERSEDED_BY_NEWER_REVISION',
+                    updated_at = now()
+                WHERE project_id = ?
+                  AND knowledge_item_id = ?
+                  AND source_revision < ?
+                  AND status IN ('PENDING', 'IN_PROGRESS', 'CONFIGURATION_BLOCKED', 'HARD_QUOTA_BLOCKED')
+                """,
+                projectId,
+                knowledgeItemId,
+                newerSourceRevision);
+    }
+
+    public int deactivateSupersededChunks(
+            UUID projectId, UUID knowledgeItemId, long newerSourceRevision) {
+        return jdbcTemplate.update(
+                """
+                UPDATE contextflow.knowledge_chunks
+                SET is_active = false
+                WHERE project_id = ?
+                  AND knowledge_item_id = ?
+                  AND source_revision < ?
+                  AND is_active = true
+                """,
+                projectId,
+                knowledgeItemId,
+                newerSourceRevision);
+    }
+
     public UUID insertKnowledgeChunk(
             UUID projectId,
             UUID knowledgeItemId,
@@ -512,6 +640,24 @@ public class KnowledgeIngestionRepository {
             return HexFormat.of().formatHex(digest);
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException("SHA-256 unavailable", e);
+        }
+    }
+
+    public static final class UpsertedKnowledgeItem {
+        private final UUID id;
+        private final boolean inserted;
+
+        public UpsertedKnowledgeItem(UUID id, boolean inserted) {
+            this.id = id;
+            this.inserted = inserted;
+        }
+
+        public UUID getId() {
+            return id;
+        }
+
+        public boolean isInserted() {
+            return inserted;
         }
     }
 

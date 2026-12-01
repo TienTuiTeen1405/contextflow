@@ -23,8 +23,13 @@ import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -456,6 +461,280 @@ class KnowledgeIngestionAndOutboxIntegrationTest {
         assertEquals("HARD_QUOTA_BLOCKED", rowQuota.get("status"));
         assertEquals("HARD_QUOTA_BLOCKED", rowQuota.get("error_category"));
         assertEquals("PROVIDER_QUOTA_EXHAUSTED", rowQuota.get("last_error_code"));
+    }
+
+    @Test
+    void reIngestWithHigherSourceRevisionSupersedesOldChunksAndCancelsOldOutbox() {
+        UUID conversationId = UUID.randomUUID();
+        UUID stageId = UUID.randomUUID();
+        UUID turnId = UUID.randomUUID();
+
+        KnowledgeIngestionResult rev1 =
+                ingestionService.ingestCommittedMainTurn(
+                        TurnIngestionRequest.builder()
+                                .projectId(projectId)
+                                .conversationId(conversationId)
+                                .mainStageId(stageId)
+                                .turnId(turnId)
+                                .sourceRevision(1L)
+                                .title("Rev 1 Title")
+                                .userContentBlocks(
+                                        List.of(TurnContentBlockDto.textBlock("Nội dung rev 1")))
+                                .assistantText("Trả lời bản 1 cho turn.")
+                                .build());
+        assertFalse(rev1.isSkipped());
+        assertEquals(1, rev1.getChunkIds().size());
+        assertEquals(1, rev1.getOutboxIds().size());
+
+        // Simulate rev-1 outbox item currently IN_PROGRESS with lease fields populated
+        jdbcTemplate.update(
+                """
+                UPDATE contextflow.embedding_outbox
+                SET status = 'IN_PROGRESS',
+                    worker_token = ?,
+                    lease_expires_at = now() + interval '60 seconds'
+                WHERE id = ?
+                """,
+                UUID.randomUUID(),
+                rev1.getOutboxIds().getFirst());
+
+        // Re-ingest same turn with sourceRevision = 2
+        KnowledgeIngestionResult rev2 =
+                ingestionService.ingestCommittedMainTurn(
+                        TurnIngestionRequest.builder()
+                                .projectId(projectId)
+                                .conversationId(conversationId)
+                                .mainStageId(stageId)
+                                .turnId(turnId)
+                                .sourceRevision(2L)
+                                .title("Rev 2 Title")
+                                .userContentBlocks(
+                                        List.of(TurnContentBlockDto.textBlock("Nội dung rev 2")))
+                                .assistantText("Trả lời bản 2 đã cập nhật CF-DEC-042.")
+                                .build());
+
+        assertFalse(rev2.isSkipped());
+        assertEquals(rev1.getKnowledgeItemId(), rev2.getKnowledgeItemId());
+        assertEquals(1, rev2.getChunkIds().size());
+        assertEquals(1, rev2.getOutboxIds().size());
+        assertNotEquals(rev1.getChunkIds().getFirst(), rev2.getChunkIds().getFirst());
+
+        Map<String, Object> itemRow =
+                jdbcTemplate.queryForMap(
+                        "SELECT source_revision, is_active, title FROM contextflow.knowledge_items WHERE id = ?",
+                        rev1.getKnowledgeItemId());
+        assertEquals(2L, ((Number) itemRow.get("source_revision")).longValue());
+        assertEquals(Boolean.TRUE, itemRow.get("is_active"));
+        assertEquals("Rev 2 Title", itemRow.get("title"));
+
+        assertEquals(
+                Boolean.FALSE,
+                jdbcTemplate.queryForObject(
+                        "SELECT is_active FROM contextflow.knowledge_chunks WHERE id = ?",
+                        Boolean.class,
+                        rev1.getChunkIds().getFirst()));
+        assertEquals(
+                Boolean.TRUE,
+                jdbcTemplate.queryForObject(
+                        "SELECT is_active FROM contextflow.knowledge_chunks WHERE id = ?",
+                        Boolean.class,
+                        rev2.getChunkIds().getFirst()));
+
+        Map<String, Object> rev1Outbox =
+                jdbcTemplate.queryForMap(
+                        "SELECT status, worker_token, lease_expires_at, error_category, last_error_code "
+                                + "FROM contextflow.embedding_outbox WHERE id = ?",
+                        rev1.getOutboxIds().getFirst());
+        assertEquals("CANCELLED", rev1Outbox.get("status"));
+        assertNull(rev1Outbox.get("worker_token"));
+        assertNull(rev1Outbox.get("lease_expires_at"));
+        assertEquals("SOURCE_INVALIDATED", rev1Outbox.get("error_category"));
+        assertEquals("SUPERSEDED_BY_NEWER_REVISION", rev1Outbox.get("last_error_code"));
+
+        assertEquals(
+                "PENDING",
+                jdbcTemplate.queryForObject(
+                        "SELECT status FROM contextflow.embedding_outbox WHERE id = ?",
+                        String.class,
+                        rev2.getOutboxIds().getFirst()));
+
+        // Stale or equal revisions must be ignored idempotently
+        KnowledgeIngestionResult staleRev1 =
+                ingestionService.ingestCommittedMainTurn(
+                        TurnIngestionRequest.builder()
+                                .projectId(projectId)
+                                .conversationId(conversationId)
+                                .mainStageId(stageId)
+                                .turnId(turnId)
+                                .sourceRevision(1L)
+                                .userContentBlocks(
+                                        List.of(TurnContentBlockDto.textBlock("Stale rev 1")))
+                                .assistantText("Should be skipped")
+                                .build());
+        assertTrue(staleRev1.isSkipped());
+        assertEquals(rev1.getKnowledgeItemId(), staleRev1.getKnowledgeItemId());
+    }
+
+    @Test
+    void reIngestWithBlankFilteredContentDeactivatesExistingItemAndReactivatesOnNewerRevision() {
+        UUID conversationId = UUID.randomUUID();
+        UUID stageId = UUID.randomUUID();
+        UUID turnId = UUID.randomUUID();
+
+        KnowledgeIngestionResult rev1 =
+                ingestionService.ingestCommittedMainTurn(
+                        TurnIngestionRequest.builder()
+                                .projectId(projectId)
+                                .conversationId(conversationId)
+                                .mainStageId(stageId)
+                                .turnId(turnId)
+                                .sourceRevision(1L)
+                                .userContentBlocks(
+                                        List.of(TurnContentBlockDto.textBlock("Nội dung bản 1")))
+                                .assistantText("Đáp án bản 1")
+                                .build());
+        assertFalse(rev1.isSkipped());
+
+        // Rev 2 has only excluded quote and blank assistant text -> deactivates item & old
+        // chunk/outbox
+        KnowledgeIngestionResult rev2 =
+                ingestionService.ingestCommittedMainTurn(
+                        TurnIngestionRequest.builder()
+                                .projectId(projectId)
+                                .conversationId(conversationId)
+                                .mainStageId(stageId)
+                                .turnId(turnId)
+                                .sourceRevision(2L)
+                                .userContentBlocks(
+                                        List.of(TurnContentBlockDto.quoteRefBlock("q_excluded")))
+                                .quoteSnapshots(
+                                        List.of(
+                                                TurnQuoteExclusionDto.builder()
+                                                        .quoteRefId("q_excluded")
+                                                        .snapshotText("EXCLUDED_SUB_BRANCH_ONLY")
+                                                        .excludeFromAutoKb(true)
+                                                        .build()))
+                                .assistantText("   ")
+                                .build());
+
+        assertFalse(rev2.isSkipped());
+        assertEquals(rev1.getKnowledgeItemId(), rev2.getKnowledgeItemId());
+        assertTrue(rev2.getChunkIds().isEmpty());
+
+        Map<String, Object> deactivatedItem =
+                jdbcTemplate.queryForMap(
+                        "SELECT is_active, soft_deleted_at, source_revision FROM contextflow.knowledge_items WHERE id = ?",
+                        rev1.getKnowledgeItemId());
+        assertEquals(Boolean.FALSE, deactivatedItem.get("is_active"));
+        assertNotNull(deactivatedItem.get("soft_deleted_at"));
+        assertEquals(2L, ((Number) deactivatedItem.get("source_revision")).longValue());
+        assertEquals(
+                Boolean.FALSE,
+                jdbcTemplate.queryForObject(
+                        "SELECT is_active FROM contextflow.knowledge_chunks WHERE id = ?",
+                        Boolean.class,
+                        rev1.getChunkIds().getFirst()));
+        assertEquals(
+                "CANCELLED",
+                jdbcTemplate.queryForObject(
+                        "SELECT status FROM contextflow.embedding_outbox WHERE id = ?",
+                        String.class,
+                        rev1.getOutboxIds().getFirst()));
+
+        // Rev 3 restores indexable content -> reactivates the same knowledge_item
+        KnowledgeIngestionResult rev3 =
+                ingestionService.ingestCommittedMainTurn(
+                        TurnIngestionRequest.builder()
+                                .projectId(projectId)
+                                .conversationId(conversationId)
+                                .mainStageId(stageId)
+                                .turnId(turnId)
+                                .sourceRevision(3L)
+                                .userContentBlocks(
+                                        List.of(TurnContentBlockDto.textBlock("Nội dung bản 3")))
+                                .assistantText("Phục hồi nội dung sạch cho KB.")
+                                .build());
+
+        assertFalse(rev3.isSkipped());
+        assertEquals(rev1.getKnowledgeItemId(), rev3.getKnowledgeItemId());
+        Map<String, Object> reactivatedItem =
+                jdbcTemplate.queryForMap(
+                        "SELECT is_active, soft_deleted_at, source_revision FROM contextflow.knowledge_items WHERE id = ?",
+                        rev1.getKnowledgeItemId());
+        assertEquals(Boolean.TRUE, reactivatedItem.get("is_active"));
+        assertNull(reactivatedItem.get("soft_deleted_at"));
+        assertEquals(3L, ((Number) reactivatedItem.get("source_revision")).longValue());
+        assertEquals(
+                Boolean.TRUE,
+                jdbcTemplate.queryForObject(
+                        "SELECT is_active FROM contextflow.knowledge_chunks WHERE id = ?",
+                        Boolean.class,
+                        rev3.getChunkIds().getFirst()));
+    }
+
+    @Test
+    void concurrentIngestionForSameTurnAndRevisionIsIdempotentWithoutIntegrityError()
+            throws Exception {
+        UUID conversationId = UUID.randomUUID();
+        UUID stageId = UUID.randomUUID();
+        UUID turnId = UUID.randomUUID();
+        TurnIngestionRequest req =
+                TurnIngestionRequest.builder()
+                        .projectId(projectId)
+                        .conversationId(conversationId)
+                        .mainStageId(stageId)
+                        .turnId(turnId)
+                        .sourceRevision(1L)
+                        .userContentBlocks(
+                                List.of(TurnContentBlockDto.textBlock("Concurrent race turn")))
+                        .assistantText("Concurrent race response")
+                        .build();
+
+        CountDownLatch ready = new CountDownLatch(2);
+        CountDownLatch start = new CountDownLatch(1);
+        try (ExecutorService pool = Executors.newFixedThreadPool(2)) {
+            Future<KnowledgeIngestionResult> f1 =
+                    pool.submit(() -> {
+                        ready.countDown();
+                        start.await();
+                        return ingestionService.ingestCommittedMainTurn(req);
+                    });
+            Future<KnowledgeIngestionResult> f2 =
+                    pool.submit(() -> {
+                        ready.countDown();
+                        start.await();
+                        return ingestionService.ingestCommittedMainTurn(req);
+                    });
+            ready.await();
+            start.countDown();
+
+            KnowledgeIngestionResult r1 = f1.get();
+            KnowledgeIngestionResult r2 = f2.get();
+
+            assertNotEquals(r1.isSkipped(), r2.isSkipped());
+            assertNotNull(r1.getKnowledgeItemId());
+            assertEquals(r1.getKnowledgeItemId(), r2.getKnowledgeItemId());
+        }
+
+        assertEquals(
+                1,
+                jdbcTemplate.queryForObject(
+                        "SELECT count(*) FROM contextflow.knowledge_items WHERE project_id = ? AND source_turn_id = ?",
+                        Integer.class,
+                        projectId,
+                        turnId));
+        assertEquals(
+                1,
+                jdbcTemplate.queryForObject(
+                        "SELECT count(*) FROM contextflow.knowledge_chunks WHERE project_id = ?",
+                        Integer.class,
+                        projectId));
+        assertEquals(
+                1,
+                jdbcTemplate.queryForObject(
+                        "SELECT count(*) FROM contextflow.embedding_outbox WHERE project_id = ?",
+                        Integer.class,
+                        projectId));
     }
 
     private KnowledgeIngestionResult ingestSimpleTurn(String text) {
