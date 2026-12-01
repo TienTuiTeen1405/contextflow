@@ -219,6 +219,7 @@ def test_gemini_adapter_generate_validates_schema_and_omits_v1beta_mime_type() -
         sync_result=_StubObj(
             {
                 "id": "gen-1",
+                "status": "completed",
                 "model": "gemini-3.5-flash-lite",
                 "output_text": '{"summary": "Compiled summary"}',
                 "steps": [
@@ -577,3 +578,107 @@ async def test_gemini_adapter_stream_maps_error_events_through_error_mapper() ->
     assert fail_429.error_code == "PROVIDER_RATE_LIMITED"
     assert fail_429.retryable is True
     assert fail_429.retry_after_seconds == 10
+
+
+@pytest.mark.parametrize(
+    ("raw_status", "err_payload", "expected_category", "expected_retryable"),
+    [
+        ("failed", {"code": "503", "message": "Backend unavailable"}, "TRANSIENT_RETRYABLE", True),
+        ("cancelled", None, "UNKNOWN_REQUIRES_REVIEW", False),
+        (None, None, "PERMANENT_INPUT_ERROR", False),
+    ],
+)
+def test_gemini_adapter_generate_rejects_failed_cancelled_or_missing_status(
+    raw_status: str | None,
+    err_payload: dict[str, Any] | None,
+    expected_category: str,
+    expected_retryable: bool,
+) -> None:
+    req = contracts.GenerateInput.model_validate(load_fixture("generate-input.json"))
+    interaction_data: dict[str, Any] = {
+        "id": "gen-non-ok",
+        "output_text": '{"summary": "Should not succeed"}',
+        "steps": [
+            {
+                "type": "model_output",
+                "content": [{"type": "text", "text": '{"summary": "Should not succeed"}'}],
+            }
+        ],
+        "usage": {"total_input_tokens": 10, "total_output_tokens": 0, "total_tokens": 10},
+    }
+    if raw_status is not None:
+        interaction_data["status"] = raw_status
+    if err_payload is not None:
+        interaction_data["error"] = _StubObj(err_payload)
+
+    adapter = GeminiInteractionsAdapter(
+        client_factory=lambda _cred, **_kw: _StubClient(sync_result=_StubObj(interaction_data))
+    )
+    token = set_current_provider_credential(SecretStr("AIzaSyUnitTestGenStatus1"))
+    try:
+        with pytest.raises(ProviderExecutionError) as exc_info:
+            adapter.generate(req)
+    finally:
+        reset_current_provider_credential(token)
+
+    assert exc_info.value.dispatched is True
+    assert exc_info.value.error_category == expected_category
+    assert exc_info.value.retryable is expected_retryable
+    assert exc_info.value.usage_status == "PARTIAL"
+    assert exc_info.value.usage.input_tokens == 10
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    ("raw_status", "err_payload", "expected_category", "expected_retryable"),
+    [
+        ("failed", {"code": "503", "message": "Stream failed"}, "TRANSIENT_RETRYABLE", True),
+        ("cancelled", None, "UNKNOWN_REQUIRES_REVIEW", False),
+        (None, None, "PERMANENT_INPUT_ERROR", False),
+    ],
+)
+async def test_gemini_adapter_stream_rejects_failed_cancelled_or_missing_completed_status(
+    raw_status: str | None,
+    err_payload: dict[str, Any] | None,
+    expected_category: str,
+    expected_retryable: bool,
+) -> None:
+    req = contracts.StreamInput.model_validate(load_fixture("stream-input.json"))
+    completed_data: dict[str, Any] = {
+        "id": "int-non-ok",
+        "steps": [{"type": "model_output", "content": [{"type": "text", "text": "Partial"}]}],
+    }
+    if raw_status is not None:
+        completed_data["status"] = raw_status
+    if err_payload is not None:
+        completed_data["error"] = _StubObj(err_payload)
+
+    events = [
+        _StubObj(
+            {
+                "event_type": "interaction.created",
+                "interaction": _StubObj({"id": "int-non-ok"}),
+            }
+        ),
+        _StubObj(
+            {
+                "event_type": "interaction.completed",
+                "interaction": _StubObj(completed_data),
+            }
+        ),
+    ]
+    adapter = GeminiInteractionsAdapter(
+        client_factory=lambda _cred, **_kw: _StubClient(stream_events=events)
+    )
+    token = set_current_provider_credential(SecretStr("AIzaSyUnitTestStreamSt1"))
+    try:
+        emitted = [item async for item in adapter.stream(req)]
+    finally:
+        reset_current_provider_credential(token)
+
+    assert [name for name, _ in emitted] == ["provider.dispatched", "provider.failed"]
+    failure = emitted[-1][1]
+    assert isinstance(failure, contracts.ProviderFailure)
+    assert failure.dispatched is True
+    assert failure.error_category == expected_category
+    assert failure.retryable is expected_retryable
