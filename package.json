@@ -23,8 +23,6 @@
     "dev:web": "npm run dev --workspace @contextflow/web",
     "build:web": "npm run build --workspace @contextflow/web",
     "check:web": "npm run check --workspace @contextflow/web",
-    "format": "prettier --write .",
-    "format:check": "prettier --check .",
     "infra:up": "docker compose --env-file infra/.env -f infra/compose.yaml up -d postgres",
     "infra:up:ide": "docker compose --env-file infra/.env -f infra/compose.yaml -f infra/compose.ide.yaml up -d --build --wait --wait-timeout 180 postgres ai-service",
     "infra:down": "docker compose --env-file infra/.env -f infra/compose.yaml down",

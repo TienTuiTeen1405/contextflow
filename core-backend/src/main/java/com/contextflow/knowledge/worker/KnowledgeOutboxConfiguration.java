@@ -3,13 +3,13 @@ package com.contextflow.knowledge.worker;
 import com.contextflow.knowledge.port.EmbeddingCredentialProvider;
 import java.time.Clock;
 import java.util.Optional;
-import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
 
-@AutoConfiguration
+@Configuration
 @EnableConfigurationProperties(KnowledgeOutboxProperties.class)
 public class KnowledgeOutboxConfiguration {
     @Bean
