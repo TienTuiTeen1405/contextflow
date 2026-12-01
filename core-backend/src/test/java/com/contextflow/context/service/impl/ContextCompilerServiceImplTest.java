@@ -75,7 +75,7 @@ class ContextCompilerServiceImplTest {
         service =
                 new ContextCompilerServiceImpl(
                         currentUserProvider,
-                        contextSourceRepository,
+                        new ContextReadSnapshotLoader(contextSourceRepository),
                         new IntentResolver(),
                         knowledgeRetrievalPort,
                         sourceOfTruthPort,
