@@ -39,27 +39,57 @@ public class KnowledgeIngestionServiceImpl implements KnowledgeIngestionService 
             return KnowledgeIngestionResult.builder().skipped(true).build();
         }
 
-        // Idempotent guard against duplicate projection for the same committed MAIN turn.
-        var existingItemId =
-                repository.findMainTurnKnowledgeItemId(request.getProjectId(), request.getTurnId());
-        if (existingItemId.isPresent()) {
-            return KnowledgeIngestionResult.builder()
-                    .knowledgeItemId(existingItemId.get())
-                    .skipped(true)
-                    .build();
-        }
-
+        long revision = Math.max(1L, request.getSourceRevision());
         PreChunkingFilter.FilteredTurnContent filtered = preChunkingFilter.filter(request);
-        if (filtered.getProjectedContent().isBlank()) {
+        List<KnowledgeChunkDraft> drafts =
+                filtered.getProjectedContent().isBlank()
+                        ? List.of()
+                        : knowledgeChunker.chunk(filtered.getProjectedContent());
+
+        if (drafts.isEmpty()) {
+            var deactivatedItemId =
+                    repository.deactivateMainTurnKnowledgeItemIfNewerRevision(
+                            request.getProjectId(),
+                            request.getConversationId(),
+                            request.getMainStageId(),
+                            request.getTurnId(),
+                            revision,
+                            request.getTitle());
+            if (deactivatedItemId.isPresent()) {
+                UUID itemId = deactivatedItemId.get();
+                repository.cancelSupersededOutboxItems(request.getProjectId(), itemId, revision);
+                repository.deactivateSupersededChunks(request.getProjectId(), itemId, revision);
+                return KnowledgeIngestionResult.builder()
+                        .knowledgeItemId(itemId)
+                        .excludedQuoteCount(filtered.getExcludedQuoteCount())
+                        .skipped(false)
+                        .build();
+            }
+            var existingItemId =
+                    repository.findMainTurnKnowledgeItemId(
+                            request.getProjectId(), request.getTurnId());
             return KnowledgeIngestionResult.builder()
+                    .knowledgeItemId(existingItemId.orElse(null))
                     .excludedQuoteCount(filtered.getExcludedQuoteCount())
                     .skipped(true)
                     .build();
         }
 
-        List<KnowledgeChunkDraft> drafts = knowledgeChunker.chunk(filtered.getProjectedContent());
-        if (drafts.isEmpty()) {
+        var upsertedOpt =
+                repository.upsertMainTurnKnowledgeItem(
+                        request.getProjectId(),
+                        request.getConversationId(),
+                        request.getMainStageId(),
+                        request.getTurnId(),
+                        revision,
+                        request.getTitle(),
+                        filtered.getProjectedContent());
+        if (upsertedOpt.isEmpty()) {
+            var existingItemId =
+                    repository.findMainTurnKnowledgeItemId(
+                            request.getProjectId(), request.getTurnId());
             return KnowledgeIngestionResult.builder()
+                    .knowledgeItemId(existingItemId.orElse(null))
                     .excludedQuoteCount(filtered.getExcludedQuoteCount())
                     .skipped(true)
                     .build();
@@ -72,18 +102,13 @@ public class KnowledgeIngestionServiceImpl implements KnowledgeIngestionService 
                                 ApiProblem.invalid(
                                         "No ACTIVE index generation found for project."));
 
-        long revision = Math.max(1L, request.getSourceRevision());
-        UUID itemId =
-                repository.insertKnowledgeItem(
-                        request.getProjectId(),
-                        KnowledgeItemType.MAIN_TURN,
-                        request.getConversationId(),
-                        request.getMainStageId(),
-                        request.getTurnId(),
-                        null,
-                        revision,
-                        request.getTitle(),
-                        filtered.getProjectedContent());
+        KnowledgeIngestionRepository.UpsertedKnowledgeItem upserted = upsertedOpt.get();
+        UUID itemId = upserted.getId();
+        if (!upserted.isInserted()) {
+            // Preserve embedding_outbox -> knowledge_chunks lock order to avoid deadlocks.
+            repository.cancelSupersededOutboxItems(request.getProjectId(), itemId, revision);
+            repository.deactivateSupersededChunks(request.getProjectId(), itemId, revision);
+        }
 
         List<UUID> chunkIds = new ArrayList<>(drafts.size());
         List<UUID> outboxIds = new ArrayList<>(drafts.size());
