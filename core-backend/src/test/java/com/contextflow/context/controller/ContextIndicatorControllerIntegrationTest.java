@@ -300,6 +300,94 @@ class ContextIndicatorControllerIntegrationTest {
                                 ownStage))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.error.code").value("PROJECT_DELETING"));
+
+        // Separate ACTIVE project to verify 409 CHAT_SCOPE_LOCKED for sub-branch/stage/conversation
+        UUID activeProject = UUID.randomUUID();
+        UUID activeConv = UUID.randomUUID();
+        UUID activeStage = UUID.randomUUID();
+        UUID activeEpoch = UUID.randomUUID();
+        UUID deletingBranch = UUID.randomUUID();
+        jdbcTemplate.update(
+                "INSERT INTO contextflow.projects (id, owner_user_id, name) VALUES (?, ?, 'ScopeLockProj')",
+                activeProject,
+                LocalDemoIdentity.USER_ID);
+        jdbcTemplate.update(
+                "INSERT INTO contextflow.conversations (id, project_id, title) VALUES (?, ?, 'Conv')",
+                activeConv,
+                activeProject);
+        jdbcTemplate.update(
+                "INSERT INTO contextflow.main_stages (id, project_id, conversation_id, stage_order, title) VALUES (?, ?, ?, 1, 'Main 1')",
+                activeStage,
+                activeProject,
+                activeConv);
+        insertEpoch(activeEpoch, activeProject, activeConv, activeStage);
+        UUID anchorTurn =
+                insertTurn(activeProject, activeConv, activeStage, activeEpoch, 1, "Hi", "Ok");
+        jdbcTemplate.update(
+                """
+                INSERT INTO contextflow.sub_branches (
+                    id, project_id, conversation_id, main_stage_id, anchor_turn_id, title, status
+                )
+                VALUES (?, ?, ?, ?, ?, 'DeletingBranch', 'DELETING')
+                """,
+                deletingBranch,
+                activeProject,
+                activeConv,
+                activeStage,
+                anchorTurn);
+
+        mockMvc.perform(
+                        get(
+                                        "/api/v1/projects/{projectId}/conversations/{convId}/stages/{stageId}/context-indicator",
+                                        activeProject,
+                                        activeConv,
+                                        activeStage)
+                                .param("subBranchId", deletingBranch.toString()))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error.code").value("CHAT_SCOPE_LOCKED"));
+
+        // LOCKED_READONLY stage + ARCHIVED conversation remain readable (200 OK)
+        jdbcTemplate.update(
+                "UPDATE contextflow.main_stages SET status = 'LOCKED_READONLY' WHERE id = ?",
+                activeStage);
+        jdbcTemplate.update(
+                "UPDATE contextflow.conversations SET status = 'ARCHIVED' WHERE id = ?",
+                activeConv);
+        mockMvc.perform(
+                        get(
+                                "/api/v1/projects/{projectId}/stages/{stageId}/context-indicator",
+                                activeProject,
+                                activeStage))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.mainStageId").value(activeStage.toString()));
+
+        jdbcTemplate.update(
+                "UPDATE contextflow.conversations SET status = 'ACTIVE' WHERE id = ?", activeConv);
+        jdbcTemplate.update(
+                "UPDATE contextflow.main_stages SET status = 'DELETION_PREPARING', previous_status = 'LOCKED_READONLY' WHERE id = ?",
+                activeStage);
+        mockMvc.perform(
+                        get(
+                                "/api/v1/projects/{projectId}/stages/{stageId}/context-indicator",
+                                activeProject,
+                                activeStage))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error.code").value("CHAT_SCOPE_LOCKED"));
+
+        jdbcTemplate.update(
+                "UPDATE contextflow.main_stages SET status = 'ACTIVE', previous_status = NULL WHERE id = ?",
+                activeStage);
+        jdbcTemplate.update(
+                "UPDATE contextflow.conversations SET status = 'DELETING' WHERE id = ?",
+                activeConv);
+        mockMvc.perform(
+                        get(
+                                "/api/v1/projects/{projectId}/conversations/{convId}/stages/{stageId}/context-indicator",
+                                activeProject,
+                                activeConv,
+                                activeStage))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error.code").value("CHAT_SCOPE_LOCKED"));
     }
 
     private void insertEpoch(UUID epochId, UUID projectId, UUID convId, UUID stageId) {
