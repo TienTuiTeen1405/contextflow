@@ -55,6 +55,9 @@ public class ProfileServiceImpl implements ProfileService {
         UserEntity user = userRepository.findById(userId).orElseThrow(ApiProblem::missing);
 
         userProfileMapper.updateFromPatch(request, user);
+        if (hasDisplayName) {
+            user.setDisplayName(request.getDisplayName().trim());
+        }
         user.setUpdatedAt(Instant.now());
 
         return userProfileMapper.toResponse(user);

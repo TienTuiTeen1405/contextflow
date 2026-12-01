@@ -2,7 +2,7 @@ openapi: 3.1.0
 info:
   title: ContextFlow public contracts — BranOS-04-1 / 04-2
   version: 0.1.0
-  description: Public Chat/SSE contracts plus the 04-3 Project/Conversation/Personal Skills workspace subset. Demo profile supplies a fixed user; default security remains closed.
+  description: Public Chat/SSE contracts (M1 pending) plus implemented M1 workspace, credential, intelligence, conversation outline/turns, and context-indicator endpoints. Demo profile supplies a fixed user; default security remains closed.
 servers:
   - url: http://localhost:8080
     description: Default Docker Core
@@ -395,7 +395,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
-      x-implementation-status: contract-only; Core business implementation pending
+      x-implementation-status: implemented
     patch:
       operationId: patchCurrentProfile
       security:
@@ -456,7 +456,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
-      x-implementation-status: contract-only; Core business implementation pending
+      x-implementation-status: implemented
   /api/v1/me/personal-intelligence:
     get:
       operationId: getPersonalIntelligence
@@ -512,7 +512,50 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
-      x-implementation-status: contract-only; Core business implementation pending
+      x-implementation-status: implemented
+    put:
+      operationId: updatePersonalIntelligence
+      security:
+        - bearerAuth: []
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PersonalIntelligenceUpdateInput"
+      responses:
+        "200":
+          description: Updated personal intelligence settings and skill list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PersonalIntelligenceView"
+        "400":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "401":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+      x-implementation-status: implemented
   /api/v1/me/personal-skills:
     post:
       operationId: createPersonalSkill
@@ -574,7 +617,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
-      x-implementation-status: contract-only; Core business implementation pending
+      x-implementation-status: implemented
   /api/v1/me/personal-skills/{skillId}:
     patch:
       operationId: patchPersonalSkill
@@ -642,7 +685,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
-      x-implementation-status: contract-only; Core business implementation pending
+      x-implementation-status: implemented
     delete:
       operationId: deletePersonalSkill
       security:
@@ -699,7 +742,198 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
-      x-implementation-status: contract-only; Core business implementation pending
+      x-implementation-status: implemented
+  /api/v1/me/credential:
+    get:
+      operationId: getUserCredential
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Safe user credential status (never returns raw API key)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserCredentialStatusView"
+        "401":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+      x-implementation-status: implemented
+    put:
+      operationId: upsertUserCredential
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CredentialUpsertInput"
+      responses:
+        "200":
+          description: Credential verified, envelope-encrypted, and saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserCredentialStatusView"
+        "400":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "401":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+      x-implementation-status: implemented
+    delete:
+      operationId: deleteUserCredential
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Credential removed or already absent
+        "401":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+      x-implementation-status: implemented
+  /api/v1/me/credential/verify:
+    post:
+      operationId: verifyUserCredential
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CredentialVerifyInput"
+      responses:
+        "200":
+          description: Credential verification result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CredentialVerifyView"
+        "400":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "401":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+      x-implementation-status: implemented
+  /api/v1/me/privacy-acknowledgements:
+    post:
+      operationId: acknowledgePrivacyDisclosure
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PrivacyAcknowledgementInput"
+      responses:
+        "200":
+          description: Existing acknowledgement returned idempotently
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrivacyAcknowledgementView"
+        "201":
+          description: New privacy disclosure acknowledgement recorded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrivacyAcknowledgementView"
+        "400":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "401":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+      x-implementation-status: implemented
   /api/v1/projects:
     get:
       operationId: listProjects
@@ -772,7 +1006,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
-      x-implementation-status: contract-only; Core business implementation pending
+      x-implementation-status: implemented
     post:
       operationId: createProject
       security:
@@ -833,7 +1067,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
-      x-implementation-status: contract-only; Core business implementation pending
+      x-implementation-status: implemented
   /api/v1/projects/{projectId}:
     get:
       operationId: getProject
@@ -895,7 +1129,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
-      x-implementation-status: contract-only; Core business implementation pending
+      x-implementation-status: implemented
     patch:
       operationId: patchProject
       security:
@@ -962,7 +1196,432 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
-      x-implementation-status: contract-only; Core business implementation pending
+      x-implementation-status: implemented
+  /api/v1/projects/{projectId}/intelligence:
+    get:
+      operationId: getProjectIntelligence
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: projectId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Project intelligence toggle, background text, rules, and skills
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectIntelligenceView"
+        "401":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+      x-implementation-status: implemented
+    put:
+      operationId: updateProjectIntelligence
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: projectId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProjectIntelligenceUpdateInput"
+      responses:
+        "200":
+          description: Updated project intelligence configuration
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectIntelligenceView"
+        "400":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "401":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+      x-implementation-status: implemented
+  /api/v1/projects/{projectId}/rules:
+    post:
+      operationId: createProjectRule
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: projectId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProjectRuleCreateInput"
+      responses:
+        "201":
+          description: Created project rule
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectRuleView"
+        "400":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "401":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+      x-implementation-status: implemented
+  /api/v1/projects/{projectId}/rules/{ruleId}:
+    patch:
+      operationId: patchProjectRule
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: projectId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: ruleId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProjectRulePatchInput"
+      responses:
+        "200":
+          description: Updated project rule
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectRuleView"
+        "400":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "401":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+      x-implementation-status: implemented
+    delete:
+      operationId: deleteProjectRule
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: projectId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: ruleId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "204":
+          description: Deleted project rule
+        "401":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+      x-implementation-status: implemented
+  /api/v1/projects/{projectId}/skills:
+    post:
+      operationId: createProjectSkill
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: projectId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProjectSkillCreateInput"
+      responses:
+        "201":
+          description: Created project skill
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SkillView"
+        "400":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "401":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+      x-implementation-status: implemented
+  /api/v1/projects/{projectId}/skills/{skillId}:
+    patch:
+      operationId: patchProjectSkill
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: projectId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: skillId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SkillPatchInput"
+      responses:
+        "200":
+          description: Updated project skill
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SkillView"
+        "400":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "401":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+      x-implementation-status: implemented
+    delete:
+      operationId: deleteProjectSkill
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: projectId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: skillId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "204":
+          description: Deleted project skill
+        "401":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+      x-implementation-status: implemented
   /api/v1/projects/{projectId}/conversations:
     get:
       operationId: listConversations
@@ -1041,7 +1700,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
-      x-implementation-status: contract-only; Core business implementation pending
+      x-implementation-status: implemented
     post:
       operationId: createConversation
       security:
@@ -1108,7 +1767,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
-      x-implementation-status: contract-only; Core business implementation pending
+      x-implementation-status: implemented
   /api/v1/projects/{projectId}/conversations/{conversationId}:
     patch:
       operationId: patchConversation
@@ -1182,7 +1841,254 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
-      x-implementation-status: contract-only; Core business implementation pending
+      x-implementation-status: implemented
+  /api/v1/projects/{projectId}/conversations/{conversationId}/outline:
+    get:
+      operationId: getConversationOutline
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: projectId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: conversationId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Living outline of a conversation (Main Stages ordered ascending; chapters and subBranches empty in M1)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConversationOutlineView"
+        "401":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+      x-implementation-status: implemented
+  /api/v1/projects/{projectId}/stages/{stageId}/turns:
+    get:
+      operationId: listMainStageTurns
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: projectId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: stageId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: afterSequence
+          in: query
+          required: false
+          schema:
+            type: integer
+            format: int64
+            minimum: 0
+        - name: beforeSequence
+          in: query
+          required: false
+          schema:
+            type: integer
+            format: int64
+            minimum: 0
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        "200":
+          description: Paginated committed Main-route turns ordered by sequenceNo ascending
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Turns"
+        "400":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "401":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+      x-implementation-status: implemented
+  /api/v1/projects/{projectId}/stages/{stageId}/context-indicator:
+    get:
+      operationId: getStageContextIndicator
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: projectId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: stageId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: subBranchId
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Real-time compiled context indicator metrics for the stage or sub-branch
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ContextIndicatorView"
+        "401":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+      x-implementation-status: implemented
+  /api/v1/projects/{projectId}/conversations/{convId}/stages/{stageId}/context-indicator:
+    get:
+      operationId: getConversationStageContextIndicator
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: projectId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: convId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: stageId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: subBranchId
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Real-time compiled context indicator metrics scoped by conversation, stage, and optional sub-branch
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ContextIndicatorView"
+        "401":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+      x-implementation-status: implemented
 components:
   securitySchemes:
     bearerAuth:
@@ -2382,6 +3288,480 @@ components:
         - totalElements
         - totalPages
         - hasNext
+      additionalProperties: false
+    PersonalIntelligenceUpdateInput:
+      type: object
+      properties:
+        personalIntelligenceEnabled:
+          type: boolean
+        personalProfileText:
+          anyOf:
+            - type: string
+            - type: "null"
+        personalInstructions:
+          anyOf:
+            - type: string
+            - type: "null"
+      required:
+        - personalIntelligenceEnabled
+      additionalProperties: false
+    CredentialStatus:
+      type: string
+      enum:
+        - ACTIVE
+        - ROTATED
+        - REMOVED
+        - REVOKED
+        - BLOCKED
+    DeclaredTier:
+      type: string
+      enum:
+        - FREE
+        - PAID
+        - UNKNOWN
+    DisclosureScope:
+      type: string
+      enum:
+        - CREDENTIAL_SETUP
+        - WORKSPACE_OPERATION
+    VerifyErrorCode:
+      type: string
+      enum:
+        - INVALID_API_KEY
+        - PERMISSION_DENIED
+        - PROVIDER_UNAVAILABLE
+    UserCredentialStatusView:
+      type: object
+      properties:
+        configured:
+          type: boolean
+        credentialId:
+          type: string
+          format: uuid
+        credentialVersion:
+          type: integer
+          format: int64
+          minimum: 1
+        status:
+          $ref: "#/components/schemas/CredentialStatus"
+        maskedLabel:
+          type: string
+        declaredTier:
+          $ref: "#/components/schemas/DeclaredTier"
+        googleCloudProjectRef:
+          anyOf:
+            - type: string
+            - type: "null"
+        verifiedAt:
+          type: string
+          format: date-time
+          pattern: Z$
+        disclosureRequired:
+          type: boolean
+      required:
+        - configured
+        - disclosureRequired
+      additionalProperties: false
+    CredentialVerifyInput:
+      type: object
+      properties:
+        apiKey:
+          type: string
+          minLength: 1
+          pattern: \S
+      required:
+        - apiKey
+      additionalProperties: false
+    CredentialVerifyView:
+      type: object
+      properties:
+        valid:
+          type: boolean
+        checkedAt:
+          type: string
+          format: date-time
+          pattern: Z$
+        errorCode:
+          anyOf:
+            - $ref: "#/components/schemas/VerifyErrorCode"
+            - type: "null"
+        capabilityStatus:
+          type: string
+      required:
+        - valid
+        - checkedAt
+        - errorCode
+        - capabilityStatus
+      additionalProperties: false
+    CredentialUpsertInput:
+      type: object
+      properties:
+        apiKey:
+          type: string
+          minLength: 1
+          pattern: \S
+        declaredTier:
+          $ref: "#/components/schemas/DeclaredTier"
+        googleCloudProjectRef:
+          anyOf:
+            - type: string
+            - type: "null"
+        disclosureVersionAcknowledged:
+          anyOf:
+            - type: string
+            - type: "null"
+      required:
+        - apiKey
+        - declaredTier
+      additionalProperties: false
+    PrivacyAcknowledgementInput:
+      type: object
+      properties:
+        credentialId:
+          type: string
+          format: uuid
+        credentialVersion:
+          type: integer
+          format: int64
+          minimum: 1
+        disclosureVersion:
+          type: string
+          minLength: 1
+          pattern: \S
+        scope:
+          $ref: "#/components/schemas/DisclosureScope"
+      required:
+        - credentialId
+        - credentialVersion
+        - disclosureVersion
+        - scope
+      additionalProperties: false
+    PrivacyAcknowledgementView:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        credentialId:
+          type: string
+          format: uuid
+        credentialVersion:
+          type: integer
+          format: int64
+          minimum: 1
+        disclosureVersion:
+          type: string
+        scope:
+          $ref: "#/components/schemas/DisclosureScope"
+        effectiveTier:
+          $ref: "#/components/schemas/DeclaredTier"
+        googleCloudProjectRef:
+          anyOf:
+            - type: string
+            - type: "null"
+        acknowledgedAt:
+          type: string
+          format: date-time
+          pattern: Z$
+      required:
+        - id
+        - credentialId
+        - credentialVersion
+        - disclosureVersion
+        - scope
+        - effectiveTier
+        - acknowledgedAt
+      additionalProperties: false
+    RuleEnforcementLevel:
+      type: string
+      enum:
+        - MANDATORY
+        - OVERRIDABLE
+    ProjectRuleView:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 1
+          pattern: \S
+        enforcementLevel:
+          $ref: "#/components/schemas/RuleEnforcementLevel"
+        content:
+          type: string
+        priority:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 2147483647
+        isEnabled:
+          type: boolean
+      required:
+        - id
+        - name
+        - enforcementLevel
+        - content
+        - priority
+        - isEnabled
+      additionalProperties: false
+    ProjectRuleCreateInput:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          pattern: \S
+        content:
+          type: string
+        enforcementLevel:
+          $ref: "#/components/schemas/RuleEnforcementLevel"
+          default: OVERRIDABLE
+        priority:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 2147483647
+          default: 100
+        isEnabled:
+          type: boolean
+          default: true
+      required:
+        - name
+        - content
+      additionalProperties: false
+    ProjectRulePatchInput:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          pattern: \S
+        content:
+          type: string
+        enforcementLevel:
+          $ref: "#/components/schemas/RuleEnforcementLevel"
+        priority:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 2147483647
+        isEnabled:
+          type: boolean
+      required: []
+      additionalProperties: false
+      minProperties: 1
+    ProjectSkillCreateInput:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          pattern: \S
+        description:
+          anyOf:
+            - type: string
+            - type: "null"
+        content:
+          type: string
+        priority:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 2147483647
+          default: 100
+        isEnabled:
+          type: boolean
+          default: true
+      required:
+        - name
+        - content
+      additionalProperties: false
+    ProjectIntelligenceView:
+      type: object
+      properties:
+        projectIntelligenceEnabled:
+          type: boolean
+        projectInformation:
+          anyOf:
+            - type: string
+            - type: "null"
+        rules:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProjectRuleView"
+        skills:
+          type: array
+          items:
+            $ref: "#/components/schemas/SkillView"
+      required:
+        - projectIntelligenceEnabled
+        - projectInformation
+        - rules
+        - skills
+      additionalProperties: false
+    ProjectIntelligenceUpdateInput:
+      type: object
+      properties:
+        projectIntelligenceEnabled:
+          type: boolean
+        projectInformation:
+          anyOf:
+            - type: string
+            - type: "null"
+      required: []
+      additionalProperties: false
+      minProperties: 1
+    ChapterOutlineItem:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        mainStageId:
+          type: string
+          format: uuid
+        title:
+          type: string
+        displayOrder:
+          type: integer
+          format: int32
+          minimum: 0
+      required:
+        - id
+        - mainStageId
+        - title
+        - displayOrder
+      additionalProperties: false
+    SubBranchOutlineItem:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        mainStageId:
+          type: string
+          format: uuid
+        anchorTurnId:
+          type: string
+          format: uuid
+        title:
+          type: string
+      required:
+        - id
+        - mainStageId
+        - anchorTurnId
+        - title
+      additionalProperties: false
+    ConversationOutlineView:
+      type: object
+      properties:
+        conversationId:
+          type: string
+          format: uuid
+        stages:
+          type: array
+          items:
+            $ref: "#/components/schemas/StageView"
+        chapters:
+          type: array
+          items:
+            $ref: "#/components/schemas/ChapterOutlineItem"
+        subBranches:
+          type: array
+          items:
+            $ref: "#/components/schemas/SubBranchOutlineItem"
+      required:
+        - conversationId
+        - stages
+        - chapters
+        - subBranches
+      additionalProperties: false
+    ContextIndicatorView:
+      type: object
+      properties:
+        projectId:
+          type: string
+          format: uuid
+        conversationId:
+          anyOf:
+            - type: string
+              format: uuid
+            - type: "null"
+        mainStageId:
+          type: string
+          format: uuid
+        subBranchId:
+          anyOf:
+            - type: string
+              format: uuid
+            - type: "null"
+        personalIntelligenceEnabled:
+          type: boolean
+        projectIntelligenceEnabled:
+          type: boolean
+        mandatoryRules:
+          type: integer
+          format: int32
+        overridableRules:
+          type: integer
+          format: int32
+        activeSkills:
+          type: integer
+          format: int32
+        activeWindowTurns:
+          type: integer
+          format: int32
+        historyTurnsCount:
+          type: integer
+          format: int32
+        estimatedInputTokens:
+          type: integer
+          format: int32
+        estimatedTokensBeforeTruncation:
+          type: integer
+          format: int32
+        softCapTokens:
+          type: integer
+          format: int32
+        safetyMultiplier:
+          type: number
+          format: double
+        pruningApplied:
+          type: boolean
+        historyTruncated:
+          type: boolean
+        overBudget:
+          type: boolean
+        rolloverSuggested:
+          type: boolean
+        effectivePrivacyTier:
+          $ref: "#/components/schemas/PrivacyTier"
+        mixedTierWarning:
+          type: boolean
+      required:
+        - projectId
+        - conversationId
+        - mainStageId
+        - subBranchId
+        - personalIntelligenceEnabled
+        - projectIntelligenceEnabled
+        - mandatoryRules
+        - overridableRules
+        - activeSkills
+        - activeWindowTurns
+        - historyTurnsCount
+        - estimatedInputTokens
+        - estimatedTokensBeforeTruncation
+        - softCapTokens
+        - safetyMultiplier
+        - pruningApplied
+        - historyTruncated
+        - overBudget
+        - rolloverSuggested
+        - effectivePrivacyTier
+        - mixedTierWarning
       additionalProperties: false
 x-sources:
   - pageId: "1704081"

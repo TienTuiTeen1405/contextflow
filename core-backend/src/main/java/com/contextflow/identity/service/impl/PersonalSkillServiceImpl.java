@@ -66,8 +66,12 @@ public class PersonalSkillServiceImpl implements PersonalSkillService {
         UserEntity user = userRepository.findById(userId).orElseThrow(ApiProblem::missing);
 
         user.setPersonalIntelligenceEnabled(request.getPersonalIntelligenceEnabled());
-        user.setPersonalProfileText(request.getPersonalProfileText());
-        user.setPersonalInstructions(request.getPersonalInstructions());
+        if (request.hasPersonalProfileText()) {
+            user.setPersonalProfileText(request.getPersonalProfileText());
+        }
+        if (request.hasPersonalInstructions()) {
+            user.setPersonalInstructions(request.getPersonalInstructions());
+        }
         user.setUpdatedAt(Instant.now());
 
         userRepository.save(user);
@@ -109,7 +113,7 @@ public class PersonalSkillServiceImpl implements PersonalSkillService {
         skill.setDescription(request.getDescription());
         skill.setContent(request.getContent());
         skill.setPriority(priority);
-        skill.setEnabled(request.getIsEnabled() == null || request.getIsEnabled());
+        skill.setEnabled(request.getEnabled() == null || request.getEnabled());
         skill.setCreatedAt(now);
         skill.setUpdatedAt(now);
 
@@ -121,12 +125,8 @@ public class PersonalSkillServiceImpl implements PersonalSkillService {
     @Override
     public SkillResponse updateSkill(UUID skillId, SkillPatchRequest request) {
 
-        if (request == null) {
-            throw ApiProblem.invalid("Request body is required.");
-        }
-
-        if (request.getSourceTemplateId() != null) {
-            throw ApiProblem.invalid("sourceTemplateId is out of scope.");
+        if (request == null || !request.isUpdatePresent()) {
+            throw ApiProblem.invalid("At least one skill field is required.");
         }
 
         UUID userId = currentUserProvider.getCurrentUserId();
@@ -143,7 +143,7 @@ public class PersonalSkillServiceImpl implements PersonalSkillService {
             skill.setName(request.getName().trim());
         }
 
-        if (request.getDescription() != null) {
+        if (request.hasDescription()) {
             skill.setDescription(request.getDescription());
         }
 
@@ -161,8 +161,8 @@ public class PersonalSkillServiceImpl implements PersonalSkillService {
             skill.setPriority(request.getPriority());
         }
 
-        if (request.getIsEnabled() != null) {
-            skill.setEnabled(request.getIsEnabled());
+        if (request.getEnabled() != null) {
+            skill.setEnabled(request.getEnabled());
         }
 
         skill.setUpdatedAt(Instant.now());
