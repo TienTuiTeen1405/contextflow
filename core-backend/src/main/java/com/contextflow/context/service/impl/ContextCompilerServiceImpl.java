@@ -38,6 +38,7 @@ import com.contextflow.context.dto.RuleEnforcementLevel;
 import com.contextflow.context.dto.SourceOfTruthRecordDto;
 import com.contextflow.context.dto.SourceOfTruthRequest;
 import com.contextflow.context.dto.SourceOfTruthResult;
+import com.contextflow.context.port.IntentResolutionPort;
 import com.contextflow.context.port.KnowledgeRetrievalPort;
 import com.contextflow.context.port.SourceOfTruthPort;
 import com.contextflow.context.repository.ActiveWindowTurnRecord;
@@ -73,6 +74,7 @@ public class ContextCompilerServiceImpl implements ContextCompilerService {
 
     private final CurrentUserProvider currentUserProvider;
     private final ContextReadSnapshotLoader contextReadSnapshotLoader;
+    private final IntentResolutionPort intentResolutionPort;
     private final KnowledgeRetrievalPort knowledgeRetrievalPort;
     private final SourceOfTruthPort sourceOfTruthPort;
     private final ContextDeduplicator contextDeduplicator;
@@ -180,11 +182,15 @@ public class ContextCompilerServiceImpl implements ContextCompilerService {
         List<ChapterSummaryRecord> approvedAncestorSummaries =
                 snapshot.getApprovedAncestorSummaries();
 
-        IntentContextDto intentContext =
-                request.getIntentContext() != null
-                        ? request.getIntentContext()
-                        : new IntentContextDto();
         String queryText = extractQueryText(request.getCurrentUserContentBlocks());
+        IntentContextDto resolvedIntent =
+                intentResolutionPort.resolve(queryText, request.getIntentContext());
+        IntentContextDto intentContext =
+                resolvedIntent != null
+                        ? resolvedIntent
+                        : (request.getIntentContext() != null
+                                ? request.getIntentContext()
+                                : new IntentContextDto());
 
         KnowledgeRetrievalResult kbResult =
                 safeKnowledgeRetrieve(

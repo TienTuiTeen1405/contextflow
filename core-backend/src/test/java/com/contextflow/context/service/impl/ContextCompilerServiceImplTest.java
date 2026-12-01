@@ -24,6 +24,7 @@ import com.contextflow.context.dto.PrivacyTier;
 import com.contextflow.context.dto.RetrievalStatus;
 import com.contextflow.context.dto.RuleEnforcementLevel;
 import com.contextflow.context.dto.SourceOfTruthRecordDto;
+import com.contextflow.context.dto.SourceOfTruthRequest;
 import com.contextflow.context.dto.SourceOfTruthResult;
 import com.contextflow.context.port.KnowledgeRetrievalPort;
 import com.contextflow.context.port.SourceOfTruthPort;
@@ -37,6 +38,7 @@ import com.contextflow.context.repository.SkillRecord;
 import com.contextflow.context.repository.StageScopeRecord;
 import com.contextflow.context.repository.UserIntelligenceRecord;
 import com.contextflow.identity.service.CurrentUserProvider;
+import com.contextflow.retrieval.intent.IntentResolver;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -47,6 +49,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -73,6 +76,7 @@ class ContextCompilerServiceImplTest {
                 new ContextCompilerServiceImpl(
                         currentUserProvider,
                         new ContextReadSnapshotLoader(contextSourceRepository),
+                        new IntentResolver(),
                         knowledgeRetrievalPort,
                         sourceOfTruthPort,
                         new ContextDeduplicator(),
@@ -439,10 +443,34 @@ class ContextCompilerServiceImplTest {
                                 .conversationId(CONV_ID)
                                 .mainStageId(STAGE_ID)
                                 .currentUserContentBlocks(
-                                        List.of(ContentBlockDto.textBlock("What DB do we use?")))
+                                        List.of(
+                                                ContentBlockDto.textBlock(
+                                                        "So sánh quyết định CF-DEC-038 với phiên bản cũ của bảng embedding_outbox")))
                                 .build());
 
         var envelope = result.getPromptEnvelope();
+        assertEquals(
+                "COMPARE",
+                envelope.getResponseInstructions().getIntentContext().getPrimaryIntent());
+        assertEquals(
+                "HISTORICAL_OR_COMPARE",
+                envelope.getResponseInstructions().getIntentContext().getTimeScope());
+        assertTrue(envelope.getResponseInstructions().getIntentContext().isExactLookup());
+        assertTrue(
+                envelope.getResponseInstructions()
+                        .getIntentContext()
+                        .getResolvedEntities()
+                        .containsAll(List.of("CF-DEC-038", "embedding_outbox")));
+
+        ArgumentCaptor<SourceOfTruthRequest> sotCaptor =
+                ArgumentCaptor.forClass(SourceOfTruthRequest.class);
+        verify(sourceOfTruthPort).retrieve(sotCaptor.capture());
+        assertEquals("HISTORICAL_OR_COMPARE", sotCaptor.getValue().getTimeScope());
+        assertTrue(
+                sotCaptor
+                        .getValue()
+                        .getResolvedEntities()
+                        .containsAll(List.of("CF-DEC-038", "embedding_outbox")));
         assertEquals(1, envelope.getKnowledgeAndEvidence().getKnowledgeBase().size());
         assertEquals(
                 "PROJECT_KB",
