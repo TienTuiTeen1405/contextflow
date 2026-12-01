@@ -72,7 +72,7 @@ class ContextCompilerServiceImplTest {
         service =
                 new ContextCompilerServiceImpl(
                         currentUserProvider,
-                        contextSourceRepository,
+                        new ContextReadSnapshotLoader(contextSourceRepository),
                         knowledgeRetrievalPort,
                         sourceOfTruthPort,
                         new ContextDeduplicator(),
