@@ -737,6 +737,126 @@ class KnowledgeIngestionAndOutboxIntegrationTest {
                         projectId));
     }
 
+    @Test
+    void atomicVectorWriteGuardsProtectInactiveChunkSupersededRevisionAndOtherWorkerLease() {
+        List<Double> vector = Collections.nCopies(1536, 0.03);
+
+        // 1. Chunk deactivated mid-flight -> conditional UPDATE skips vector write and cancels
+        // outbox
+        KnowledgeIngestionResult inactiveChunkCase = ingestSimpleTurn("Guard inactive chunk");
+        when(embeddingClient.embedBatch(any(EmbeddingBatchRequest.class), anyString()))
+                .thenAnswer(inv -> {
+                    jdbcTemplate.update(
+                            "UPDATE contextflow.knowledge_chunks SET is_active = false WHERE id = ?",
+                            inactiveChunkCase.getChunkIds().getFirst());
+                    return EmbeddingBatchResponse.builder()
+                            .dispatched(true)
+                            .vectors(List.of(vector))
+                            .build();
+                });
+
+        OutboxBatchOutcome inactiveOutcome = outboxWorker.processNextBatch();
+        assertEquals(1, inactiveOutcome.getCancelledCount());
+        assertEquals(0, inactiveOutcome.getCompletedCount());
+        assertNull(
+                jdbcTemplate.queryForObject(
+                        "SELECT embedding::text FROM contextflow.knowledge_chunks WHERE id = ?",
+                        String.class,
+                        inactiveChunkCase.getChunkIds().getFirst()));
+        assertEquals(
+                "KNOWLEDGE_ITEM_INACTIVE",
+                jdbcTemplate.queryForObject(
+                        "SELECT last_error_code FROM contextflow.embedding_outbox WHERE id = ?",
+                        String.class,
+                        inactiveChunkCase.getOutboxIds().getFirst()));
+
+        // 2. Re-ingest with sourceRevision = 2 mid-flight while worker is embedding rev 1
+        UUID conversationId = UUID.randomUUID();
+        UUID stageId = UUID.randomUUID();
+        UUID turnId = UUID.randomUUID();
+        KnowledgeIngestionResult rev1 =
+                ingestionService.ingestCommittedMainTurn(
+                        TurnIngestionRequest.builder()
+                                .projectId(projectId)
+                                .conversationId(conversationId)
+                                .mainStageId(stageId)
+                                .turnId(turnId)
+                                .sourceRevision(1L)
+                                .userContentBlocks(
+                                        List.of(TurnContentBlockDto.textBlock("Midflight rev 1")))
+                                .assistantText("Original rev 1 response")
+                                .build());
+
+        when(embeddingClient.embedBatch(any(EmbeddingBatchRequest.class), anyString()))
+                .thenAnswer(inv -> {
+                    // Only trigger rev 2 re-ingest on the rev 1 batch
+                    EmbeddingBatchRequest batchReq = inv.getArgument(0);
+                    if (batchReq.getTexts().getFirst().contains("Original rev 1")) {
+                        ingestionService.ingestCommittedMainTurn(
+                                TurnIngestionRequest.builder()
+                                        .projectId(projectId)
+                                        .conversationId(conversationId)
+                                        .mainStageId(stageId)
+                                        .turnId(turnId)
+                                        .sourceRevision(2L)
+                                        .userContentBlocks(
+                                                List.of(
+                                                        TurnContentBlockDto.textBlock(
+                                                                "Midflight rev 2")))
+                                        .assistantText("Updated rev 2 response")
+                                        .build());
+                    }
+                    return EmbeddingBatchResponse.builder()
+                            .dispatched(true)
+                            .vectors(List.of(vector))
+                            .build();
+                });
+
+        OutboxBatchOutcome rev1Outcome = outboxWorker.processNextBatch();
+        assertEquals(1, rev1Outcome.getCancelledCount());
+        assertEquals(0, rev1Outcome.getCompletedCount());
+        assertNull(
+                jdbcTemplate.queryForObject(
+                        "SELECT embedding::text FROM contextflow.knowledge_chunks WHERE id = ?",
+                        String.class,
+                        rev1.getChunkIds().getFirst()));
+
+        // Next batch processes rev 2 normally and writes its embedding
+        OutboxBatchOutcome rev2Outcome = outboxWorker.processNextBatch();
+        assertEquals(1, rev2Outcome.getCompletedCount());
+
+        // 3. Lease stolen by another worker mid-flight -> stale worker must NOT overwrite or cancel
+        // the new worker's active lease
+        KnowledgeIngestionResult stolenLeaseCase = ingestSimpleTurn("Guard stolen lease");
+        UUID activeWorkerToken = UUID.randomUUID();
+        when(embeddingClient.embedBatch(any(EmbeddingBatchRequest.class), anyString()))
+                .thenAnswer(inv -> {
+                    jdbcTemplate.update(
+                            "UPDATE contextflow.embedding_outbox SET worker_token = ? WHERE id = ?",
+                            activeWorkerToken,
+                            stolenLeaseCase.getOutboxIds().getFirst());
+                    return EmbeddingBatchResponse.builder()
+                            .dispatched(true)
+                            .vectors(List.of(vector))
+                            .build();
+                });
+
+        OutboxBatchOutcome stolenOutcome = outboxWorker.processNextBatch();
+        assertEquals(1, stolenOutcome.getCancelledCount());
+        assertEquals(0, stolenOutcome.getCompletedCount());
+        assertNull(
+                jdbcTemplate.queryForObject(
+                        "SELECT embedding::text FROM contextflow.knowledge_chunks WHERE id = ?",
+                        String.class,
+                        stolenLeaseCase.getChunkIds().getFirst()));
+        Map<String, Object> outboxRow =
+                jdbcTemplate.queryForMap(
+                        "SELECT status, worker_token FROM contextflow.embedding_outbox WHERE id = ?",
+                        stolenLeaseCase.getOutboxIds().getFirst());
+        assertEquals("IN_PROGRESS", outboxRow.get("status"));
+        assertEquals(activeWorkerToken, outboxRow.get("worker_token"));
+    }
+
     private KnowledgeIngestionResult ingestSimpleTurn(String text) {
         return ingestionService.ingestCommittedMainTurn(
                 TurnIngestionRequest.builder()

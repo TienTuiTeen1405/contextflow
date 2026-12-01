@@ -466,6 +466,98 @@ public class KnowledgeIngestionRepository {
      */
     @Transactional
     public boolean verifyAndWriteChunkEmbedding(ClaimedOutboxTask task, List<Double> vector) {
+        if (task == null
+                || task.getOutboxId() == null
+                || task.getProjectId() == null
+                || task.getChunkId() == null
+                || task.getWorkerToken() == null) {
+            return false;
+        }
+        String vectorLiteral = toPgVectorLiteral(vector);
+
+        List<UUID> lockedOutbox =
+                jdbcTemplate.query(
+                        """
+                        SELECT id
+                        FROM contextflow.embedding_outbox
+                        WHERE id = ? AND project_id = ?
+                        FOR UPDATE
+                        """,
+                        (rs, rowNum) -> rs.getObject("id", UUID.class),
+                        task.getOutboxId(),
+                        task.getProjectId());
+        if (lockedOutbox.isEmpty()) {
+            return false;
+        }
+
+        boolean contentHashMatches =
+                task.getContent() != null
+                        && sha256Hex(task.getContent()).equals(task.getContentHash());
+        int updated = 0;
+        if (contentHashMatches) {
+            updated =
+                    jdbcTemplate.update(
+                            """
+                            UPDATE contextflow.knowledge_chunks kc
+                            SET embedding = ?::public.vector
+                            FROM contextflow.embedding_outbox eo
+                            JOIN contextflow.projects p
+                              ON p.id = eo.project_id
+                            JOIN contextflow.knowledge_items ki
+                              ON ki.project_id = eo.project_id
+                             AND ki.id = eo.knowledge_item_id
+                            JOIN contextflow.index_generations ig
+                              ON ig.project_id = eo.project_id
+                             AND ig.id = eo.index_generation_id
+                            WHERE kc.id = eo.chunk_id
+                              AND kc.project_id = eo.project_id
+                              AND kc.knowledge_item_id = eo.knowledge_item_id
+                              AND kc.index_generation_id = eo.index_generation_id
+                              AND kc.id = ?
+                              AND eo.id = ?
+                              AND eo.project_id = ?
+                              AND eo.status = 'IN_PROGRESS'
+                              AND eo.worker_token = ?
+                              AND p.status NOT IN ('DELETING', 'DELETED')
+                              AND ki.is_active = true
+                              AND ki.soft_deleted_at IS NULL
+                              AND kc.is_active = true
+                              AND kc.source_revision = ?
+                              AND kc.content = ?
+                              AND ig.status = 'ACTIVE'
+                            """,
+                            vectorLiteral,
+                            task.getChunkId(),
+                            task.getOutboxId(),
+                            task.getProjectId(),
+                            task.getWorkerToken(),
+                            task.getSourceRevision(),
+                            task.getContent());
+        }
+
+        if (updated == 1) {
+            int outboxUpdated =
+                    jdbcTemplate.update(
+                            """
+                            UPDATE contextflow.embedding_outbox
+                            SET status = 'COMPLETED',
+                                worker_token = NULL,
+                                lease_expires_at = NULL,
+                                error_category = NULL,
+                                last_error_code = NULL,
+                                updated_at = now()
+                            WHERE id = ? AND worker_token = ? AND status = 'IN_PROGRESS'
+                            """,
+                            task.getOutboxId(),
+                            task.getWorkerToken());
+            if (outboxUpdated != 1) {
+                throw new IllegalStateException(
+                        "Failed to mark embedding_outbox COMPLETED for outboxId="
+                                + task.getOutboxId());
+            }
+            return true;
+        }
+
         List<GuardSnapshot> snapshots =
                 jdbcTemplate.query(
                         """
@@ -487,7 +579,6 @@ public class KnowledgeIngestionRepository {
                         JOIN contextflow.index_generations ig
                           ON ig.project_id = eo.project_id AND ig.id = eo.index_generation_id
                         WHERE eo.id = ?
-                        FOR UPDATE OF eo
                         """,
                         (rs, rowNum) ->
                                 new GuardSnapshot(
@@ -501,56 +592,32 @@ public class KnowledgeIngestionRepository {
                                         rs.getString("outbox_status"),
                                         rs.getObject("outbox_worker_token", UUID.class)),
                         task.getOutboxId());
-
         if (snapshots.isEmpty()) {
             return false;
         }
         GuardSnapshot snap = snapshots.getFirst();
-        String failureReason = evaluateGuards(task, snap);
-        if (failureReason != null) {
-            if (!"CANCELLED".equals(snap.outboxStatus)) {
-                jdbcTemplate.update(
-                        """
-                        UPDATE contextflow.embedding_outbox
-                        SET status = 'CANCELLED',
-                            worker_token = NULL,
-                            lease_expires_at = NULL,
-                            error_category = 'SOURCE_INVALIDATED',
-                            last_error_code = ?,
-                            updated_at = now()
-                        WHERE id = ?
-                        """,
-                        failureReason,
-                        task.getOutboxId());
+        if ("IN_PROGRESS".equals(snap.outboxStatus)
+                && task.getWorkerToken().equals(snap.outboxWorkerToken)) {
+            String failureReason = evaluateGuards(task, snap);
+            if (failureReason == null) {
+                failureReason = "VECTOR_WRITE_GUARD_FAILED";
             }
-            return false;
+            jdbcTemplate.update(
+                    """
+                    UPDATE contextflow.embedding_outbox
+                    SET status = 'CANCELLED',
+                        worker_token = NULL,
+                        lease_expires_at = NULL,
+                        error_category = 'SOURCE_INVALIDATED',
+                        last_error_code = ?,
+                        updated_at = now()
+                    WHERE id = ? AND status = 'IN_PROGRESS' AND worker_token = ?
+                    """,
+                    failureReason,
+                    task.getOutboxId(),
+                    task.getWorkerToken());
         }
-
-        String vectorLiteral = toPgVectorLiteral(vector);
-        jdbcTemplate.update(
-                """
-                UPDATE contextflow.knowledge_chunks
-                SET embedding = ?::public.vector
-                WHERE id = ? AND project_id = ?
-                """,
-                vectorLiteral,
-                task.getChunkId(),
-                task.getProjectId());
-
-        jdbcTemplate.update(
-                """
-                UPDATE contextflow.embedding_outbox
-                SET status = 'COMPLETED',
-                    worker_token = NULL,
-                    lease_expires_at = NULL,
-                    error_category = NULL,
-                    last_error_code = NULL,
-                    updated_at = now()
-                WHERE id = ? AND worker_token = ? AND status = 'IN_PROGRESS'
-                """,
-                task.getOutboxId(),
-                task.getWorkerToken());
-        return true;
+        return false;
     }
 
     @Transactional
