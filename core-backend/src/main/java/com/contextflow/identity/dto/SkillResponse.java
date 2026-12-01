@@ -1,5 +1,6 @@
 package com.contextflow.identity.dto;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import java.util.UUID;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -15,5 +16,7 @@ public class SkillResponse {
     private String description;
     private String content;
     private int priority;
-    private boolean isEnabled;
+
+    @JsonProperty("isEnabled")
+    private boolean enabled;
 }

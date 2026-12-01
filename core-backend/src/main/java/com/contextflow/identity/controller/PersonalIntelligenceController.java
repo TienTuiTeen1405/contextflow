@@ -6,6 +6,7 @@ import com.contextflow.identity.dto.SkillCreateRequest;
 import com.contextflow.identity.dto.SkillPatchRequest;
 import com.contextflow.identity.dto.SkillResponse;
 import com.contextflow.identity.service.PersonalSkillService;
+import jakarta.validation.Valid;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -34,19 +35,19 @@ public class PersonalIntelligenceController {
 
     @PutMapping("/personal-intelligence")
     public PersonalIntelligenceResponse updatePersonalIntelligence(
-            @RequestBody PersonalIntelligenceUpdateRequest request) {
+            @Valid @RequestBody PersonalIntelligenceUpdateRequest request) {
         return personalSkillService.updatePersonalIntelligence(request);
     }
 
     @PostMapping("/personal-skills")
     @ResponseStatus(HttpStatus.CREATED)
-    public SkillResponse createSkill(@RequestBody SkillCreateRequest request) {
+    public SkillResponse createSkill(@Valid @RequestBody SkillCreateRequest request) {
         return personalSkillService.createSkill(request);
     }
 
     @PatchMapping("/personal-skills/{skillId}")
     public SkillResponse updateSkill(
-            @PathVariable UUID skillId, @RequestBody SkillPatchRequest request) {
+            @PathVariable UUID skillId, @Valid @RequestBody SkillPatchRequest request) {
         return personalSkillService.updateSkill(skillId, request);
     }
 

@@ -3,6 +3,7 @@ package com.contextflow.identity.controller;
 import com.contextflow.identity.dto.ProfilePatchRequest;
 import com.contextflow.identity.dto.UserProfileResponse;
 import com.contextflow.identity.service.ProfileService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -23,7 +24,8 @@ public class ProfileController {
     }
 
     @PatchMapping
-    public UserProfileResponse updateCurrentProfile(@RequestBody ProfilePatchRequest request) {
+    public UserProfileResponse updateCurrentProfile(
+            @Valid @RequestBody ProfilePatchRequest request) {
         return profileService.updateCurrentProfile(request);
     }
 }
