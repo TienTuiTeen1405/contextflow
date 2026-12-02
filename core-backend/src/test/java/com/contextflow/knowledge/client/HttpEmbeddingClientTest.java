@@ -38,6 +38,8 @@ class HttpEmbeddingClientTest {
     private final AtomicReference<String> capturedAuth = new AtomicReference<>();
     private final AtomicReference<String> capturedCred = new AtomicReference<>();
     private final AtomicReference<String> capturedRequestBody = new AtomicReference<>();
+    private final AtomicReference<String> capturedUpgrade = new AtomicReference<>();
+    private final AtomicReference<String> capturedProtocol = new AtomicReference<>();
 
     @BeforeEach
     void setUp() throws IOException {
@@ -49,6 +51,8 @@ class HttpEmbeddingClientTest {
                     capturedAuth.set(exchange.getRequestHeaders().getFirst("Authorization"));
                     capturedCred.set(
                             exchange.getRequestHeaders().getFirst("X-Provider-Credential"));
+                    capturedUpgrade.set(exchange.getRequestHeaders().getFirst("Upgrade"));
+                    capturedProtocol.set(exchange.getProtocol());
                     capturedRequestBody.set(
                             new String(
                                     exchange.getRequestBody().readAllBytes(),
@@ -116,6 +120,8 @@ class HttpEmbeddingClientTest {
 
         assertEquals("Bearer " + SERVICE_TOKEN, capturedAuth.get());
         assertEquals(PROVIDER_KEY, capturedCred.get());
+        assertNull(capturedUpgrade.get());
+        assertEquals("HTTP/1.1", capturedProtocol.get());
         JsonNode sent = objectMapper.readTree(capturedRequestBody.get());
         assertEquals("KB_CHUNK_EMBEDDING", sent.get("task_type").asText());
         assertEquals(1536, sent.get("output_dimensionality").asInt());

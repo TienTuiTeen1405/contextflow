@@ -48,11 +48,18 @@ public class HybridRetrievalRepository {
                        ki.title,
                        kc.content,
                        kc.source_revision,
+                       CASE
+                           WHEN ki.source_tombstone_id IS NOT NULL OR qr.link_status = 'UNAVAILABLE'
+                               THEN 'UNAVAILABLE'
+                           ELSE 'AVAILABLE'
+                       END AS source_link_status,
                        kc.created_at,
                        (1.0 - (kc.embedding <=> ?::public.vector)) AS score
                 FROM contextflow.knowledge_chunks kc
                 JOIN contextflow.knowledge_items ki
                   ON ki.project_id = kc.project_id AND ki.id = kc.knowledge_item_id
+                LEFT JOIN contextflow.turn_quote_references qr
+                  ON qr.project_id = ki.project_id AND qr.id = ki.promoted_from_quote_ref_id
                 JOIN contextflow.index_generations ig
                   ON ig.project_id = kc.project_id AND ig.id = kc.index_generation_id
                 JOIN contextflow.projects p
@@ -97,12 +104,19 @@ public class HybridRetrievalRepository {
                        ki.title,
                        kc.content,
                        kc.source_revision,
+                       CASE
+                           WHEN ki.source_tombstone_id IS NOT NULL OR qr.link_status = 'UNAVAILABLE'
+                               THEN 'UNAVAILABLE'
+                           ELSE 'AVAILABLE'
+                       END AS source_link_status,
                        kc.created_at,
                        ts_rank_cd(kc.search_document, q.tsq)::double precision AS score
                 FROM contextflow.knowledge_chunks kc
                 CROSS JOIN q
                 JOIN contextflow.knowledge_items ki
                   ON ki.project_id = kc.project_id AND ki.id = kc.knowledge_item_id
+                LEFT JOIN contextflow.turn_quote_references qr
+                  ON qr.project_id = ki.project_id AND qr.id = ki.promoted_from_quote_ref_id
                 JOIN contextflow.index_generations ig
                   ON ig.project_id = kc.project_id AND ig.id = kc.index_generation_id
                 JOIN contextflow.projects p
@@ -147,6 +161,12 @@ public class HybridRetrievalRepository {
                                            ki.title,
                                            kc.content,
                                            kc.source_revision,
+                                           CASE
+                                               WHEN ki.source_tombstone_id IS NOT NULL
+                                                    OR qr.link_status = 'UNAVAILABLE'
+                                                   THEN 'UNAVAILABLE'
+                                               ELSE 'AVAILABLE'
+                                           END AS source_link_status,
                                            kc.created_at,
                                            (
                                                SELECT count(*)::double precision
@@ -156,6 +176,8 @@ public class HybridRetrievalRepository {
                                     FROM contextflow.knowledge_chunks kc
                                     JOIN contextflow.knowledge_items ki
                                       ON ki.project_id = kc.project_id AND ki.id = kc.knowledge_item_id
+                                    LEFT JOIN contextflow.turn_quote_references qr
+                                      ON qr.project_id = ki.project_id AND qr.id = ki.promoted_from_quote_ref_id
                                     JOIN contextflow.index_generations ig
                                       ON ig.project_id = kc.project_id AND ig.id = kc.index_generation_id
                                     JOIN contextflow.projects p
@@ -202,6 +224,7 @@ public class HybridRetrievalRepository {
                 .title(rs.getString("title"))
                 .content(rs.getString("content"))
                 .sourceRevision(String.valueOf(rs.getLong("source_revision")))
+                .sourceLinkStatus(rs.getString("source_link_status"))
                 .createdAt(createdTs != null ? createdTs.toInstant() : null)
                 .rawScore(rs.getDouble("score"))
                 .branchName(branchName)

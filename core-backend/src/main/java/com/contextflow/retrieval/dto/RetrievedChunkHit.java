@@ -21,6 +21,7 @@ public class RetrievedChunkHit {
     private String title;
     private String content;
     private String sourceRevision;
+    private String sourceLinkStatus;
     private Instant createdAt;
     private double rawScore;
     private String branchName;
