@@ -1,5 +1,6 @@
 package com.contextflow.ai.repository;
 
+import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -49,7 +50,7 @@ public class ChatCredentialRemovalRepository {
                 credentialVersion);
     }
 
-    public java.util.List<UUID> cancelOpenRequests(UUID userId) {
+    public List<AiRequestEventRecord> cancelOpenRequests(UUID userId) {
         return jdbcTemplate.query(
                 """
                 WITH locked_requests AS (
@@ -69,13 +70,13 @@ public class ChatCredentialRemovalRepository {
                 ), inserted AS (
                     INSERT INTO contextflow.ai_request_events (request_id, event_id, event_type, payload)
                     SELECT id, last_event_id, 'request.cancelled',
-                        jsonb_build_object('requestId', id, 'reason', 'CREDENTIAL_REMOVED')
+                        jsonb_build_object('requestId', id::text, 'reason', 'CREDENTIAL_REMOVED')
                     FROM cancelled
-                    RETURNING request_id
+                    RETURNING request_id, event_id, event_type, payload::text AS payload_json, created_at
                 )
-                SELECT request_id FROM inserted
+                SELECT request_id, event_id, event_type, payload_json, created_at FROM inserted
                 """,
-                (rs, idx) -> rs.getObject("request_id", UUID.class),
+                AiRequestEventRepository::mapRow,
                 userId);
     }
 }

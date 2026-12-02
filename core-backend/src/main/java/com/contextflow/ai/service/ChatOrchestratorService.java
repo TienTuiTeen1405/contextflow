@@ -4,6 +4,7 @@ import com.contextflow.ai.dto.CancelResultResponse;
 import com.contextflow.ai.dto.ChatAcceptedResponse;
 import com.contextflow.ai.dto.ChatCreateRequest;
 import com.contextflow.ai.dto.RequestStatusResponse;
+import com.contextflow.ai.repository.AiRequestEventRepository;
 import com.contextflow.ai.repository.ChatRequestRepository;
 import com.contextflow.ai.repository.ChatRequestRepository.LockedRequestForCancel;
 import com.contextflow.ai.repository.ChatRequestRepository.OwnedRequestStatusRow;
@@ -42,6 +43,8 @@ public class ChatOrchestratorService {
     private final ChatPrecheckService precheckService;
     private final ChatRequestRepository chatRequestRepository;
     private final ContextSourceRepository contextSourceRepository;
+    private final AiRequestEventRepository aiRequestEventRepository;
+    private final SseEventBroadcaster sseEventBroadcaster;
     private final ActiveStreamCancelRegistry cancelRegistry;
     private final TransactionTemplate transactionTemplate;
     private final ObjectMapper objectMapper;
@@ -84,8 +87,14 @@ public class ChatOrchestratorService {
                                 .build();
                     }
                     Instant now = clock.instant().truncatedTo(ChronoUnit.MICROS);
-                    chatRequestRepository.markCancelledAndAppendEvent(
-                            requestId, "USER_CANCELLED", now);
+                    long eventId =
+                            chatRequestRepository.markCancelledAndAppendEvent(
+                                    requestId, "USER_CANCELLED", now);
+                    if (eventId > 0) {
+                        aiRequestEventRepository
+                                .findEvent(requestId, eventId)
+                                .ifPresent(sseEventBroadcaster::publishAfterCommit);
+                    }
                     return CancelResultResponse.builder()
                             .requestId(requestId)
                             .status("CANCELLED")
