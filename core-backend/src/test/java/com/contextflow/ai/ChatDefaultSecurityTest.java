@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.contextflow.ai.controller.ChatController;
 import com.contextflow.ai.service.ChatOrchestratorService;
+import com.contextflow.ai.service.ChatSseService;
 import com.contextflow.common.api.CorrelationIdFilter;
 import com.contextflow.common.config.SecurityConfiguration;
 import java.util.List;
@@ -31,6 +32,7 @@ class ChatDefaultSecurityTest {
     private final MockMvc mvc;
 
     @MockitoBean private ChatOrchestratorService orchestratorService;
+    @MockitoBean private ChatSseService sseService;
 
     @Test
     void defaultProfileDeniesAllChatRoutes() throws Exception {
@@ -46,6 +48,6 @@ class ChatDefaultSecurityTest {
                     .andExpect(header().exists("X-Correlation-Id"))
                     .andExpect(jsonPath("$.error.code").value("UNAUTHENTICATED"));
         }
-        verifyNoInteractions(orchestratorService);
+        verifyNoInteractions(orchestratorService, sseService);
     }
 }
