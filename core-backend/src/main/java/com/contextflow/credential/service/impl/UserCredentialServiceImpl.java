@@ -10,6 +10,7 @@ import com.contextflow.credential.dto.CredentialStatus;
 import com.contextflow.credential.dto.CredentialUpsertRequest;
 import com.contextflow.credential.dto.CredentialVerifyRequest;
 import com.contextflow.credential.dto.CredentialVerifyResponse;
+import com.contextflow.credential.dto.DeclaredTier;
 import com.contextflow.credential.dto.DisclosureScope;
 import com.contextflow.credential.dto.PrivacyAcknowledgementRequest;
 import com.contextflow.credential.dto.UserCredentialStatusResponse;
@@ -47,18 +48,27 @@ public class UserCredentialServiceImpl implements UserCredentialService {
     private final EnvelopeCryptoService crypto;
     private final TransactionTemplate transactionTemplate;
     private final ChatCredentialRemovalService chatCredentialRemovalService;
+    private final CredentialDispatchServiceImpl credentialDispatchService;
 
     @Override
     @Transactional(readOnly = true)
     public UserCredentialStatusResponse getStatus() {
         UUID userId = currentUserProvider.getCurrentUserId();
+        DeclaredTier platformTier =
+                credentialDispatchService.resolvePlatformTier(
+                        credentials.findActivePlatformCredential());
         return activeCredential(userId)
-                .map(credential ->
-                        mapper.toStatus(
-                                credential,
-                                credential.getDeclaredTier().requiresDisclosure()
-                                        && receipt(credential, DisclosureScope.WORKSPACE_OPERATION)
-                                                .isEmpty()))
+                .map(credential -> {
+                    DeclaredTier effectiveTier =
+                            CredentialDispatchServiceImpl.resolveEffectiveTier(
+                                    credential.getDeclaredTier(), platformTier);
+                    boolean missingReceipt =
+                            effectiveTier.requiresDisclosure()
+                                    && receipt(credential, DisclosureScope.WORKSPACE_OPERATION)
+                                            .filter(ack -> ack.getEffectiveTier() == effectiveTier)
+                                            .isEmpty();
+                    return mapper.toStatus(credential, missingReceipt);
+                })
                 .orElseGet(() -> UserCredentialStatusResponse.builder().build());
     }
 
@@ -144,18 +154,31 @@ public class UserCredentialServiceImpl implements UserCredentialService {
                 || credential.getCredentialVersion() != request.getCredentialVersion()) {
             throw ApiProblem.missing();
         }
-        if (!credential.getDeclaredTier().requiresDisclosure()) {
+        DeclaredTier platformTier =
+                credentialDispatchService.resolvePlatformTier(
+                        credentials.findActivePlatformCredential());
+        DeclaredTier effectiveTier =
+                CredentialDispatchServiceImpl.resolveEffectiveTier(
+                        credential.getDeclaredTier(), platformTier);
+        if (!effectiveTier.requiresDisclosure()) {
             throw ApiProblem.invalid(
                     "Unpaid Services acknowledgement requires a FREE or UNKNOWN tier.");
         }
         requireCurrentDisclosure(request.getDisclosureVersion());
 
         return receipt(credential, request.getScope())
-                .map(existing ->
-                        new PrivacyAcknowledgementResult(mapper.toReceipt(existing), false))
+                .map(existing -> {
+                    if (existing.getEffectiveTier() != effectiveTier) {
+                        existing.setEffectiveTier(effectiveTier);
+                        existing.setAcknowledgedAt(Instant.now().truncatedTo(ChronoUnit.MICROS));
+                        acknowledgements.flush();
+                    }
+                    return new PrivacyAcknowledgementResult(mapper.toReceipt(existing), false);
+                })
                 .orElseGet(() ->
                         new PrivacyAcknowledgementResult(
-                                mapper.toReceipt(saveReceipt(credential, request.getScope())),
+                                mapper.toReceipt(
+                                        saveReceipt(credential, request.getScope(), effectiveTier)),
                                 true));
     }
 
@@ -174,11 +197,16 @@ public class UserCredentialServiceImpl implements UserCredentialService {
                     credentials.flush();
                 });
         AiCredential saved = credentials.saveAndFlush(next);
-        boolean requiresDisclosure = saved.getDeclaredTier().requiresDisclosure();
-        if (requiresDisclosure) {
-            saveReceipt(saved, DisclosureScope.CREDENTIAL_SETUP);
+        if (saved.getDeclaredTier().requiresDisclosure()) {
+            saveReceipt(saved, DisclosureScope.CREDENTIAL_SETUP, saved.getDeclaredTier());
         }
-        return mapper.toStatus(saved, requiresDisclosure);
+        DeclaredTier platformTier =
+                credentialDispatchService.resolvePlatformTier(
+                        credentials.findActivePlatformCredential());
+        DeclaredTier effectiveTier =
+                CredentialDispatchServiceImpl.resolveEffectiveTier(
+                        saved.getDeclaredTier(), platformTier);
+        return mapper.toStatus(saved, effectiveTier.requiresDisclosure());
     }
 
     private Optional<AiCredential> activeCredential(UUID userId) {
@@ -196,7 +224,7 @@ public class UserCredentialServiceImpl implements UserCredentialService {
     }
 
     private PrivacyDisclosureAcknowledgement saveReceipt(
-            AiCredential credential, DisclosureScope scope) {
+            AiCredential credential, DisclosureScope scope, DeclaredTier effectiveTier) {
         return acknowledgements.save(
                 PrivacyDisclosureAcknowledgement.builder()
                         .id(UUID.randomUUID())
@@ -205,7 +233,7 @@ public class UserCredentialServiceImpl implements UserCredentialService {
                         .credentialVersion(credential.getCredentialVersion())
                         .disclosureVersion(DISCLOSURE_VERSION)
                         .scope(scope)
-                        .effectiveTier(credential.getDeclaredTier())
+                        .effectiveTier(effectiveTier)
                         .googleCloudProjectRef(credential.getGoogleCloudProjectRef())
                         .acknowledgedAt(Instant.now().truncatedTo(ChronoUnit.MICROS))
                         .build());
