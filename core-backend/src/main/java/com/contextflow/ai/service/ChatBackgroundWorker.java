@@ -275,12 +275,13 @@ public class ChatBackgroundWorker {
             return;
         }
         if (!outcome.isCompleted()) {
+            ChatErrorMapper.MappedChatError mapped = ChatErrorMapper.mapStreamFailure(outcome);
             failRequest(
                     req,
-                    ErrorCode.PROVIDER_UNAVAILABLE,
-                    "Không thể nhận phản hồi từ mô hình AI. Vui lòng thử lại.",
-                    outcome.isRetryable(),
-                    outcome.getRetryAfterSeconds());
+                    mapped.getErrorCode(),
+                    mapped.getUserMessage(),
+                    mapped.isRetryable(),
+                    mapped.getRetryAfterSeconds());
             return;
         }
 
