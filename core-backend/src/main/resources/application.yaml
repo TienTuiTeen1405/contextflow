@@ -32,6 +32,7 @@ management:
 contextflow:
   ai:
     base-url: ${CF_AI_BASE_URL:http://127.0.0.1:8000}
+    provider-mode: ${CF_PROVIDER_MODE:MOCK}
   web:
     allowed-origins: ${CF_WEB_ALLOWED_ORIGINS:http://localhost:3000,http://127.0.0.1:3000}
   knowledge:
