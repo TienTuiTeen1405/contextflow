@@ -2640,6 +2640,262 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
       x-implementation-status: implemented
+  /api/v1/projects/{projectId}/context-box:
+    get:
+      operationId: listContextBoxItems
+      summary: List navigation items in a Project Context Box
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: projectId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: conversationId
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Context Box navigation items
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ContextBoxListView"
+        "400":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "401":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+      x-implementation-status: implemented
+  /api/v1/projects/{projectId}/search:
+    get:
+      operationId: searchProjectWorkspace
+      summary: Command Palette keyword search across active entities in a Project
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: projectId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: q
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 1
+        - name: types
+          in: query
+          required: false
+          style: form
+          explode: false
+          schema:
+            type: array
+            items:
+              $ref: "#/components/schemas/ProjectSearchType"
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 20
+            minimum: 1
+            maximum: 50
+      responses:
+        "200":
+          description: Matching active workspace hits
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectSearchView"
+        "400":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "401":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+      x-implementation-status: implemented
+  /api/v1/projects/{projectId}/conversations/{convId}/main-reference-candidates:
+    get:
+      operationId: listMainReferenceCandidates
+      summary: List available Main Stages, Chapters, and Main Turns for @Main reference selection
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: projectId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: convId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Main reference candidates in conversation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MainReferenceCandidatesView"
+        "400":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "401":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+      x-implementation-status: implemented
+  /api/v1/projects/{projectId}/sources/{sourceKind}/{sourceId}:
+    get:
+      operationId: getDualPaneSource
+      summary: Load verbatim source content and revision for Dual-Pane and Quote creation
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: projectId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: sourceKind
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/QuoteSourceKind"
+        - name: sourceId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Verbatim Dual-Pane source content
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DualPaneSourceView"
+        "400":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "401":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "410":
+          description: Source deleted (410 SOURCE_DELETED with minimal tombstone metadata)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+      x-implementation-status: implemented
 components:
   securitySchemes:
     bearerAuth:
@@ -4878,6 +5134,319 @@ components:
             - "null"
       required:
         - userConfirmed
+      additionalProperties: false
+    ContextBoxTargetKind:
+      type: string
+      enum:
+        - MAIN_STAGE
+        - CHAPTER
+        - TURN
+        - SUB_BRANCH
+    ContextBoxItemView:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        projectId:
+          type: string
+          format: uuid
+        conversationId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        targetKind:
+          $ref: "#/components/schemas/ContextBoxTargetKind"
+        targetId:
+          type: string
+          format: uuid
+        summarySnippet:
+          type:
+            - string
+            - "null"
+        linkStatus:
+          $ref: "#/components/schemas/KnowledgeSourceLinkStatus"
+        tombstoneId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        tombstoneLabel:
+          type:
+            - string
+            - "null"
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - projectId
+        - targetKind
+        - targetId
+        - linkStatus
+        - createdAt
+        - updatedAt
+      additionalProperties: false
+    ContextBoxListView:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ContextBoxItemView"
+      required:
+        - items
+      additionalProperties: false
+    ProjectSearchType:
+      type: string
+      enum:
+        - TURN
+        - KB_ITEM
+        - SOT_RECORD
+        - CHAPTER
+    ProjectSearchHitView:
+      type: object
+      properties:
+        type:
+          $ref: "#/components/schemas/ProjectSearchType"
+        sourceKind:
+          anyOf:
+            - $ref: "#/components/schemas/QuoteSourceKind"
+            - type: "null"
+        id:
+          type: string
+          format: uuid
+        conversationId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        mainStageId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        subBranchId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        title:
+          type:
+            - string
+            - "null"
+        snippet:
+          type: string
+        sourceRevision:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - type
+        - id
+        - snippet
+        - sourceRevision
+        - updatedAt
+      additionalProperties: false
+    ProjectSearchView:
+      type: object
+      properties:
+        query:
+          type: string
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProjectSearchHitView"
+      required:
+        - query
+        - items
+      additionalProperties: false
+    MainReferenceChapterCandidateView:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        mainStageId:
+          type: string
+          format: uuid
+        title:
+          type: string
+        displayOrder:
+          type: integer
+          format: int32
+        startSequenceNo:
+          type:
+            - integer
+            - "null"
+          format: int64
+        endSequenceNo:
+          type:
+            - integer
+            - "null"
+          format: int64
+        sourceRevision:
+          type: string
+      required:
+        - id
+        - mainStageId
+        - title
+        - displayOrder
+        - sourceRevision
+      additionalProperties: false
+    MainReferenceTurnCandidateView:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        mainStageId:
+          type: string
+          format: uuid
+        chapterId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        sequenceNo:
+          type: integer
+          format: int64
+        sourceRevision:
+          type: string
+        previewSnippet:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - mainStageId
+        - sequenceNo
+        - sourceRevision
+        - previewSnippet
+        - createdAt
+      additionalProperties: false
+    MainReferenceStageCandidateView:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        parentStageId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        stageOrder:
+          type: integer
+          format: int32
+        title:
+          type: string
+        status:
+          type: string
+          enum:
+            - ACTIVE
+            - LOCKED_READONLY
+        chapters:
+          type: array
+          items:
+            $ref: "#/components/schemas/MainReferenceChapterCandidateView"
+        turns:
+          type: array
+          items:
+            $ref: "#/components/schemas/MainReferenceTurnCandidateView"
+      required:
+        - id
+        - stageOrder
+        - title
+        - status
+        - chapters
+        - turns
+      additionalProperties: false
+    MainReferenceCandidatesView:
+      type: object
+      properties:
+        projectId:
+          type: string
+          format: uuid
+        conversationId:
+          type: string
+          format: uuid
+        stages:
+          type: array
+          items:
+            $ref: "#/components/schemas/MainReferenceStageCandidateView"
+      required:
+        - projectId
+        - conversationId
+        - stages
+      additionalProperties: false
+    DualPaneSourceView:
+      type: object
+      properties:
+        sourceKind:
+          $ref: "#/components/schemas/QuoteSourceKind"
+        sourceId:
+          type: string
+          format: uuid
+        projectId:
+          type: string
+          format: uuid
+        conversationId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        mainStageId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        subBranchId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        chapterId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        title:
+          type:
+            - string
+            - "null"
+        content:
+          type: string
+        sourceRevision:
+          type: string
+        availabilityStatus:
+          type: string
+          enum:
+            - AVAILABLE
+        recordStatus:
+          type:
+            - string
+            - "null"
+        sourceLinkStatus:
+          $ref: "#/components/schemas/KnowledgeSourceLinkStatus"
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - sourceKind
+        - sourceId
+        - projectId
+        - content
+        - sourceRevision
+        - availabilityStatus
+        - sourceLinkStatus
+        - updatedAt
       additionalProperties: false
 x-sources:
   - pageId: "1704081"

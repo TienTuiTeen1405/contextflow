@@ -79,6 +79,10 @@ public class SecurityConfiguration {
                                         "/api/v1/projects/*/sot-decisions",
                                         "/api/v1/projects/*/knowledge-items",
                                         "/api/v1/projects/*/knowledge-items/*",
+                                        "/api/v1/projects/*/context-box",
+                                        "/api/v1/projects/*/search",
+                                        "/api/v1/projects/*/conversations/*/main-reference-candidates",
+                                        "/api/v1/projects/*/sources/*/*",
                                         "/api/v1/ai/requests/*",
                                         "/api/v1/ai/requests/*/events")
                                 .authenticated();
