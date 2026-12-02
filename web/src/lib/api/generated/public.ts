@@ -64,6 +64,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/me/usage-summary": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Aggregate monthly usage counters, quota, project/task breakdown and recent provider call records */
+    get: operations["getUsageSummary"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/me": {
     parameters: {
       query?: never;
@@ -1038,6 +1055,77 @@ export interface components {
       effectivePrivacyTier: components["schemas"]["PrivacyTier"];
       mixedTierWarning: boolean;
     };
+    UsageQuotaView: {
+      /** Format: int64 */
+      maxMonthlyTokens: number | null;
+      /** Format: int64 */
+      quotaRemainingTokens: number | null;
+    };
+    ProjectUsageSummary: {
+      /** Format: uuid */
+      projectId: string | null;
+      projectName: string;
+      /** Format: int64 */
+      inputTokens: number;
+      /** Format: int64 */
+      outputTokens: number;
+      /** Format: int64 */
+      totalTokens: number;
+      /** Format: int64 */
+      requests: number;
+    };
+    TaskTypeUsageSummary: {
+      taskType: string;
+      /** Format: int64 */
+      inputTokens: number;
+      /** Format: int64 */
+      outputTokens: number;
+      /** Format: int64 */
+      totalTokens: number;
+      /** Format: int64 */
+      requests: number;
+    };
+    UsageRecordItemView: {
+      /** Format: uuid */
+      providerCallId: string;
+      /** Format: uuid */
+      correlationId: string;
+      /** Format: uuid */
+      projectId: string | null;
+      taskType: string;
+      model: string;
+      ownerScope: string;
+      credentialTier: string;
+      executionStatus: string;
+      usageStatus: string;
+      /** Format: int64 */
+      inputTokens: number;
+      /** Format: int64 */
+      outputTokens: number;
+      /** Format: int64 */
+      totalTokens: number;
+      /** Format: int32 */
+      estimatedInputTokens: number | null;
+      /** Format: date-time */
+      occurredAt: string;
+      /** Format: date-time */
+      completedAt: string | null;
+    };
+    UsageSummaryView: {
+      periodYm: string;
+      /** Format: int64 */
+      totalInputTokens: number;
+      /** Format: int64 */
+      totalOutputTokens: number;
+      /** Format: int64 */
+      totalTokens: number;
+      /** Format: int64 */
+      totalRequests: number;
+      quota: components["schemas"]["UsageQuotaView"];
+      byProject: components["schemas"]["ProjectUsageSummary"][];
+      byTaskType: components["schemas"]["TaskTypeUsageSummary"][];
+      recentRecords: components["schemas"]["UsageRecordItemView"][];
+    };
   };
   responses: never;
   parameters: never;
@@ -1458,6 +1546,64 @@ export interface operations {
       };
       /** @description Normalized API error */
       503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  getUsageSummary: {
+    parameters: {
+      query?: {
+        periodYm?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Usage summary for requested UTC YYYY-MM period */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["UsageSummaryView"];
+        };
+      };
+      /** @description Safe normalized API error */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Safe normalized API error */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Safe normalized API error */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Safe normalized API error */
+      429: {
         headers: {
           [name: string]: unknown;
         };

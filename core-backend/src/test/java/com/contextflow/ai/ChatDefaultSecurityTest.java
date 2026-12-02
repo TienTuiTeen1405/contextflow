@@ -8,8 +8,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.contextflow.ai.controller.ChatController;
+import com.contextflow.ai.controller.UsageSummaryController;
 import com.contextflow.ai.service.ChatOrchestratorService;
 import com.contextflow.ai.service.ChatSseService;
+import com.contextflow.ai.usage.UsageSummaryService;
 import com.contextflow.common.api.CorrelationIdFilter;
 import com.contextflow.common.config.SecurityConfiguration;
 import java.util.List;
@@ -23,7 +25,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 @WebMvcTest(
-        controllers = ChatController.class,
+        controllers = {ChatController.class, UsageSummaryController.class},
         properties = "CF_LOCAL_ENV_IMPORT=optional:classpath:/test-no-local-env.properties")
 @Import({SecurityConfiguration.class, CorrelationIdFilter.class})
 @TestConstructor(autowireMode = TestConstructor.AutowireMode.ALL)
@@ -33,6 +35,7 @@ class ChatDefaultSecurityTest {
 
     @MockitoBean private ChatOrchestratorService orchestratorService;
     @MockitoBean private ChatSseService sseService;
+    @MockitoBean private UsageSummaryService usageSummaryService;
 
     @Test
     void defaultProfileDeniesAllChatRoutes() throws Exception {
@@ -42,12 +45,13 @@ class ChatDefaultSecurityTest {
                         post("/api/v1/ai/chat-requests"),
                         get("/api/v1/ai/requests/" + reqId),
                         get("/api/v1/ai/requests/" + reqId + "/events"),
-                        post("/api/v1/ai/requests/" + reqId + "/cancel"))) {
+                        post("/api/v1/ai/requests/" + reqId + "/cancel"),
+                        get("/api/v1/me/usage-summary"))) {
             mvc.perform(request)
                     .andExpect(status().isUnauthorized())
                     .andExpect(header().exists("X-Correlation-Id"))
                     .andExpect(jsonPath("$.error.code").value("UNAUTHENTICATED"));
         }
-        verifyNoInteractions(orchestratorService, sseService);
+        verifyNoInteractions(orchestratorService, sseService, usageSummaryService);
     }
 }
