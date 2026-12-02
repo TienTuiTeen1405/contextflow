@@ -2,7 +2,7 @@
 
 > **Dành cho thành viên & AI Agent:** Đọc file này trước khi quét `ai-service/`, `poc/`, hoặc `core-backend/.../{context,knowledge,retrieval}` để nắm nhanh các thành phần đã hoàn thành, interface/endpoint có thể gọi ngay, và các điểm chờ tích hợp.
 
-**Cập nhật lần cuối:** 02/12/2026 (nhánh `fix/stage0-identity-contracts-hardening` từ `origin/develop` @ `ee534a5`)
+**Cập nhật lần cuối:** 02/12/2026 (nhánh `feature/m1-chat-main-e2e` — hoàn thành Backend Mốc 1 Chat Main E2E)
 
 ---
 
@@ -27,8 +27,8 @@
 | `credential/` (`PR-2A`) | **DONE** | `UserCredentialController` (`GET/PUT/DELETE /api/v1/me/credential`, `POST .../verify`, `POST /api/v1/me/privacy-acknowledgements`) + envelope encryption (`PR #24`). |
 | `project/` (`PR-3A`, `PR-3B`) | **DONE** | `ProjectController` (`GET/POST/PATCH /api/v1/projects/...`) + `ProjectIntelligenceController` (`GET/PUT .../intelligence`, CRUD `rules`/`skills`), đã gọi `IndexGenerationBootstrap`. |
 | `conversation/` (`PR-4A`, `PR-4B`) | **DONE** | `ConversationController` (`GET/POST/PATCH .../conversations`, `GET .../outline`, `GET .../stages/{stageId}/turns`), đã gọi `ContinuityEpochBootstrap`. |
-| `contracts/` & `web/` types | **UPDATED** | Đã đồng bộ toàn bộ các API Mốc 1 đã triển khai vào `contracts/public.openapi.yaml` và sinh lại `web/src/lib/api/generated/public.ts`. |
-| `ai/` (Bootstrap & Hook) | **PARTIAL** | Đã có `ContinuityEpochBootstrap` (đang seed tạm `MOCK/mock`) và `ChatCredentialRemovalService`; **chưa có** Chat Orchestrator (`POST /api/v1/ai/chat-requests`, SSE streaming, cancel), Idempotency (`operation_receipts`), Usage Tracking (`USR-13`). |
+| `contracts/` & `web/` types | **UPDATED** | Đã đồng bộ toàn bộ API Mốc 1 (bao gồm 4 routes `/api/v1/ai/*` chuyển sang `implemented` và `GET /api/v1/me/usage-summary`) vào `contracts/public.openapi.yaml` và sinh lại `web/src/lib/api/generated/public.ts`. |
+| `ai/` & `common/idempotency` (M1 Chat E2E) | **DONE** | Đã hoàn thành toàn bộ Mốc 1 Backend (Parts 1 & 2): `OperationReceiptService` (`operation_receipts`), `ContinuityEpochService` đọc `task_model_registry` + `provider-mode`, `CredentialDispatchService` (Mixed-Tier `CF-DEC-044`), `ChatPrecheckService`, `ChatOrchestratorService` (`POST /chat-requests`, `GET /requests/{id}`, `POST /cancel`), `ChatBackgroundWorker` + `DeltaCoalescer` + `ChatErrorMapper` + `KnowledgeIngestionService`, `ChatSseService` (`GET .../events`), `UsageTrackingService` (`ai_usage_records`, `user_usage_counters`, `ai_execution_audits` cho Chat & Embeddings), và `UsageSummaryController` (`GET /api/v1/me/usage-summary`). Xem `docs/M1-CHAT-MAIN-HANDOFF.md`. |
 | CI (`.github/workflows/ci.yaml`) | **UPDATED** | Đã thêm `changes` (`dorny/paths-filter@v3`) lọc job `web`/`core`/`ai`/`compose` theo thư mục thay đổi và hủy run cũ trên PR. |
 
 ---
@@ -70,15 +70,18 @@
    - **Service:** `HybridKnowledgeRetrievalService` (implements `KnowledgeRetrievalPort`) — Tự động được `ContextCompilerServiceImpl` inject.
    - Chạy song song 3 nhánh cô lập theo `project_id` + `index_generation` `ACTIVE` + item còn sống: `VECTOR_SEARCH` (`SET LOCAL hnsw.iterative_scan = relaxed_order`), `KEYWORD_SEARCH` (`public.cf_vi`), `EXACT_LOOKUP` (`technical_terms` GIN). Tự suy giảm duyên dáng đúng 4-enum `internal.openapi.yaml` & `public.openapi.yaml`: báo `VECTOR_SEARCH: UNAVAILABLE` nếu `/embeddings` lỗi; báo `KEYWORD_SEARCH: PARTIAL` (`EXACT_LOOKUP_UNAVAILABLE`) nếu Exact Lookup lỗi và gộp `UNAVAILABLE` (`KEYWORD_AND_EXACT_LOOKUP_UNAVAILABLE`) khi cả hai cùng lỗi.
 
+   - **Hybrid Retrieval (`com.contextflow.retrieval`):** Gắn `EmbeddingUsageRecorder` + `EmbeddingUsageContext` để ghi nhận `ai_usage_records` (`QUERY_EMBEDDING`) gắn đúng `correlation_id` của Chat Request.
+4. **Core Chat Orchestrator, SSE & Usage (`com.contextflow.ai` + `com.contextflow.common.idempotency`)**
+   - `POST /api/v1/ai/chat-requests`, `GET /api/v1/ai/requests/{requestId}`, `POST /api/v1/ai/requests/{requestId}/cancel`, `GET /api/v1/ai/requests/{requestId}/events` (SSE backlog → live, `Last-Event-ID`, TTL 24h, heartbeat `15s`).
+   - `GET /api/v1/me/usage-summary` (bảng tổng hợp usage, hạn mức `ADM-07`, `byProject`, `byTaskType`, `recentRecords` đối chiếu thực tế vs `estimatedInputTokens`). Chi tiết tích hợp xem `docs/M1-CHAT-MAIN-HANDOFF.md`.
+
 ---
 
 ## 3. Công việc cần hoàn thành tiếp theo
 
 ### A. Hoàn thiện Mốc 1 (`Chat Main` E2E)
 
-1. **Core Chat Orchestrator, Idempotency & SSE (`com.contextflow.ai` + `common/idempotency`):** Triển khai `POST /api/v1/ai/chat-requests` (precheck đồng bộ quyền/Credential/Privacy Disclosure/hạn mức, `Idempotency-Key` với `operation_receipts`, giữ slot `one_open_chat_per_main`), Worker gọi `ContextCompilerService.compile(...)` → `ai-service /internal/v1/ai/streams` → gộp delta ghi `ai_request_events` → commit nguyên tử `turns` + `continuity_turn_entries` → gọi `KnowledgeIngestionService.ingestCommittedMainTurn(...)`, cùng `GET /api/v1/ai/requests/{id}/events` (SSE backlog + live + `Last-Event-ID`), `GET /api/v1/ai/requests/{id}`, `POST /api/v1/ai/requests/{id}/cancel`, và bỏ seed tạm `MOCK/mock` trong `ContinuityEpochBootstrapImpl`.
-2. **Usage Tracking & Audit cơ bản (`USR-13`):** Ghi `ai_usage_records` theo từng `provider_call_id`, cập nhật `user_usage_counters`, ghi `ai_execution_audits` và mở `GET /api/v1/me/usage-summary`.
-3. **Web Mốc 1 (`web/`):** Xây dựng UI workspace cho Projects, Project/Personal Intelligence, Credential BYOK + Privacy Disclosure, Chat Main SSE + Context Indicator + Usage Summary (hiện `web/` mới chỉ có khung `/projects`, `/api/health`, store và generated OpenAPI types).
+1. **Web Mốc 1 (`web/`):** Xây dựng UI workspace cho Projects, Project/Personal Intelligence, Credential BYOK + Privacy Disclosure (kể cả Mixed-Tier), Chat Main SSE + `Last-Event-ID` + Cancel + banner `retrieval.degraded` + Context Indicator và trang Usage Summary trên nền backend & `web/src/lib/api/generated/public.ts` đã hoàn tất. (Toàn bộ Backend Mốc 1 Phần 1 & Phần 2 đã **DONE** — xem `docs/M1-CHAT-MAIN-HANDOFF.md`).
 
 ### B. Mốc 2–4 & Chuẩn bị Staging/Production
 
