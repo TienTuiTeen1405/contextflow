@@ -2400,6 +2400,246 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
       x-implementation-status: implemented
+  /api/v1/projects/{projectId}/knowledge-items:
+    get:
+      operationId: listKnowledgeItems
+      summary: List active Project Knowledge Base items
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: projectId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: itemType
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/KnowledgeItemType"
+        - name: query
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Active knowledge items in project
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KnowledgeItemListView"
+        "400":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "401":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+      x-implementation-status: implemented
+  /api/v1/projects/{projectId}/knowledge-items/{itemId}:
+    get:
+      operationId: getKnowledgeItem
+      summary: Get Knowledge Item details and embedding indexing status
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: projectId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: itemId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Knowledge item details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KnowledgeItemDetailView"
+        "400":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "401":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+      x-implementation-status: implemented
+    delete:
+      operationId: deleteKnowledgeItem
+      summary: Soft-delete a Project Knowledge Base item and exclude from RAG
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: projectId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: itemId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "204":
+          description: Knowledge item soft-deleted
+        "400":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "401":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+      x-implementation-status: implemented
+  /api/v1/projects/{projectId}/quotes/{quoteRefId}/promote:
+    post:
+      operationId: promoteQuote
+      summary: Promote a saved quote snapshot verbatim into an independent Project KB item
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: projectId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: quoteRefId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 255
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PromoteQuoteInput"
+      responses:
+        "201":
+          description: Promoted knowledge item or idempotent replay
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KnowledgeItemDetailView"
+        "400":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "401":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+      x-implementation-status: implemented
 components:
   securitySchemes:
     bearerAuth:
@@ -4418,6 +4658,226 @@ components:
             $ref: "#/components/schemas/SotDecisionView"
       required:
         - items
+      additionalProperties: false
+    KnowledgeItemType:
+      type: string
+      enum:
+        - MAIN_TURN
+        - SUB_BRANCH_SELECTION
+        - CONDENSED_CONTEXT_NOTE
+        - PROMOTED_QUOTE
+    KnowledgeSourceLinkStatus:
+      type: string
+      enum:
+        - AVAILABLE
+        - UNAVAILABLE
+    KnowledgeEmbeddingStatus:
+      type: string
+      enum:
+        - NOT_INDEXED
+        - PENDING
+        - IN_PROGRESS
+        - INDEXED
+        - PARTIAL
+        - CONFIGURATION_BLOCKED
+        - HARD_QUOTA_BLOCKED
+        - FAILED
+    KnowledgeEmbeddingSummaryView:
+      type: object
+      properties:
+        embeddingStatus:
+          $ref: "#/components/schemas/KnowledgeEmbeddingStatus"
+        totalChunks:
+          type: integer
+          format: int32
+        embeddedChunks:
+          type: integer
+          format: int32
+        pendingChunks:
+          type: integer
+          format: int32
+        failedOrBlockedChunks:
+          type: integer
+          format: int32
+        lastErrorCode:
+          type:
+            - string
+            - "null"
+      required:
+        - embeddingStatus
+        - totalChunks
+        - embeddedChunks
+        - pendingChunks
+        - failedOrBlockedChunks
+      additionalProperties: false
+    KnowledgeItemView:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        projectId:
+          type: string
+          format: uuid
+        itemType:
+          $ref: "#/components/schemas/KnowledgeItemType"
+        sourceConversationId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        sourceStageId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        sourceTurnId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        sourceBranchId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        promotedFromQuoteRefId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        sourceTombstoneId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        sourceTombstoneLabel:
+          type:
+            - string
+            - "null"
+        sourceLinkStatus:
+          $ref: "#/components/schemas/KnowledgeSourceLinkStatus"
+        sourceRevision:
+          type: integer
+          format: int64
+        title:
+          type:
+            - string
+            - "null"
+        content:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - projectId
+        - itemType
+        - sourceLinkStatus
+        - sourceRevision
+        - content
+        - createdAt
+        - updatedAt
+      additionalProperties: false
+    KnowledgeItemDetailView:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        projectId:
+          type: string
+          format: uuid
+        itemType:
+          $ref: "#/components/schemas/KnowledgeItemType"
+        sourceConversationId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        sourceStageId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        sourceTurnId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        sourceBranchId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        promotedFromQuoteRefId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        sourceTombstoneId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        sourceTombstoneLabel:
+          type:
+            - string
+            - "null"
+        sourceLinkStatus:
+          $ref: "#/components/schemas/KnowledgeSourceLinkStatus"
+        sourceRevision:
+          type: integer
+          format: int64
+        title:
+          type:
+            - string
+            - "null"
+        content:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        embeddingSummary:
+          $ref: "#/components/schemas/KnowledgeEmbeddingSummaryView"
+      required:
+        - id
+        - projectId
+        - itemType
+        - sourceLinkStatus
+        - sourceRevision
+        - content
+        - createdAt
+        - updatedAt
+        - embeddingSummary
+      additionalProperties: false
+    KnowledgeItemListView:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/KnowledgeItemView"
+      required:
+        - items
+      additionalProperties: false
+    PromoteQuoteInput:
+      type: object
+      properties:
+        userConfirmed:
+          type: boolean
+        title:
+          type:
+            - string
+            - "null"
+      required:
+        - userConfirmed
       additionalProperties: false
 x-sources:
   - pageId: "1704081"

@@ -453,6 +453,58 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/projects/{projectId}/knowledge-items": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List active Project Knowledge Base items */
+    get: operations["listKnowledgeItems"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/projects/{projectId}/knowledge-items/{itemId}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get Knowledge Item details and embedding indexing status */
+    get: operations["getKnowledgeItem"];
+    put?: never;
+    post?: never;
+    /** Soft-delete a Project Knowledge Base item and exclude from RAG */
+    delete: operations["deleteKnowledgeItem"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/projects/{projectId}/quotes/{quoteRefId}/promote": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Promote a saved quote snapshot verbatim into an independent Project KB item */
+    post: operations["promoteQuote"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1238,6 +1290,102 @@ export interface components {
     };
     SotDecisionListView: {
       items: components["schemas"]["SotDecisionView"][];
+    };
+    /** @enum {string} */
+    KnowledgeItemType:
+      | "MAIN_TURN"
+      | "SUB_BRANCH_SELECTION"
+      | "CONDENSED_CONTEXT_NOTE"
+      | "PROMOTED_QUOTE";
+    /** @enum {string} */
+    KnowledgeSourceLinkStatus: "AVAILABLE" | "UNAVAILABLE";
+    /** @enum {string} */
+    KnowledgeEmbeddingStatus:
+      | "NOT_INDEXED"
+      | "PENDING"
+      | "IN_PROGRESS"
+      | "INDEXED"
+      | "PARTIAL"
+      | "CONFIGURATION_BLOCKED"
+      | "HARD_QUOTA_BLOCKED"
+      | "FAILED";
+    KnowledgeEmbeddingSummaryView: {
+      embeddingStatus: components["schemas"]["KnowledgeEmbeddingStatus"];
+      /** Format: int32 */
+      totalChunks: number;
+      /** Format: int32 */
+      embeddedChunks: number;
+      /** Format: int32 */
+      pendingChunks: number;
+      /** Format: int32 */
+      failedOrBlockedChunks: number;
+      lastErrorCode?: string | null;
+    };
+    KnowledgeItemView: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      projectId: string;
+      itemType: components["schemas"]["KnowledgeItemType"];
+      /** Format: uuid */
+      sourceConversationId?: string | null;
+      /** Format: uuid */
+      sourceStageId?: string | null;
+      /** Format: uuid */
+      sourceTurnId?: string | null;
+      /** Format: uuid */
+      sourceBranchId?: string | null;
+      /** Format: uuid */
+      promotedFromQuoteRefId?: string | null;
+      /** Format: uuid */
+      sourceTombstoneId?: string | null;
+      sourceTombstoneLabel?: string | null;
+      sourceLinkStatus: components["schemas"]["KnowledgeSourceLinkStatus"];
+      /** Format: int64 */
+      sourceRevision: number;
+      title?: string | null;
+      content: string;
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: date-time */
+      updatedAt: string;
+    };
+    KnowledgeItemDetailView: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      projectId: string;
+      itemType: components["schemas"]["KnowledgeItemType"];
+      /** Format: uuid */
+      sourceConversationId?: string | null;
+      /** Format: uuid */
+      sourceStageId?: string | null;
+      /** Format: uuid */
+      sourceTurnId?: string | null;
+      /** Format: uuid */
+      sourceBranchId?: string | null;
+      /** Format: uuid */
+      promotedFromQuoteRefId?: string | null;
+      /** Format: uuid */
+      sourceTombstoneId?: string | null;
+      sourceTombstoneLabel?: string | null;
+      sourceLinkStatus: components["schemas"]["KnowledgeSourceLinkStatus"];
+      /** Format: int64 */
+      sourceRevision: number;
+      title?: string | null;
+      content: string;
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: date-time */
+      updatedAt: string;
+      embeddingSummary: components["schemas"]["KnowledgeEmbeddingSummaryView"];
+    };
+    KnowledgeItemListView: {
+      items: components["schemas"]["KnowledgeItemView"][];
+    };
+    PromoteQuoteInput: {
+      userConfirmed: boolean;
+      title?: string | null;
     };
   };
   responses: never;
@@ -4233,6 +4381,284 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["SotDecisionView"];
+        };
+      };
+      /** @description Safe normalized API error */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Safe normalized API error */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Safe normalized API error */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Safe normalized API error */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Safe normalized API error */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  listKnowledgeItems: {
+    parameters: {
+      query?: {
+        itemType?: components["schemas"]["KnowledgeItemType"];
+        query?: string;
+      };
+      header?: never;
+      path: {
+        projectId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Active knowledge items in project */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["KnowledgeItemListView"];
+        };
+      };
+      /** @description Safe normalized API error */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Safe normalized API error */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Safe normalized API error */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Safe normalized API error */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Safe normalized API error */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  getKnowledgeItem: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        projectId: string;
+        itemId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Knowledge item details */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["KnowledgeItemDetailView"];
+        };
+      };
+      /** @description Safe normalized API error */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Safe normalized API error */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Safe normalized API error */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Safe normalized API error */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Safe normalized API error */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  deleteKnowledgeItem: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        projectId: string;
+        itemId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Knowledge item soft-deleted */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Safe normalized API error */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Safe normalized API error */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Safe normalized API error */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Safe normalized API error */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Safe normalized API error */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  promoteQuote: {
+    parameters: {
+      query?: never;
+      header: {
+        "Idempotency-Key": string;
+      };
+      path: {
+        projectId: string;
+        quoteRefId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["PromoteQuoteInput"];
+      };
+    };
+    responses: {
+      /** @description Promoted knowledge item or idempotent replay */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["KnowledgeItemDetailView"];
         };
       };
       /** @description Safe normalized API error */

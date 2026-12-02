@@ -77,6 +77,8 @@ public class SecurityConfiguration {
                                         "/api/v1/projects/*/stages/*/context-indicator",
                                         "/api/v1/projects/*/conversations/*/stages/*/context-indicator",
                                         "/api/v1/projects/*/sot-decisions",
+                                        "/api/v1/projects/*/knowledge-items",
+                                        "/api/v1/projects/*/knowledge-items/*",
                                         "/api/v1/ai/requests/*",
                                         "/api/v1/ai/requests/*/events")
                                 .authenticated();
@@ -92,6 +94,7 @@ public class SecurityConfiguration {
                                         "/api/v1/projects/*/sot-decisions",
                                         "/api/v1/projects/*/sot-decisions/*/supersede",
                                         "/api/v1/projects/*/sot-decisions/*/revoke",
+                                        "/api/v1/projects/*/quotes/*/promote",
                                         "/api/v1/ai/chat-requests",
                                         "/api/v1/ai/requests/*/cancel")
                                 .authenticated();
@@ -115,7 +118,8 @@ public class SecurityConfiguration {
                                         "/api/v1/me/personal-skills/*",
                                         "/api/v1/me/credential",
                                         "/api/v1/projects/*/rules/*",
-                                        "/api/v1/projects/*/skills/*")
+                                        "/api/v1/projects/*/skills/*",
+                                        "/api/v1/projects/*/knowledge-items/*")
                                 .authenticated();
                     }
                     auth.anyRequest().denyAll();

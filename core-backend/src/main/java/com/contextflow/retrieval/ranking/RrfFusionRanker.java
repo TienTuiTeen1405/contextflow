@@ -59,7 +59,10 @@ public class RrfFusionRanker {
                             .content(rep.getContent())
                             .sourceRevision(
                                     rep.getSourceRevision() != null ? rep.getSourceRevision() : "1")
-                            .linkStatus("AVAILABLE")
+                            .linkStatus(
+                                    rep.getSourceLinkStatus() != null
+                                            ? rep.getSourceLinkStatus()
+                                            : "AVAILABLE")
                             .relevanceScore(finalScore)
                             .createdAt(rep.getCreatedAt())
                             .matchedBranches(new ArrayList<>(acc.matchedBranches))
