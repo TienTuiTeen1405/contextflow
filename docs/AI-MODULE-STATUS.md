@@ -2,7 +2,7 @@
 
 > **Dành cho thành viên & AI Agent:** Đọc file này trước khi quét `ai-service/`, `poc/`, hoặc `core-backend/.../{context,knowledge,retrieval}` để nắm nhanh các thành phần đã hoàn thành, interface/endpoint có thể gọi ngay, và các điểm chờ tích hợp.
 
-**Cập nhật lần cuối:** 03/12/2026 (nhánh `feature/m3-source-of-truth` — hoàn thành Nhánh 1/3 Mốc 3: Source of Truth Backend)
+**Cập nhật lần cuối:** 03/12/2026 (nhánh `feature/m3-kb-management` — hoàn thành Nhánh 2/3 Mốc 3: Project KB Management & Promote Quote)
 
 ---
 
@@ -27,8 +27,9 @@
 | `credential/` (`PR-2A`) | **DONE** | `UserCredentialController` (`GET/PUT/DELETE /api/v1/me/credential`, `POST .../verify`, `POST /api/v1/me/privacy-acknowledgements`) + envelope encryption (`PR #24`). |
 | `project/` (`PR-3A`, `PR-3B`) | **DONE** | `ProjectController` (`GET/POST/PATCH /api/v1/projects/...`) + `ProjectIntelligenceController` (`GET/PUT .../intelligence`, CRUD `rules`/`skills`), đã gọi `IndexGenerationBootstrap`. |
 | `conversation/` (`PR-4A`, `PR-4B`) | **DONE** | `ConversationController` (`GET/POST/PATCH .../conversations`, `GET .../outline`, `GET .../stages/{stageId}/turns`), đã gọi `ContinuityEpochBootstrap`. |
-| `contracts/` & `web/` types | **UPDATED** | Đã đồng bộ toàn bộ API Mốc 1 + 4 API Source of Truth (`GET/POST /sot-decisions`, `POST .../supersede`, `POST .../revoke`) vào `contracts/public.openapi.yaml` và sinh lại `web/src/lib/api/generated/public.ts`. |
+| `contracts/` & `web/` types | **UPDATED** | Đã đồng bộ toàn bộ API Mốc 1 + SoT (M3 Nhánh 1/3) + 4 API KB Management & Promote Quote (`GET/DELETE /knowledge-items`, `POST .../quotes/{quoteRefId}/promote`) vào `contracts/public.openapi.yaml` và sinh lại `web/src/lib/api/generated/public.ts`. |
 | `sot/` (M3 Nhánh 1/3) | **DONE** | `SotDecisionController` (`GET/POST .../sot-decisions`, `POST .../supersede`, `POST .../revoke` với `Idempotency-Key`), `SotDecisionServiceImpl` (bảo vệ `one_successor_per_decision`, validate `userConfirmed` & evidence theo project, không sửa Turn Main), `SotRetrievalService` (implement `SourceOfTruthPort` thay thế fallback `SOT_NOT_CONFIGURED`, lọc `CURRENT`=`ACTIVE` và `HISTORICAL_OR_COMPARE`=`ACTIVE`+`SUPERSEDED`, loại `REVOKED`). |
+| `knowledge/` & `retrieval/` (M3 Nhánh 2/3) | **DONE** | `KnowledgeItemController` (`GET /knowledge-items`, `GET /knowledge-items/{itemId}` kèm `embeddingSummary`, `DELETE /knowledge-items/{itemId}` xóa mềm loại RAG ngay + hủy outbox, `POST .../quotes/{quoteRefId}/promote` idempotent giữ `sourceLinkStatus` kể cả khi nguồn tombstone), `HybridRetrievalRepository` & `RrfFusionRanker` truyền `sourceLinkStatus` (`AVAILABLE`/`UNAVAILABLE`). |
 | `ai/` & `common/idempotency` (M1 Chat E2E) | **DONE** | Đã hoàn thành toàn bộ Mốc 1 Backend (Parts 1 & 2): `OperationReceiptService` (`operation_receipts`), `ContinuityEpochService` đọc `task_model_registry` + `provider-mode`, `CredentialDispatchService` (Mixed-Tier `CF-DEC-044`), `ChatPrecheckService`, `ChatOrchestratorService` (`POST /chat-requests`, `GET /requests/{id}`, `POST /cancel`), `ChatBackgroundWorker` + `DeltaCoalescer` + `ChatErrorMapper` + `KnowledgeIngestionService`, `ChatSseService` (`GET .../events`), `UsageTrackingService` (`ai_usage_records`, `user_usage_counters`, `ai_execution_audits` cho Chat & Embeddings), và `UsageSummaryController` (`GET /api/v1/me/usage-summary`). Xem `docs/M1-CHAT-MAIN-HANDOFF.md`. |
 | CI (`.github/workflows/ci.yaml`) | **UPDATED** | Đã thêm `changes` (`dorny/paths-filter@v3`) lọc job `web`/`core`/`ai`/`compose` theo thư mục thay đổi và hủy run cũ trên PR. |
 
@@ -87,7 +88,7 @@
 ### B. Mốc 2–4 & Chuẩn bị Staging/Production
 
 1. **Mốc 2 (Sub-Branch, Quote & Chapters):** Sub-Branch CRUD/Chat, validate Quote (`SHA-256` + `locator`) & `@Main`, Retroactive Branching, Chapters & Chapter Summaries (`AI Job`), Rollover & Macro-Fork.
-2. **Mốc 3 (SoT, KB Management & Search):** Đã hoàn thành **Nhánh 1/3 (`sot/` + `SourceOfTruthPort`)**. Còn lại: `GET/DELETE knowledge-items`, `Promote Quote`, Context Box, Command Palette (`Ctrl+K`) & Dual-Pane source endpoint (Nhánh 2–3).
+2. **Mốc 3 (SoT, KB Management & Search):** Đã hoàn thành **Nhánh 1/3 (`sot/` + `SourceOfTruthPort`)** và **Nhánh 2/3 (`GET/DELETE knowledge-items`, `Promote Quote`, `linkStatus` trong Hybrid RAG)**. Còn lại (Nhánh 3/3): Context Box, Command Palette (`Ctrl+K`), `main-reference-candidates` & Dual-Pane source endpoint.
 3. **Mốc 4 (Deletion, Export, Admin & Security Hardening):** Deletion Sessions (`Main Stage`, `Conversation`, `Project` cleanup), Export (`Markdown`/`JSON`), Admin Portal (`ADM-01..07`, kết nối `EmbeddingCredentialProvider` đọc Platform Key từ DB), Auth thật (JWT + Google OAuth) và siết chặt cơ chế chặn profile `local-demo` (`#04`) theo hướng fail-closed trước khi deploy staging/prod.
 
 ---
