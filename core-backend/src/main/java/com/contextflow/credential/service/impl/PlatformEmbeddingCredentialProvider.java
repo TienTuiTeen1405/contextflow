@@ -3,6 +3,7 @@ package com.contextflow.credential.service.impl;
 import com.contextflow.credential.service.CredentialDispatchService;
 import com.contextflow.credential.service.DecryptedCredentialSnapshot;
 import com.contextflow.knowledge.port.EmbeddingCredentialProvider;
+import com.contextflow.knowledge.port.EmbeddingCredentialSnapshot;
 import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -22,5 +23,23 @@ public class PlatformEmbeddingCredentialProvider implements EmbeddingCredentialP
         return credentialDispatchService
                 .resolveActivePlatformCredentialForDispatch()
                 .map(DecryptedCredentialSnapshot::getApiKey);
+    }
+
+    @Override
+    public Optional<EmbeddingCredentialSnapshot> resolvePlatformCredentialSnapshot(UUID projectId) {
+        return credentialDispatchService
+                .resolveActivePlatformCredentialForDispatch()
+                .map(snap ->
+                        EmbeddingCredentialSnapshot.builder()
+                                .credentialId(snap.getCredentialId())
+                                .credentialVersion(snap.getCredentialVersion())
+                                .ownerScope(snap.getOwnerScope())
+                                .declaredTier(
+                                        snap.getDeclaredTier() != null
+                                                ? snap.getDeclaredTier().name()
+                                                : "UNKNOWN")
+                                .googleCloudProjectRef(snap.getGoogleCloudProjectRef())
+                                .apiKey(snap.getApiKey())
+                                .build());
     }
 }

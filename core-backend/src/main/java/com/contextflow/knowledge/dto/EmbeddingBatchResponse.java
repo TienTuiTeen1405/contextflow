@@ -40,4 +40,6 @@ public class EmbeddingBatchResponse {
 
     @JsonProperty("usage_status")
     private String usageStatus;
+
+    private EmbeddingUsageDto usage;
 }

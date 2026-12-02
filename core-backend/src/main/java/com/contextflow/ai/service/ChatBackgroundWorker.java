@@ -14,6 +14,7 @@ import com.contextflow.ai.repository.ChatWorkerRepository;
 import com.contextflow.ai.repository.ChatWorkerRepository.CommitResult;
 import com.contextflow.ai.repository.ClaimedChatRequest;
 import com.contextflow.ai.service.ChatPrecheckResult.ResolvedQuoteData;
+import com.contextflow.ai.usage.UsageTrackingService;
 import com.contextflow.common.api.ApiProblem;
 import com.contextflow.common.api.ErrorCode;
 import com.contextflow.context.dto.CompiledContextResult;
@@ -30,6 +31,7 @@ import com.contextflow.identity.UserIdentity;
 import com.contextflow.knowledge.dto.TurnContentBlockDto;
 import com.contextflow.knowledge.dto.TurnIngestionRequest;
 import com.contextflow.knowledge.dto.TurnQuoteExclusionDto;
+import com.contextflow.knowledge.port.EmbeddingUsageContext;
 import com.contextflow.knowledge.service.KnowledgeIngestionService;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -69,6 +71,7 @@ public class ChatBackgroundWorker {
     private final CredentialDispatchService credentialDispatchService;
     private final AiStreamClient aiStreamClient;
     private final KnowledgeIngestionService knowledgeIngestionService;
+    private final UsageTrackingService usageTrackingService;
     private final ObjectMapper objectMapper;
     private final Clock clock;
 
@@ -147,6 +150,7 @@ public class ChatBackgroundWorker {
     }
 
     private void runInsideContext(ClaimedChatRequest req) {
+        long startMs = clock.millis();
         QueuedChatInput queued = req.getQueuedInput();
         ContextCompileRequest compileRequest =
                 ContextCompileRequest.builder()
@@ -159,7 +163,18 @@ public class ChatBackgroundWorker {
                         .intentContext(new IntentContextDto())
                         .build();
 
-        CompiledContextResult compiled = contextCompilerService.compile(compileRequest);
+        CompiledContextResult compiled;
+        EmbeddingUsageContext.set(
+                new EmbeddingUsageContext.Snapshot(
+                        req.getCorrelationId(),
+                        req.getUserId(),
+                        req.getProjectId(),
+                        req.getConversationId()));
+        try {
+            compiled = contextCompilerService.compile(compileRequest);
+        } finally {
+            EmbeddingUsageContext.clear();
+        }
         if (!workerRepository.isStillInProgressWithToken(req.getId(), req.getWorkerToken())) {
             return;
         }
@@ -256,7 +271,13 @@ public class ChatBackgroundWorker {
                             new AiStreamListener() {
                                 @Override
                                 public void onDispatched(ProviderDispatchedPayload event) {
-                                    // Usage tracking is attached in Slice 12.
+                                    usageTrackingService.recordChatDispatched(
+                                            req,
+                                            providerCallId,
+                                            modelConfig,
+                                            userCredential,
+                                            event.getOccurredAt(),
+                                            event.getProviderRequestId());
                                 }
 
                                 @Override
@@ -269,9 +290,32 @@ public class ChatBackgroundWorker {
             flushTask.cancel(false);
         }
 
+        int latencyMs = (int) Math.max(0L, clock.millis() - startMs);
+        boolean dispatchedOrUncertain = outcome.isDispatched() || outcome.isDispatchUncertain();
+        String auditPrivacy = dispatchedOrUncertain ? effectivePrivacy.name() : "NOT_DISPATCHED";
+        UUID auditProviderCallId = dispatchedOrUncertain ? providerCallId : null;
+
         if (outcome.isAborted()
                 || !workerRepository.isStillInProgressWithToken(
                         req.getId(), req.getWorkerToken())) {
+            usageTrackingService.finalizeChatCall(
+                    req,
+                    providerCallId,
+                    null,
+                    modelConfig,
+                    userCredential,
+                    outcome,
+                    "CANCELLED",
+                    null);
+            usageTrackingService.recordChatAudit(
+                    req,
+                    auditProviderCallId,
+                    null,
+                    compiled,
+                    auditPrivacy,
+                    latencyMs,
+                    "CANCELLED",
+                    null);
             return;
         }
         if (!outcome.isCompleted()) {
@@ -282,6 +326,24 @@ public class ChatBackgroundWorker {
                     mapped.getUserMessage(),
                     mapped.isRetryable(),
                     mapped.getRetryAfterSeconds());
+            usageTrackingService.finalizeChatCall(
+                    req,
+                    providerCallId,
+                    null,
+                    modelConfig,
+                    userCredential,
+                    outcome,
+                    "FAILED",
+                    mapped.getErrorCode().name());
+            usageTrackingService.recordChatAudit(
+                    req,
+                    auditProviderCallId,
+                    null,
+                    compiled,
+                    auditPrivacy,
+                    latencyMs,
+                    "FAILED",
+                    mapped.getErrorCode().name());
             return;
         }
 
@@ -304,8 +366,53 @@ public class ChatBackgroundWorker {
                         completedUsageNode,
                         finishedAt);
 
-        if (committed.isCommitted() && req.getSubBranchId() == null) {
-            ingestCommittedMainTurnSafely(req, committed, outcome.getAssistantText());
+        if (committed.isCommitted()) {
+            UUID turnId = committed.getOutcome().getTurnId();
+            usageTrackingService.finalizeChatCall(
+                    req,
+                    providerCallId,
+                    turnId,
+                    modelConfig,
+                    userCredential,
+                    outcome,
+                    "COMPLETED",
+                    null);
+            usageTrackingService.recordChatAudit(
+                    req,
+                    auditProviderCallId,
+                    turnId,
+                    compiled,
+                    auditPrivacy,
+                    latencyMs,
+                    "COMPLETED",
+                    null);
+            if (req.getSubBranchId() == null) {
+                ingestCommittedMainTurnSafely(req, committed, outcome.getAssistantText());
+            }
+        } else {
+            String guardErr =
+                    committed.getGuardErrorCode() != null
+                            ? committed.getGuardErrorCode().name()
+                            : null;
+            String termStatus = guardErr != null ? "FAILED" : "CANCELLED";
+            usageTrackingService.finalizeChatCall(
+                    req,
+                    providerCallId,
+                    null,
+                    modelConfig,
+                    userCredential,
+                    outcome,
+                    termStatus,
+                    guardErr);
+            usageTrackingService.recordChatAudit(
+                    req,
+                    auditProviderCallId,
+                    null,
+                    compiled,
+                    auditPrivacy,
+                    latencyMs,
+                    termStatus,
+                    guardErr);
         }
     }
 
