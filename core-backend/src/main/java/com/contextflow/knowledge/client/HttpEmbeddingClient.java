@@ -48,6 +48,9 @@ public class HttpEmbeddingClient implements EmbeddingClient {
         HttpClient httpClient =
                 HttpClient.newBuilder()
                         .connectTimeout(Duration.ofSeconds(properties.getConnectTimeoutSeconds()))
+                        // ASGI/Uvicorn rejects HTTP/2 cleartext (h2c) upgrade requests.
+                        .version(HttpClient.Version.HTTP_1_1)
+                        .followRedirects(HttpClient.Redirect.NEVER)
                         .build();
         JdkClientHttpRequestFactory requestFactory = new JdkClientHttpRequestFactory(httpClient);
         requestFactory.setReadTimeout(Duration.ofSeconds(properties.getReadTimeoutSeconds()));
