@@ -2134,6 +2134,272 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
       x-implementation-status: implemented
+  /api/v1/projects/{projectId}/sot-decisions:
+    get:
+      operationId: listSotDecisions
+      summary: List Source of Truth decisions in a project
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: projectId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: includeHistorical
+          in: query
+          required: false
+          schema:
+            type: boolean
+            default: false
+      responses:
+        "200":
+          description: Source of Truth decisions
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SotDecisionListView"
+        "400":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "401":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+      x-implementation-status: implemented
+    post:
+      operationId: createSotDecision
+      summary: Confirm and create a new Source of Truth decision
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: projectId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 255
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SotDecisionCreateInput"
+      responses:
+        "201":
+          description: Created Source of Truth decision or idempotent replay
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SotDecisionView"
+        "400":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "401":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+      x-implementation-status: implemented
+  /api/v1/projects/{projectId}/sot-decisions/{decisionId}/supersede:
+    post:
+      operationId: supersedeSotDecision
+      summary: Supersede an ACTIVE Source of Truth decision with a new ACTIVE decision
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: projectId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: decisionId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 255
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SotDecisionCreateInput"
+      responses:
+        "201":
+          description: Newly created ACTIVE Source of Truth decision or idempotent replay
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SotDecisionView"
+        "400":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "401":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+      x-implementation-status: implemented
+  /api/v1/projects/{projectId}/sot-decisions/{decisionId}/revoke:
+    post:
+      operationId: revokeSotDecision
+      summary: Revoke an ACTIVE Source of Truth decision
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: projectId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: decisionId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 255
+      responses:
+        "200":
+          description: Revoked Source of Truth decision or idempotent replay
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SotDecisionView"
+        "400":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "401":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+      x-implementation-status: implemented
 components:
   securitySchemes:
     bearerAuth:
@@ -3985,6 +4251,173 @@ components:
         - byProject
         - byTaskType
         - recentRecords
+      additionalProperties: false
+    SotDecisionStatus:
+      type: string
+      enum:
+        - ACTIVE
+        - SUPERSEDED
+        - REVOKED
+    SotEvidenceKind:
+      type: string
+      enum:
+        - KB_ITEM
+        - MAIN_TURN
+        - SUB_BRANCH_TURN
+    SotEvidenceStatus:
+      type: string
+      enum:
+        - AVAILABLE
+        - UNAVAILABLE
+    SotDecisionEvidenceInput:
+      type: object
+      properties:
+        evidenceKind:
+          $ref: "#/components/schemas/SotEvidenceKind"
+        evidenceSourceId:
+          type: string
+          format: uuid
+        displayLabel:
+          type:
+            - string
+            - "null"
+      required:
+        - evidenceKind
+        - evidenceSourceId
+      additionalProperties: false
+    SotDecisionEvidenceView:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        evidenceKind:
+          $ref: "#/components/schemas/SotEvidenceKind"
+        evidenceSourceId:
+          type: string
+          format: uuid
+        displayLabel:
+          type:
+            - string
+            - "null"
+        evidenceStatus:
+          $ref: "#/components/schemas/SotEvidenceStatus"
+        tombstoneId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - evidenceKind
+        - evidenceSourceId
+        - evidenceStatus
+        - createdAt
+      additionalProperties: false
+    SotDecisionCreateInput:
+      type: object
+      properties:
+        userConfirmed:
+          type: boolean
+        title:
+          type: string
+          minLength: 1
+        scopeDescription:
+          type: string
+          minLength: 1
+        decisionContent:
+          type: string
+          minLength: 1
+        rationale:
+          type: string
+          minLength: 1
+        evidences:
+          type: array
+          minItems: 1
+          items:
+            $ref: "#/components/schemas/SotDecisionEvidenceInput"
+      required:
+        - userConfirmed
+        - title
+        - scopeDescription
+        - decisionContent
+        - rationale
+        - evidences
+      additionalProperties: false
+    SotDecisionView:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        projectId:
+          type: string
+          format: uuid
+        title:
+          type: string
+        scopeDescription:
+          type: string
+        decisionContent:
+          type: string
+        rationale:
+          type:
+            - string
+            - "null"
+        status:
+          $ref: "#/components/schemas/SotDecisionStatus"
+        supersedesDecisionId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        confirmedByUserId:
+          type: string
+          format: uuid
+        confirmedAt:
+          type: string
+          format: date-time
+        sourceRevision:
+          type: integer
+          format: int64
+        evidenceStatus:
+          $ref: "#/components/schemas/SotEvidenceStatus"
+        evidences:
+          type: array
+          items:
+            $ref: "#/components/schemas/SotDecisionEvidenceView"
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - projectId
+        - title
+        - scopeDescription
+        - decisionContent
+        - status
+        - confirmedByUserId
+        - confirmedAt
+        - sourceRevision
+        - evidenceStatus
+        - evidences
+        - createdAt
+        - updatedAt
+      additionalProperties: false
+    SotDecisionListView:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/SotDecisionView"
+      required:
+        - items
       additionalProperties: false
 x-sources:
   - pageId: "1704081"

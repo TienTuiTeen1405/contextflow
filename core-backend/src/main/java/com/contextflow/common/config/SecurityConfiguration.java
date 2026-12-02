@@ -76,6 +76,7 @@ public class SecurityConfiguration {
                                         "/api/v1/projects/*/stages/*/turns",
                                         "/api/v1/projects/*/stages/*/context-indicator",
                                         "/api/v1/projects/*/conversations/*/stages/*/context-indicator",
+                                        "/api/v1/projects/*/sot-decisions",
                                         "/api/v1/ai/requests/*",
                                         "/api/v1/ai/requests/*/events")
                                 .authenticated();
@@ -88,6 +89,9 @@ public class SecurityConfiguration {
                                         "/api/v1/projects/*/rules",
                                         "/api/v1/projects/*/skills",
                                         "/api/v1/projects/*/conversations",
+                                        "/api/v1/projects/*/sot-decisions",
+                                        "/api/v1/projects/*/sot-decisions/*/supersede",
+                                        "/api/v1/projects/*/sot-decisions/*/revoke",
                                         "/api/v1/ai/chat-requests",
                                         "/api/v1/ai/requests/*/cancel")
                                 .authenticated();
