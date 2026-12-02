@@ -49,8 +49,8 @@ public class ChatCredentialRemovalRepository {
                 credentialVersion);
     }
 
-    public void cancelOpenRequests(UUID userId) {
-        jdbcTemplate.update(
+    public java.util.List<UUID> cancelOpenRequests(UUID userId) {
+        return jdbcTemplate.query(
                 """
                 WITH locked_requests AS (
                     SELECT id FROM contextflow.ai_requests
@@ -66,12 +66,16 @@ public class ChatCredentialRemovalRepository {
                     WHERE request.id = locked_requests.id
                         AND request.status IN ('ACCEPTED', 'IN_PROGRESS')
                     RETURNING request.id, request.last_event_id
+                ), inserted AS (
+                    INSERT INTO contextflow.ai_request_events (request_id, event_id, event_type, payload)
+                    SELECT id, last_event_id, 'request.cancelled',
+                        jsonb_build_object('requestId', id, 'reason', 'CREDENTIAL_REMOVED')
+                    FROM cancelled
+                    RETURNING request_id
                 )
-                INSERT INTO contextflow.ai_request_events (request_id, event_id, event_type, payload)
-                SELECT id, last_event_id, 'request.cancelled',
-                    jsonb_build_object('requestId', id, 'reason', 'CREDENTIAL_REMOVED')
-                FROM cancelled
+                SELECT request_id FROM inserted
                 """,
+                (rs, idx) -> rs.getObject("request_id", UUID.class),
                 userId);
     }
 }

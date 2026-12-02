@@ -1,8 +1,12 @@
 package com.contextflow.ai.service;
 
+import com.contextflow.ai.dto.CancelResultResponse;
 import com.contextflow.ai.dto.ChatAcceptedResponse;
 import com.contextflow.ai.dto.ChatCreateRequest;
+import com.contextflow.ai.dto.RequestStatusResponse;
 import com.contextflow.ai.repository.ChatRequestRepository;
+import com.contextflow.ai.repository.ChatRequestRepository.LockedRequestForCancel;
+import com.contextflow.ai.repository.ChatRequestRepository.OwnedRequestStatusRow;
 import com.contextflow.common.api.ApiProblem;
 import com.contextflow.common.api.ErrorCode;
 import com.contextflow.common.idempotency.OperationReceiptRecord;
@@ -38,10 +42,63 @@ public class ChatOrchestratorService {
     private final ChatPrecheckService precheckService;
     private final ChatRequestRepository chatRequestRepository;
     private final ContextSourceRepository contextSourceRepository;
+    private final ActiveStreamCancelRegistry cancelRegistry;
     private final TransactionTemplate transactionTemplate;
     private final ObjectMapper objectMapper;
     private final ApplicationEventPublisher eventPublisher;
     private final Clock clock;
+
+    public RequestStatusResponse getRequestStatus(UUID requestId) {
+        UUID userId = currentUserProvider.getCurrentUserId();
+        OwnedRequestStatusRow row =
+                chatRequestRepository
+                        .findOwnedRequestStatus(requestId, userId)
+                        .filter(found -> !"DELETED".equals(found.getProjectStatus()))
+                        .orElseThrow(ApiProblem::missing);
+        if ("DELETING".equals(row.getProjectStatus())) {
+            throw new ApiProblem(ErrorCode.PROJECT_DELETING, "Project is being deleted.");
+        }
+        return row.getResponse();
+    }
+
+    public CancelResultResponse cancelChatRequest(UUID requestId) {
+        UUID userId = currentUserProvider.getCurrentUserId();
+        CancelResultResponse result =
+                transactionTemplate.execute(status -> {
+                    LockedRequestForCancel row =
+                            chatRequestRepository
+                                    .lockOwnedRequestForCancel(requestId, userId)
+                                    .filter(found -> !"DELETED".equals(found.getProjectStatus()))
+                                    .orElseThrow(ApiProblem::missing);
+                    if ("DELETING".equals(row.getProjectStatus())) {
+                        throw new ApiProblem(
+                                ErrorCode.PROJECT_DELETING, "Project is being deleted.");
+                    }
+                    if ("COMPLETED".equals(row.getStatus())
+                            || "FAILED".equals(row.getStatus())
+                            || "CANCELLED".equals(row.getStatus())) {
+                        return CancelResultResponse.builder()
+                                .requestId(requestId)
+                                .status(row.getStatus())
+                                .alreadyTerminal(true)
+                                .build();
+                    }
+                    Instant now = clock.instant().truncatedTo(ChronoUnit.MICROS);
+                    chatRequestRepository.markCancelledAndAppendEvent(
+                            requestId, "USER_CANCELLED", now);
+                    return CancelResultResponse.builder()
+                            .requestId(requestId)
+                            .status("CANCELLED")
+                            .alreadyTerminal(false)
+                            .build();
+                });
+        if (result != null
+                && "CANCELLED".equals(result.getStatus())
+                && !result.isAlreadyTerminal()) {
+            cancelRegistry.cancel(requestId);
+        }
+        return result;
+    }
 
     public ChatAcceptedResponse acceptChatRequest(
             String idempotencyKey, ChatCreateRequest request) {
