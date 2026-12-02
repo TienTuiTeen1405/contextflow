@@ -19,6 +19,21 @@ public interface AiCredentialRepository extends JpaRepository<AiCredential, UUID
 
     @Query(
             """
+            SELECT c FROM AiCredential c
+            WHERE c.ownerScope = 'PLATFORM' AND c.status = com.contextflow.credential.dto.CredentialStatus.ACTIVE
+            """)
+    Optional<AiCredential> findActivePlatformCredential();
+
+    @Query(
+            """
+            SELECT COUNT(c) > 0 FROM AiCredential c
+            WHERE c.ownerScope = 'USER' AND c.ownerUserId = :userId
+              AND c.status = com.contextflow.credential.dto.CredentialStatus.ACTIVE
+            """)
+    boolean hasActiveUserCredential(@Param("userId") UUID userId);
+
+    @Query(
+            """
             SELECT COALESCE(MAX(c.credentialVersion), 0) FROM AiCredential c
             WHERE c.ownerScope = 'USER' AND c.ownerUserId = :userId
             """)

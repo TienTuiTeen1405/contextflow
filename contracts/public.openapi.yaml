@@ -2,7 +2,7 @@ openapi: 3.1.0
 info:
   title: ContextFlow public contracts — BranOS-04-1 / 04-2
   version: 0.1.0
-  description: Public Chat/SSE contracts (M1 pending) plus implemented M1 workspace, credential, intelligence, conversation outline/turns, and context-indicator endpoints. Demo profile supplies a fixed user; default security remains closed.
+  description: Implemented M1 Chat/SSE, usage summary, workspace, credential, intelligence, conversation outline/turns, and context-indicator endpoints. Demo profile supplies a fixed user; default security remains closed.
 servers:
   - url: http://localhost:8080
     description: Default Docker Core
@@ -90,7 +90,7 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
       security:
         - bearerAuth: []
-      x-implementation-status: contract-only; Core business implementation belongs to M1
+      x-implementation-status: implemented
   /api/v1/ai/requests/{requestId}/events:
     get:
       operationId: readChatEvents
@@ -191,7 +191,7 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
       security:
         - bearerAuth: []
-      x-implementation-status: contract-only; Core business implementation belongs to M1
+      x-implementation-status: implemented
   /api/v1/ai/requests/{requestId}:
     get:
       operationId: getChatRequestStatus
@@ -265,7 +265,7 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
       security:
         - bearerAuth: []
-      x-implementation-status: contract-only; Core business implementation belongs to M1
+      x-implementation-status: implemented
   /api/v1/ai/requests/{requestId}/cancel:
     post:
       operationId: cancelChatRequest
@@ -339,7 +339,52 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
       security:
         - bearerAuth: []
-      x-implementation-status: contract-only; Core business implementation belongs to M1
+      x-implementation-status: implemented
+  /api/v1/me/usage-summary:
+    get:
+      operationId: getUsageSummary
+      summary: Aggregate monthly usage counters, quota, project/task breakdown and recent provider call records
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: periodYm
+          in: query
+          required: false
+          schema:
+            type: string
+            pattern: ^\d{4}-(0[1-9]|1[0-2])$
+      responses:
+        "200":
+          description: Usage summary for requested UTC YYYY-MM period
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UsageSummaryView"
+        "400":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "401":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+      x-implementation-status: implemented
   /api/v1/me:
     get:
       operationId: getCurrentProfile
@@ -3762,6 +3807,184 @@ components:
         - rolloverSuggested
         - effectivePrivacyTier
         - mixedTierWarning
+      additionalProperties: false
+    UsageQuotaView:
+      type: object
+      properties:
+        maxMonthlyTokens:
+          type:
+            - integer
+            - "null"
+          format: int64
+        quotaRemainingTokens:
+          type:
+            - integer
+            - "null"
+          format: int64
+      required:
+        - maxMonthlyTokens
+        - quotaRemainingTokens
+      additionalProperties: false
+    ProjectUsageSummary:
+      type: object
+      properties:
+        projectId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        projectName:
+          type: string
+        inputTokens:
+          type: integer
+          format: int64
+        outputTokens:
+          type: integer
+          format: int64
+        totalTokens:
+          type: integer
+          format: int64
+        requests:
+          type: integer
+          format: int64
+      required:
+        - projectId
+        - projectName
+        - inputTokens
+        - outputTokens
+        - totalTokens
+        - requests
+      additionalProperties: false
+    TaskTypeUsageSummary:
+      type: object
+      properties:
+        taskType:
+          type: string
+        inputTokens:
+          type: integer
+          format: int64
+        outputTokens:
+          type: integer
+          format: int64
+        totalTokens:
+          type: integer
+          format: int64
+        requests:
+          type: integer
+          format: int64
+      required:
+        - taskType
+        - inputTokens
+        - outputTokens
+        - totalTokens
+        - requests
+      additionalProperties: false
+    UsageRecordItemView:
+      type: object
+      properties:
+        providerCallId:
+          type: string
+          format: uuid
+        correlationId:
+          type: string
+          format: uuid
+        projectId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        taskType:
+          type: string
+        model:
+          type: string
+        ownerScope:
+          type: string
+        credentialTier:
+          type: string
+        executionStatus:
+          type: string
+        usageStatus:
+          type: string
+        inputTokens:
+          type: integer
+          format: int64
+        outputTokens:
+          type: integer
+          format: int64
+        totalTokens:
+          type: integer
+          format: int64
+        estimatedInputTokens:
+          type:
+            - integer
+            - "null"
+          format: int32
+        occurredAt:
+          type: string
+          format: date-time
+        completedAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+      required:
+        - providerCallId
+        - correlationId
+        - projectId
+        - taskType
+        - model
+        - ownerScope
+        - credentialTier
+        - executionStatus
+        - usageStatus
+        - inputTokens
+        - outputTokens
+        - totalTokens
+        - estimatedInputTokens
+        - occurredAt
+        - completedAt
+      additionalProperties: false
+    UsageSummaryView:
+      type: object
+      properties:
+        periodYm:
+          type: string
+        totalInputTokens:
+          type: integer
+          format: int64
+        totalOutputTokens:
+          type: integer
+          format: int64
+        totalTokens:
+          type: integer
+          format: int64
+        totalRequests:
+          type: integer
+          format: int64
+        quota:
+          $ref: "#/components/schemas/UsageQuotaView"
+        byProject:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProjectUsageSummary"
+        byTaskType:
+          type: array
+          items:
+            $ref: "#/components/schemas/TaskTypeUsageSummary"
+        recentRecords:
+          type: array
+          items:
+            $ref: "#/components/schemas/UsageRecordItemView"
+      required:
+        - periodYm
+        - totalInputTokens
+        - totalOutputTokens
+        - totalTokens
+        - totalRequests
+        - quota
+        - byProject
+        - byTaskType
+        - recentRecords
       additionalProperties: false
 x-sources:
   - pageId: "1704081"

@@ -6,6 +6,7 @@ import com.contextflow.common.api.ErrorCode;
 import com.contextflow.common.api.ErrorEnvelope;
 import com.contextflow.identity.demo.LocalDemoUserFilter;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
@@ -49,6 +50,8 @@ public class SecurityConfiguration {
                 .sessionManagement(
                         session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> {
+                    auth.dispatcherTypeMatchers(DispatcherType.ASYNC, DispatcherType.ERROR)
+                            .permitAll();
                     auth.requestMatchers(
                                     HttpMethod.GET,
                                     "/actuator/health",

@@ -186,6 +186,10 @@ public class HttpEmbeddingClient implements EmbeddingClient {
                             detail.isRetryable(),
                             detail.getRetryAfterSeconds(),
                             detail.isDispatched(),
+                            detail.getOccurredAt(),
+                            detail.getCompletedAt(),
+                            detail.getUsageStatus(),
+                            detail.getUsage(),
                             "ai-service returned normalized error " + detail.getErrorCode(),
                             ex);
                 }
