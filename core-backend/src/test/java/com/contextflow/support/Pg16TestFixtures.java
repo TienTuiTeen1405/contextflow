@@ -240,6 +240,96 @@ public final class Pg16TestFixtures {
         return quoteRefId;
     }
 
+    public static UUID insertChapter(
+            JdbcTemplate jdbc,
+            UUID projectId,
+            UUID conversationId,
+            UUID mainStageId,
+            int displayOrder,
+            String title,
+            Long startSeq,
+            Long endSeq) {
+        UUID chapterId = UUID.randomUUID();
+        jdbc.update(
+                """
+                INSERT INTO contextflow.chapters (
+                    id, project_id, conversation_id, main_stage_id, title,
+                    display_order, start_sequence_no, end_sequence_no
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                chapterId,
+                projectId,
+                conversationId,
+                mainStageId,
+                title,
+                displayOrder,
+                startSeq,
+                endSeq);
+        return chapterId;
+    }
+
+    public static UUID insertChapterSummary(
+            JdbcTemplate jdbc,
+            UUID projectId,
+            UUID conversationId,
+            UUID mainStageId,
+            UUID chapterId,
+            int version,
+            String summaryText,
+            String approvalStatus,
+            UUID approvedByUserId) {
+        UUID summaryId = UUID.randomUUID();
+        boolean approved =
+                "USER_APPROVED".equals(approvalStatus) || "USER_EDITED".equals(approvalStatus);
+        jdbc.update(
+                """
+                INSERT INTO contextflow.chapter_summaries (
+                    id, project_id, conversation_id, main_stage_id, chapter_id,
+                    version, summary_text, approval_status, source_revision_snapshot,
+                    approved_by_user_id, approved_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, CASE WHEN ? THEN now() ELSE NULL END)
+                """,
+                summaryId,
+                projectId,
+                conversationId,
+                mainStageId,
+                chapterId,
+                version,
+                summaryText,
+                approvalStatus,
+                approved ? approvedByUserId : null,
+                approved);
+        return summaryId;
+    }
+
+    public static UUID insertContextBoxItem(
+            JdbcTemplate jdbc,
+            UUID projectId,
+            UUID conversationId,
+            String targetKind,
+            UUID targetId,
+            String summarySnippet,
+            String linkStatus,
+            UUID tombstoneId) {
+        UUID itemId = UUID.randomUUID();
+        jdbc.update(
+                """
+                INSERT INTO contextflow.context_box_items (
+                    id, project_id, conversation_id, target_kind, target_id,
+                    summary_snippet, link_status, tombstone_id
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                itemId,
+                projectId,
+                conversationId,
+                targetKind,
+                targetId,
+                summarySnippet,
+                linkStatus,
+                tombstoneId);
+        return itemId;
+    }
+
     private static byte[] sha256(String value) {
         try {
             return MessageDigest.getInstance("SHA-256")
