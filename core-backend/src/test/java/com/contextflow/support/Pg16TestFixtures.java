@@ -86,18 +86,20 @@ public final class Pg16TestFixtures {
             UUID projectId,
             UUID conversationId,
             UUID mainStageId,
+            UUID anchorTurnId,
             String title) {
         UUID branchId = UUID.randomUUID();
         jdbc.update(
                 """
                 INSERT INTO contextflow.sub_branches (
-                    id, project_id, conversation_id, main_stage_id, title
-                ) VALUES (?, ?, ?, ?, ?)
+                    id, project_id, conversation_id, main_stage_id, anchor_turn_id, title
+                ) VALUES (?, ?, ?, ?, ?, ?)
                 """,
                 branchId,
                 projectId,
                 conversationId,
                 mainStageId,
+                anchorTurnId,
                 title);
         return branchId;
     }
@@ -202,6 +204,40 @@ public final class Pg16TestFixtures {
                 originalObjectId,
                 displayLabel);
         return tombstoneId;
+    }
+
+    public static UUID insertTurnQuoteReference(
+            JdbcTemplate jdbc,
+            UUID projectId,
+            UUID conversationId,
+            UUID turnId,
+            String sourceKind,
+            UUID sourceId,
+            String snapshotText,
+            boolean excludeFromAutoKb,
+            String linkStatus,
+            UUID tombstoneId) {
+        UUID quoteRefId = UUID.randomUUID();
+        jdbc.update(
+                """
+                INSERT INTO contextflow.turn_quote_references (
+                    id, project_id, conversation_id, turn_id, source_kind, source_id,
+                    source_revision, locator, content_hash, snapshot_text,
+                    exclude_from_auto_kb, link_status, tombstone_id
+                ) VALUES (?, ?, ?, ?, ?, ?, '1', '{"startOffset":0,"endOffset":10}'::jsonb, ?, ?, ?, ?, ?)
+                """,
+                quoteRefId,
+                projectId,
+                conversationId,
+                turnId,
+                sourceKind,
+                sourceId,
+                sha256(snapshotText),
+                snapshotText,
+                excludeFromAutoKb,
+                linkStatus,
+                tombstoneId);
+        return quoteRefId;
     }
 
     private static byte[] sha256(String value) {
