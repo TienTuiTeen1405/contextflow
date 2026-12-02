@@ -33,6 +33,14 @@ contextflow:
   ai:
     base-url: ${CF_AI_BASE_URL:http://127.0.0.1:8000}
     provider-mode: ${CF_PROVIDER_MODE:MOCK}
+    worker:
+      scheduling-enabled: ${CF_AI_WORKER_SCHEDULING_ENABLED:true}
+      poll-delay-ms: ${CF_AI_WORKER_POLL_DELAY_MS:250}
+      lease-seconds: ${CF_AI_WORKER_LEASE_SECONDS:90}
+      lease-renew-seconds: ${CF_AI_WORKER_LEASE_RENEW_SECONDS:20}
+      delta-max-chars: ${CF_AI_DELTA_MAX_CHARS:200}
+      delta-max-delay-ms: ${CF_AI_DELTA_MAX_DELAY_MS:200}
+      worker-threads: ${CF_AI_WORKER_THREADS:4}
   web:
     allowed-origins: ${CF_WEB_ALLOWED_ORIGINS:http://localhost:3000,http://127.0.0.1:3000}
   knowledge:
