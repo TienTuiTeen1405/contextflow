@@ -9,6 +9,11 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface TurnRepository extends JpaRepository<Turn, UUID> {
+    java.util.Optional<Turn> findByProjectIdAndConversationIdAndMainStageIdAndId(
+            UUID projectId, UUID conversationId, UUID mainStageId, UUID id);
+
+    List<Turn> findByProjectIdAndSubBranchIdAndSequenceNoGreaterThanOrderBySequenceNoAsc(
+            UUID projectId, UUID subBranchId, long sequenceNo, Pageable pageable);
     /** Committed Main-route Turns newer than {@code afterSequence}, oldest first. */
     @Query(
             """

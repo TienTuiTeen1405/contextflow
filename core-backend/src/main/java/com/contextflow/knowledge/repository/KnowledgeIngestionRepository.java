@@ -33,6 +33,12 @@ public class KnowledgeIngestionRepository {
 
     private final JdbcTemplate jdbcTemplate;
 
+    public boolean lockLiveMainTurn(UUID projectId, UUID stageId, UUID turnId) {
+        return !jdbcTemplate.queryForList("""
+                SELECT id FROM contextflow.turns WHERE project_id=? AND main_stage_id=? AND id=? AND sub_branch_id IS NULL FOR SHARE
+                """, UUID.class, projectId, stageId, turnId).isEmpty();
+    }
+
     public Optional<ActiveIndexGenerationDto> findActiveIndexGeneration(UUID projectId) {
         List<ActiveIndexGenerationDto> rows =
                 jdbcTemplate.query(

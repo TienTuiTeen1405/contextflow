@@ -321,7 +321,9 @@ class ConversationCrudIntegrationTest {
                         "{}",
                         "{\"title\":\"  \"}",
                         "{\"title\":null}",
-                        "{\"title\":\"Mới\",\"status\":\"ARCHIVED\"}")) {
+                        "{\"title\":\"Mới\",\"status\":\"DELETING\"}",
+                        "{\"title\":null,\"status\":\"ARCHIVED\"}",
+                        "{\"title\":\"Mới\",\"status\":null}")) {
             expectError(
                     patch(CONVERSATION_URL, projectA, conversationId)
                             .contentType(MediaType.APPLICATION_JSON)
@@ -344,6 +346,24 @@ class ConversationCrudIntegrationTest {
 
         assertEquals("Gốc", titleOf(conversationId));
         assertEquals("Người khác", titleOf(foreignConversation));
+    }
+
+    @Test
+    void archivePreservesTitleAndRestoreRequiresAnActiveProject() throws Exception {
+        UUID projectId = insertProject(DEMO_USER, "ACTIVE");
+        UUID conversationId = insertConversation(projectId, "Original", "ACTIVE", at("2026-01-01"));
+        mockMvc.perform(patch(CONVERSATION_URL, projectId, conversationId)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"ARCHIVED\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.title").value("Original"))
+                .andExpect(jsonPath("$.status").value("ARCHIVED"));
+        var restore = patch(CONVERSATION_URL, projectId, conversationId)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"ACTIVE\"}");
+        jdbcTemplate.update("UPDATE contextflow.projects SET status = 'ARCHIVED' WHERE id = ?", projectId);
+        expectError(restore, 409, "CHAT_SCOPE_LOCKED");
+        jdbcTemplate.update("UPDATE contextflow.projects SET status = 'ACTIVE' WHERE id = ?", projectId);
+        mockMvc.perform(restore).andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ACTIVE"));
     }
 
     private MockHttpServletRequestBuilder createRequest(UUID projectId) {

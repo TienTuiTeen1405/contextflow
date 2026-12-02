@@ -419,6 +419,45 @@ class ChatWorkerHappyPathIntegrationTest {
     }
 
     @Test
+    void commitsBranchChatUnderLockedMainAndEnforcesOpaqueNativeBudgetBeforeNextAcceptance() throws Exception {
+        String base="/api/v1/projects/"+projectId+"/conversations/"+convId+"/stages/"+stageId;
+        var created=mvc.perform(post(base+"/sub-branches").contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsBytes(Map.of("anchorTurnId",priorTurnId, "title","Side"))))
+                .andExpect(status().isCreated()).andReturn();
+        UUID branch=UUID.fromString(json.readTree(created.getResponse().getContentAsByteArray()).get("id").asText());
+        mvc.perform(post(base+"/rollover")).andExpect(status().isCreated());
+        when(embeddingClient.embedBatch(any(), anyString())).thenReturn(
+                EmbeddingBatchResponse.builder().vectors(List.of(unitVector1536())).build());
+        when(aiStreamClient.streamChat(any(),any(),anyString(),any())).thenAnswer(inv -> {
+            InternalStreamInput input=inv.getArgument(1);
+            assertThat(input.getTaskType()).isEqualTo("CHAT_SUB_BRANCH");
+            assertThat(input.getPrompt().getContinuity()).isEmpty();
+            assertThat(input.getPrompt().getKnowledgeAndEvidence().getHistory()).extracting("content")
+                    .anyMatch(value -> value.toString().contains("dual-anchor verification"));
+            return InternalStreamOutcome.builder().completed(true).dispatched(true)
+                    .occurredAt(Instant.now()).completedAt(Instant.now()).assistantText("Branch reply")
+                    .nativeOutputSteps(List.of(Map.of("type","thought","signature","s".repeat(3500))))
+                    .finishReason("STOP").usageStatus("UNAVAILABLE").build();
+        });
+        String body=json.writeValueAsString(Map.of("projectId",projectId,"conversationId",convId,"mainStageId",stageId,
+                    "subBranchId",branch,"userContentBlocks",List.of(Map.of("type","TEXT","text","Explain"))));
+        mvc.perform(post("/api/v1/ai/chat-requests").header("Idempotency-Key","branch-1")
+                .contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isAccepted());
+        assertTrue(worker.processNextAccepted());
+        UUID turn=jdbc.queryForObject("SELECT id FROM contextflow.turns WHERE sub_branch_id=?",UUID.class,branch);
+        assertEquals(0L,jdbc.queryForObject("SELECT count(*) FROM contextflow.knowledge_items WHERE source_turn_id=?",Long.class,turn));
+        jdbc.update("INSERT INTO contextflow.platform_settings(setting_key,setting_value) VALUES ('max_input_tokens_soft_cap','200') ON CONFLICT(setting_key) DO UPDATE SET setting_value=excluded.setting_value");
+        try {
+            mvc.perform(post("/api/v1/ai/chat-requests").header("Idempotency-Key","branch-2")
+                    .contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isUnprocessableEntity())
+                    .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.error.code").value("BRANCH_CONTEXT_LIMIT"));
+            assertEquals(0L,jdbc.queryForObject("SELECT count(*) FROM contextflow.operation_receipts WHERE project_id=? AND idempotency_key='branch-2'",Long.class,projectId));
+        } finally {
+            jdbc.update("DELETE FROM contextflow.platform_settings WHERE setting_key='max_input_tokens_soft_cap'");
+        }
+    }
+
+    @Test
     void emitsRetrievalDegradedBeforeAssistantStartedWhenVectorSearchFails() throws Exception {
         when(embeddingClient.embedBatch(any(), anyString()))
                 .thenThrow(

@@ -25,7 +25,7 @@ public interface TurnMapper {
     @Mapping(target = "quotes", source = "quotes")
     @Mapping(target = "mainReferences", source = "mainReferences")
     TurnResponse toResponse(
-            Turn turn, List<TurnQuoteReference> quotes, List<TurnMainReference> mainReferences);
+            Turn turn, List<TurnQuoteReference> quotes, List<TurnMainReference> mainReferences, long subBranchCount);
 
     @Mapping(target = "quoteRefId", source = "id")
     @Mapping(target = "locator", source = "locator", qualifiedByName = "locator")

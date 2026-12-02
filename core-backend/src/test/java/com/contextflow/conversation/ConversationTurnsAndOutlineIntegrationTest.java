@@ -4,6 +4,10 @@ import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -109,6 +113,12 @@ class ConversationTurnsAndOutlineIntegrationTest {
                         1,
                         textBlocks("Main 2"),
                         "Main 2");
+
+        String nested = "/api/v1/projects/{projectId}/conversations/{conversationId}/stages/{stageId}/turns";
+        mockMvc.perform(get(nested, projectId, conversationId, mainOne))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[*].subBranchCount", contains(1, 0, 0, 0, 0)));
+        expectError(get(nested, projectId, insertConversation(projectId), mainOne), 404, "RESOURCE_NOT_FOUND");
 
         mockMvc.perform(get(TURNS_URL, projectId, mainOne))
                 .andExpect(status().isOk())
@@ -303,7 +313,7 @@ class ConversationTurnsAndOutlineIntegrationTest {
     }
 
     @Test
-    void outlineListsStagesByStageOrderWithEmptyChaptersAndSubBranches() throws Exception {
+    void outlineListsStagesByStageOrderWithTheirChaptersAndSubBranches() throws Exception {
         UUID projectId = insertProject(DEMO_USER);
         UUID conversationId = insertConversation(projectId);
         UUID mainThree = insertStage(projectId, conversationId, 3, null, "LOCKED_READONLY");
@@ -345,9 +355,9 @@ class ConversationTurnsAndOutlineIntegrationTest {
                 .andExpect(jsonPath("$.stages[1].parentStageId").value(mainOne.toString()))
                 .andExpect(jsonPath("$.stages[2].status").value("LOCKED_READONLY"))
                 .andExpect(jsonPath("$.chapters").isArray())
-                .andExpect(jsonPath("$.chapters").isEmpty())
+                .andExpect(jsonPath("$.chapters[0].mainStageId").value(mainOne.toString()))
                 .andExpect(jsonPath("$.subBranches").isArray())
-                .andExpect(jsonPath("$.subBranches").isEmpty());
+                .andExpect(jsonPath("$.subBranches[0].anchorTurnId").value(anchorTurn.toString()));
     }
 
     @Test
@@ -374,6 +384,70 @@ class ConversationTurnsAndOutlineIntegrationTest {
 
         setProjectStatus(projectA, "DELETING");
         expectError(get(OUTLINE_URL, projectA, conversationId), 409, "PROJECT_DELETING");
+    }
+
+    @Test
+    void chapterBoundariesSplitMergeAndInvalidateApprovedDrafts() throws Exception {
+        UUID p=insertProject(DEMO_USER), c=insertConversation(p), s=insertStage(p,c,1,null,"ACTIVE");
+        for(int i=1;i<=4;i++) insertTurn(p,c,s,null,i,textBlocks("Input "+i),"Answer "+i);
+        String path="/api/v1/projects/"+p+"/conversations/"+c+"/stages/"+s+"/chapters";
+        mockMvc.perform(post(path).contentType("application/json").content("""
+                {"title":"All","startSequenceNo":1,"endSequenceNo":4}
+                """)).andExpect(status().isCreated()).andExpect(jsonPath("$.sourceRevision").value(1));
+        UUID first=jdbcTemplate.queryForObject("SELECT id FROM contextflow.chapters WHERE main_stage_id=?",UUID.class,s);
+        mockMvc.perform(post(path).contentType("application/json").content("""
+                {"title":"Overlap","startSequenceNo":3,"endSequenceNo":4}
+                """)).andExpect(status().isBadRequest());
+        mockMvc.perform(patch(path+"/"+first).contentType("application/json").content("""
+                {"splitAtSequenceNo":3,"splitTitle":"Second","expectedRevision":1}
+                """)).andExpect(status().isOk()).andExpect(jsonPath("$.endSequenceNo").value(2));
+        UUID second=jdbcTemplate.queryForObject("SELECT id FROM contextflow.chapters WHERE main_stage_id=? AND title='Second'",UUID.class,s);
+        assertEquals(2L,jdbcTemplate.queryForObject("SELECT count(*) FROM contextflow.turns WHERE chapter_id=?",Long.class,second));
+        UUID draft=UUID.randomUUID();
+        jdbcTemplate.update("""
+                INSERT INTO contextflow.chapter_summaries(id,project_id,conversation_id,main_stage_id,chapter_id,
+                   version,summary_text,approval_status,source_revision_snapshot)
+                VALUES(?,?,?,?,?,1,'Draft content','DRAFT',2)
+                """,draft,p,c,s,first);
+        String approval=path+"/"+first+"/summaries/"+draft+"/approve";
+        mockMvc.perform(put(approval).contentType("application/json").content("{\"text\":\"Reviewed\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.approvalStatus").value("USER_EDITED"));
+        mockMvc.perform(patch(path+"/"+first).contentType("application/json").content("{\"mergeWithChapterId\":\""+second+"\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.endSequenceNo").value(4));
+        assertEquals(4L,jdbcTemplate.queryForObject("SELECT count(*) FROM contextflow.turns WHERE chapter_id=?",Long.class,first));
+        mockMvc.perform(put(approval)).andExpect(status().isConflict()).andExpect(jsonPath("$.error.code").value("CONFLICT_STALE_REVISION"));
+    }
+
+    @Test
+    void quoteSnapshotCanBePromotedAfterItsSourceDisappearsAcrossConversations() throws Exception {
+        UUID p=insertProject(DEMO_USER), c=insertConversation(p), s=insertStage(p,c,1,null,"ACTIVE");
+        UUID sourceConversation=insertConversation(p);
+        UUID sourceStage=insertStage(p,sourceConversation,1,null,"LOCKED_READONLY");
+        UUID origin=insertTurn(p,sourceConversation,sourceStage,null,1,textBlocks("origin"),"Snapshot");
+        UUID target=insertTurn(p,c,s,null,1,textBlocks("question"),"Answer");
+        UUID quote=UUID.randomUUID();
+        jdbcTemplate.update("""
+                INSERT INTO contextflow.turn_quote_references(id,project_id,conversation_id,turn_id,source_kind,source_id,
+                    source_revision,locator,content_hash,snapshot_text) VALUES (?,?,?,?,'MAIN_TURN',?,'1','{}'::jsonb,?,'Snapshot')
+                """,quote,p,c,target,origin,MessageDigest.getInstance("SHA-256").digest("Snapshot".getBytes(StandardCharsets.UTF_8)));
+        String base="/api/v1/projects/"+p, source=base+"/sources/MAIN_TURN/"+origin;
+        mockMvc.perform(get(source)).andExpect(status().isOk()).andExpect(jsonPath("$.text").value("Snapshot"));
+        mockMvc.perform(get(base+"/conversations/"+c+"/main-reference-candidates"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$",hasSize(2)))
+                .andExpect(jsonPath("$[1].targetTurnId").value(target.toString()));
+        UUID tombstone=UUID.randomUUID();
+        jdbcTemplate.update("INSERT INTO contextflow.tombstones(id,project_id,object_type,original_object_id,display_label) VALUES(?,?,'TURN',?,'Deleted turn')",tombstone,p,origin);
+        jdbcTemplate.update("UPDATE contextflow.turn_quote_references SET tombstone_id=?,link_status='UNAVAILABLE' WHERE id=?",tombstone,quote);
+        jdbcTemplate.update("DELETE FROM contextflow.turns WHERE id=?",origin);
+        mockMvc.perform(get(source)).andExpect(status().isGone()).andExpect(jsonPath("$.error.code").value("SOURCE_DELETED"));
+        jdbcTemplate.update("INSERT INTO contextflow.index_generations(id,project_id,embedding_model,output_dimensionality,status) VALUES(?,?,'mock',1536,'ACTIVE')",UUID.randomUUID(),p);
+        String promote=base+"/quotes/"+quote+"/promote";
+        for(String key:List.of("first","first","second")) {
+            mockMvc.perform(post(promote).header("Idempotency-Key",key)).andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.knowledgeItemId").isNotEmpty());
+        }
+        assertEquals("Snapshot",jdbcTemplate.queryForObject("SELECT content FROM contextflow.knowledge_items WHERE promoted_from_quote_ref_id=? AND is_active",String.class,quote));
+        assertEquals(1L,jdbcTemplate.queryForObject("SELECT count(*) FROM contextflow.embedding_outbox WHERE project_id=?",Long.class,p));
     }
 
     private void expectPage(

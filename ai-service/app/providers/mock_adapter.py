@@ -315,6 +315,17 @@ class MockProviderAdapter:
         text = f"[MOCK] ContextFlow generate — {_format_context_summary(resolved_prompt)}"
         usage_status: UsageStatus = "PARTIAL" if scenario == "MOCK_PARTIAL_USAGE" else "UNAVAILABLE"
         usage = partial_usage() if scenario == "MOCK_PARTIAL_USAGE" else unavailable_usage()
+        parsed = {"summary": text} if request.response_schema is not None else None
+        if (
+            request.task_type == "CHAPTER_TOPIC_DETECTION"
+            and request.response_schema is not None
+            and "chapters" in request.response_schema.get("properties", {})
+        ):
+            parsed = {
+                "chapters": [
+                    {"title": "Discussion", "first": 1, "last": len(request.prompt.knowledge_and_evidence.history)}
+                ]
+            }
         return GenerateResult(
             correlation_id=request.correlation_id,
             provider_call_id=request.provider_call_id,
@@ -324,7 +335,7 @@ class MockProviderAdapter:
             model=request.provider_options.model,
             provider_request_id=None,
             output_text=text,
-            parsed_json={"summary": text} if request.response_schema is not None else None,
+            parsed_json=parsed,
             native_output_steps=[{"type": "text", "text": text}],
             finish_reason="STOP",
             service_tier=None,

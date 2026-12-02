@@ -8,6 +8,7 @@ import com.contextflow.conversation.dto.ConversationStatusFilter;
 import com.contextflow.conversation.dto.ConversationsPageResponse;
 import com.contextflow.conversation.dto.TurnsPageResponse;
 import java.util.UUID;
+import com.contextflow.conversation.dto.*;
 
 /** Conversation use cases, always scoped to the current user's Project. */
 public interface ConversationService {
@@ -28,4 +29,12 @@ public interface ConversationService {
             UUID projectId, UUID stageId, Long afterSequence, Long beforeSequence, int limit);
 
     ConversationOutlineResponse getConversationOutline(UUID projectId, UUID conversationId);
+
+    TurnsPageResponse listConversationStageTurns(UUID projectId, UUID conversationId, UUID stageId,
+            Long afterSequence, Long beforeSequence, int limit);
+
+    StageOutlineItem createStage(UUID projectId, UUID conversationId, UUID stageId, StageCreateRequest request, boolean rollover);
+    SubBranchView createBranch(UUID projectId, UUID conversationId, UUID stageId, BranchCreateRequest request);
+    SubBranchView patchBranch(UUID projectId, UUID conversationId, UUID branchId, ConversationPatchRequest request);
+    BranchTurnsResponse branchTurns(UUID projectId, UUID conversationId, UUID branchId, long afterSequence, int limit);
 }

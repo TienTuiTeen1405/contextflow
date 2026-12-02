@@ -64,6 +64,12 @@ public class ContinuityEpochService {
                 projectId, conversationId, mainStageId, subBranchId, nextEpochNo, config);
     }
 
+    @Transactional
+    public ContinuityEpochRecord replaceEpoch(UUID projectId, UUID conversationId, UUID stageId, UUID branchId, String reason) {
+        repository.findActiveForUpdate(stageId, branchId).ifPresent(old -> repository.invalidateEpoch(old.getId(), reason));
+        return ensureActiveEpoch(projectId, conversationId, stageId, branchId);
+    }
+
     private static byte[] sha256(String value) {
         try {
             return MessageDigest.getInstance("SHA-256")

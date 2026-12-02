@@ -144,6 +144,13 @@ public class UserCredentialServiceImpl implements UserCredentialService {
     public PrivacyAcknowledgementResult acknowledge(PrivacyAcknowledgementRequest request) {
         UUID userId = currentUserProvider.getCurrentUserId();
         lockActiveAccount(userId);
+        var platform = credentials.findActivePlatformCredential();
+        if (platform.isPresent() && platform.get().getId().equals(request.getCredentialId())) {
+            AiCredential credential=platform.get();
+            if(request.getScope()!=DisclosureScope.WORKSPACE_OPERATION || request.getCredentialVersion()!=credential.getCredentialVersion())
+                throw ApiProblem.missing();
+            return acknowledgeFor(userId,credential,request,credential.getDeclaredTier());
+        }
         AiCredential credential =
                 activeCredential(userId)
                         .orElseThrow(() ->
@@ -160,13 +167,17 @@ public class UserCredentialServiceImpl implements UserCredentialService {
         DeclaredTier effectiveTier =
                 CredentialDispatchServiceImpl.resolveEffectiveTier(
                         credential.getDeclaredTier(), platformTier);
+        return acknowledgeFor(userId,credential,request,effectiveTier);
+    }
+
+    private PrivacyAcknowledgementResult acknowledgeFor(UUID actor,AiCredential credential,PrivacyAcknowledgementRequest request,DeclaredTier effectiveTier) {
         if (!effectiveTier.requiresDisclosure()) {
             throw ApiProblem.invalid(
                     "Unpaid Services acknowledgement requires a FREE or UNKNOWN tier.");
         }
         requireCurrentDisclosure(request.getDisclosureVersion());
 
-        return receipt(credential, request.getScope())
+        return acknowledgements.findReceipt(actor,credential.getId(),credential.getCredentialVersion(),DISCLOSURE_VERSION,request.getScope())
                 .map(existing -> {
                     if (existing.getEffectiveTier() != effectiveTier) {
                         existing.setEffectiveTier(effectiveTier);
@@ -178,7 +189,7 @@ public class UserCredentialServiceImpl implements UserCredentialService {
                 .orElseGet(() ->
                         new PrivacyAcknowledgementResult(
                                 mapper.toReceipt(
-                                        saveReceipt(credential, request.getScope(), effectiveTier)),
+                                        saveReceipt(actor,credential, request.getScope(), effectiveTier)),
                                 true));
     }
 
@@ -225,10 +236,14 @@ public class UserCredentialServiceImpl implements UserCredentialService {
 
     private PrivacyDisclosureAcknowledgement saveReceipt(
             AiCredential credential, DisclosureScope scope, DeclaredTier effectiveTier) {
+        return saveReceipt(credential.getOwnerUserId(),credential,scope,effectiveTier);
+    }
+
+    private PrivacyDisclosureAcknowledgement saveReceipt(UUID actor, AiCredential credential, DisclosureScope scope, DeclaredTier effectiveTier) {
         return acknowledgements.save(
                 PrivacyDisclosureAcknowledgement.builder()
                         .id(UUID.randomUUID())
-                        .actorUserId(credential.getOwnerUserId())
+                        .actorUserId(actor)
                         .credentialId(credential.getId())
                         .credentialVersion(credential.getCredentialVersion())
                         .disclosureVersion(DISCLOSURE_VERSION)

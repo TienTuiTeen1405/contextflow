@@ -353,8 +353,9 @@ public class ChatWorkerRepository {
 
         String stageStatus =
                 findLockedStatus(
-                        "contextflow.main_stages", req.getMainStageId(), "LOCKED_READONLY");
-        if (!"ACTIVE".equals(stageStatus)) {
+                        "contextflow.main_stages", req.getMainStageId(), "DELETED");
+        if (!"ACTIVE".equals(stageStatus)
+                && !(req.getSubBranchId() != null && "LOCKED_READONLY".equals(stageStatus))) {
             return Optional.of(ErrorCode.CHAT_SCOPE_LOCKED);
         }
 
