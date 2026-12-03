@@ -5,12 +5,21 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   createIdempotencyKey,
   getApiErrorMessage,
+  hasApiErrorCode,
+  isApiError,
 } from "@/lib/api/client";
 import type { PublicSseEvent } from "@/lib/api/events";
 import { queryKeys } from "@/lib/api/query-keys";
 import { streamChatEvents } from "@/lib/api/sse";
 import {
+  CURRENT_DISCLOSURE_VERSION,
+  useAcknowledgePrivacy,
+  useCredentialStatus,
+} from "@/modules/account";
+import {
+  cancelChatRequest,
   createChatRequest,
+  getChatRequestStatus,
   type ChatInput,
   type EventCompleted,
   type EventDegraded,
@@ -21,9 +30,18 @@ export type ChatStreamStatus =
   | "idle"
   | "submitting"
   | "streaming"
+  | "cancelling"
   | "completed"
   | "failed"
   | "cancelled";
+
+export type ChatRecoveryAction = "reconnect" | "sync" | "retry_send" | null;
+
+export interface DisclosurePromptState {
+  open: boolean;
+  mixedTierWarning: boolean;
+  disclosureVersion: string;
+}
 
 export interface ChatStreamState {
   status: ChatStreamStatus;
@@ -34,9 +52,12 @@ export interface ChatStreamState {
   startedMeta: EventStarted | null;
   completedMeta: EventCompleted | null;
   errorMessage: string | null;
+  syncNotice: string | null;
+  recoveryAction: ChatRecoveryAction;
   retryable: boolean;
   retryAfterSeconds: number | null;
   cancelReason: string | null;
+  disclosurePrompt: DisclosurePromptState;
 }
 
 const INITIAL_STREAM_STATE: ChatStreamState = {
@@ -48,10 +69,20 @@ const INITIAL_STREAM_STATE: ChatStreamState = {
   startedMeta: null,
   completedMeta: null,
   errorMessage: null,
+  syncNotice: null,
+  recoveryAction: null,
   retryable: false,
   retryAfterSeconds: null,
   cancelReason: null,
+  disclosurePrompt: {
+    open: false,
+    mixedTierWarning: false,
+    disclosureVersion: CURRENT_DISCLOSURE_VERSION,
+  },
 };
+
+const MAX_AUTO_RECONNECTS = 2;
+const RECONNECT_BACKOFF_MS = [1000, 2000] as const;
 
 export interface UseChatStreamOptions {
   userId: string;
@@ -64,6 +95,21 @@ function isAbortError(error: unknown): boolean {
   return error instanceof DOMException && error.name === "AbortError";
 }
 
+function waitWithSignal(ms: number, signal: AbortSignal): Promise<boolean> {
+  if (signal.aborted) return Promise.resolve(false);
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => {
+      signal.removeEventListener("abort", onAbort);
+      resolve(true);
+    }, ms);
+    const onAbort = () => {
+      clearTimeout(timer);
+      resolve(false);
+    };
+    signal.addEventListener("abort", onAbort, { once: true });
+  });
+}
+
 export function useChatStream({
   userId,
   projectId,
@@ -72,6 +118,9 @@ export function useChatStream({
 }: UseChatStreamOptions) {
   const queryClient = useQueryClient();
   const [state, setState] = useState<ChatStreamState>(INITIAL_STREAM_STATE);
+
+  const credentialQuery = useCredentialStatus(userId);
+  const acknowledgePrivacyMutation = useAcknowledgePrivacy(userId);
 
   const draftPayloadRef = useRef<{
     text: string;
@@ -110,6 +159,72 @@ export function useChatStream({
     setState(INITIAL_STREAM_STATE);
   }, []);
 
+  const syncRequestStatus = useCallback(
+    async (requestId: string): Promise<void> => {
+      try {
+        const reqStatus = await getChatRequestStatus(requestId);
+        invalidateStageQueries();
+
+        if (reqStatus.status === "COMPLETED") {
+          draftPayloadRef.current = null;
+          setState((prev) => ({
+            ...prev,
+            status: "completed",
+            errorMessage: null,
+            syncNotice: null,
+            recoveryAction: null,
+          }));
+          return;
+        }
+
+        if (reqStatus.status === "CANCELLED") {
+          setState((prev) => ({
+            ...prev,
+            status: "cancelled",
+            cancelReason: "USER_CANCELLED",
+            errorMessage: null,
+            syncNotice: null,
+            recoveryAction: null,
+          }));
+          return;
+        }
+
+        if (reqStatus.status === "FAILED") {
+          setState((prev) => ({
+            ...prev,
+            status: "failed",
+            syncNotice: null,
+            errorMessage: reqStatus.errorCode
+              ? `Yêu cầu thất bại (${reqStatus.errorCode}).`
+              : "Yêu cầu xử lý thất bại trên máy chủ.",
+            recoveryAction: "retry_send",
+            retryable: true,
+          }));
+          return;
+        }
+
+        setState((prev) => ({
+          ...prev,
+          status: "failed",
+          errorMessage: null,
+          syncNotice:
+            "Con trỏ SSE đã hết hạn (410), nhưng yêu cầu vẫn đang được xử lý trên máy chủ. Nhấn Đồng bộ trạng thái để kiểm tra lại.",
+          recoveryAction: "sync",
+          retryable: true,
+        }));
+      } catch (error) {
+        setState((prev) => ({
+          ...prev,
+          status: "failed",
+          errorMessage: getApiErrorMessage(error),
+          recoveryAction: "sync",
+          retryable: true,
+        }));
+      }
+    },
+    [invalidateStageQueries],
+  );
+
   const openEventStream = useCallback(
     async (requestId: string) => {
       abortControllerRef.current?.abort();
@@ -128,6 +243,9 @@ export function useChatStream({
             setState((prev) => ({
               ...prev,
               status: "streaming",
+              errorMessage: null,
+              syncNotice: null,
+              recoveryAction: null,
             }));
             break;
           }
@@ -160,6 +278,9 @@ export function useChatStream({
               ...prev,
               status: "completed",
               completedMeta: event.data,
+              errorMessage: null,
+              syncNotice: null,
+              recoveryAction: null,
             }));
             invalidateStageQueries();
             break;
@@ -170,6 +291,7 @@ export function useChatStream({
               ...prev,
               status: "failed",
               errorMessage: event.data.message,
+              recoveryAction: event.data.retryable ? "retry_send" : null,
               retryable: event.data.retryable,
               retryAfterSeconds: event.data.retryAfterSeconds,
             }));
@@ -181,6 +303,9 @@ export function useChatStream({
               ...prev,
               status: "cancelled",
               cancelReason: event.data.reason,
+              errorMessage: null,
+              syncNotice: null,
+              recoveryAction: null,
             }));
             invalidateStageQueries();
             break;
@@ -188,35 +313,64 @@ export function useChatStream({
         }
       };
 
-      try {
-        await streamChatEvents({
-          requestId,
-          lastEventId: lastEventIdRef.current,
-          signal: controller.signal,
-          onEvent: handleEvent,
-        });
+      for (let attempt = 0; attempt <= MAX_AUTO_RECONNECTS; attempt += 1) {
+        if (controller.signal.aborted) return;
 
-        if (!terminalReceived && !controller.signal.aborted) {
-          setState((prev) => ({
-            ...prev,
-            status: "failed",
-            errorMessage: "Luồng SSE đã đóng trước khi nhận trạng thái kết thúc.",
-            retryable: true,
-          }));
+        let streamError: unknown = null;
+
+        try {
+          await streamChatEvents({
+            requestId,
+            lastEventId: lastEventIdRef.current,
+            signal: controller.signal,
+            onEvent: handleEvent,
+          });
+        } catch (error) {
+          streamError = error;
         }
-      } catch (error) {
-        if (isAbortError(error) || controller.signal.aborted) {
+
+        if (terminalReceived || controller.signal.aborted) {
           return;
         }
+
+        if (streamError && isAbortError(streamError)) {
+          return;
+        }
+
+        if (
+          streamError &&
+          isApiError(streamError) &&
+          streamError.status === 410 &&
+          hasApiErrorCode(streamError, "SSE_CURSOR_EXPIRED")
+        ) {
+          await syncRequestStatus(requestId);
+          return;
+        }
+
+        if (attempt < MAX_AUTO_RECONNECTS) {
+          const delayMs =
+            RECONNECT_BACKOFF_MS[attempt] ??
+            RECONNECT_BACKOFF_MS[RECONNECT_BACKOFF_MS.length - 1];
+          const shouldContinue = await waitWithSignal(
+            delayMs,
+            controller.signal,
+          );
+          if (!shouldContinue) return;
+          continue;
+        }
+
         setState((prev) => ({
           ...prev,
           status: "failed",
-          errorMessage: getApiErrorMessage(error),
+          errorMessage: streamError
+            ? getApiErrorMessage(streamError)
+            : "Luồng SSE đã đóng trước khi nhận trạng thái kết thúc.",
+          recoveryAction: "reconnect",
           retryable: true,
         }));
       }
     },
-    [invalidateStageQueries],
+    [invalidateStageQueries, syncRequestStatus],
   );
 
   const sendMessage = useCallback(
@@ -259,14 +413,45 @@ export function useChatStream({
           ...prev,
           status: "streaming",
           requestId: accepted.requestId,
+          errorMessage: null,
+          syncNotice: null,
+          recoveryAction: null,
         }));
         void openEventStream(accepted.requestId);
         return true;
       } catch (error) {
+        if (
+          isApiError(error) &&
+          error.status === 422 &&
+          hasApiErrorCode(error, "DISCLOSURE_REQUIRED")
+        ) {
+          const details = error.body.details ?? {};
+          const disclosureVersion =
+            typeof details.disclosureVersion === "string"
+              ? details.disclosureVersion
+              : CURRENT_DISCLOSURE_VERSION;
+          const mixedTierWarning = Boolean(details.mixedTierWarning);
+
+          setState((prev) => ({
+            ...prev,
+            status: "failed",
+            errorMessage: getApiErrorMessage(error),
+            recoveryAction: "retry_send",
+            retryable: true,
+            disclosurePrompt: {
+              open: true,
+              mixedTierWarning,
+              disclosureVersion,
+            },
+          }));
+          return false;
+        }
+
         setState((prev) => ({
           ...prev,
           status: "failed",
           errorMessage: getApiErrorMessage(error),
+          recoveryAction: "retry_send",
           retryable: true,
         }));
         return false;
@@ -275,9 +460,135 @@ export function useChatStream({
     [conversationId, openEventStream, projectId, stageId],
   );
 
+  const cancelActiveRequest = useCallback(async () => {
+    const requestId = state.requestId;
+    if (!requestId) return;
+
+    setState((prev) => ({
+      ...prev,
+      status: "cancelling",
+    }));
+
+    try {
+      const result = await cancelChatRequest(requestId);
+      if (result.status === "CANCELLED" || result.alreadyTerminal) {
+        abortControllerRef.current?.abort();
+        setState((prev) => ({
+          ...prev,
+          status: result.status === "COMPLETED" ? "completed" : "cancelled",
+          cancelReason:
+            result.status === "CANCELLED" ? "USER_CANCELLED" : prev.cancelReason,
+          errorMessage: null,
+          syncNotice: null,
+          recoveryAction: null,
+        }));
+        invalidateStageQueries();
+      }
+    } catch (error) {
+      setState((prev) => ({
+        ...prev,
+        status: "failed",
+        errorMessage: getApiErrorMessage(error),
+        recoveryAction: "sync",
+      }));
+    }
+  }, [invalidateStageQueries, state.requestId]);
+
+  const reconnectStream = useCallback(() => {
+    if (!state.requestId) return;
+    setState((prev) => ({
+      ...prev,
+      status: "streaming",
+      errorMessage: null,
+      syncNotice: null,
+      recoveryAction: null,
+    }));
+    void openEventStream(state.requestId);
+  }, [openEventStream, state.requestId]);
+
+  const syncActiveRequestStatus = useCallback(() => {
+    if (!state.requestId) return;
+    void syncRequestStatus(state.requestId);
+  }, [state.requestId, syncRequestStatus]);
+
+  const retryLastSend = useCallback(async (): Promise<boolean> => {
+    const draft = draftPayloadRef.current;
+    if (!draft) return false;
+    return sendMessage(draft.text);
+  }, [sendMessage]);
+
+  const setDisclosureModalOpen = useCallback((open: boolean) => {
+    setState((prev) => ({
+      ...prev,
+      disclosurePrompt: {
+        ...prev.disclosurePrompt,
+        open,
+      },
+    }));
+  }, []);
+
+  const confirmDisclosureAndRetry = useCallback(
+    async (disclosureVersion: string): Promise<boolean> => {
+      const cred = credentialQuery.data ?? (await credentialQuery.refetch()).data;
+
+      if (!cred?.credentialId || cred.credentialVersion === undefined) {
+        setState((prev) => ({
+          ...prev,
+          disclosurePrompt: {
+            ...prev.disclosurePrompt,
+            open: false,
+          },
+          errorMessage:
+            "Không tìm thấy thông tin API key hợp lệ để xác nhận quyền riêng tư. Vui lòng vào Cài đặt > API Key (BYOK) để kiểm tra.",
+          recoveryAction: null,
+        }));
+        return false;
+      }
+
+      try {
+        await acknowledgePrivacyMutation.mutateAsync({
+          credentialId: cred.credentialId,
+          credentialVersion: cred.credentialVersion,
+          disclosureVersion,
+          scope: "WORKSPACE_OPERATION",
+        });
+
+        setState((prev) => ({
+          ...prev,
+          disclosurePrompt: {
+            ...prev.disclosurePrompt,
+            open: false,
+          },
+          errorMessage: null,
+        }));
+
+        const draft = draftPayloadRef.current;
+        if (draft) {
+          return sendMessage(draft.text);
+        }
+        return true;
+      } catch (error) {
+        setState((prev) => ({
+          ...prev,
+          errorMessage: getApiErrorMessage(error),
+        }));
+        return false;
+      }
+    },
+    [acknowledgePrivacyMutation, credentialQuery, sendMessage],
+  );
+
   return {
     state,
+    isAcknowledgingDisclosure: acknowledgePrivacyMutation.isPending,
+    credentialDeclaredTier: credentialQuery.data?.declaredTier ?? null,
     sendMessage,
+    cancelActiveRequest,
+    reconnectStream,
+    syncActiveRequestStatus,
+    retryLastSend,
+    setDisclosureModalOpen,
+    confirmDisclosureAndRetry,
     resetTransientState,
   };
 }

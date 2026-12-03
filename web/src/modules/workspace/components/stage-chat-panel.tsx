@@ -6,12 +6,15 @@ import {
   Bot,
   MessageSquareText,
   Quote,
+  RefreshCw,
   Send,
+  Square,
   User,
 } from "lucide-react";
 import { AlertBanner, EmptyState, Skeleton } from "@/components/feedback";
 import { Badge, Button, Textarea } from "@/components/ui";
 import { getApiErrorMessage } from "@/lib/api/client";
+import { PrivacyDisclosureModal } from "@/modules/account";
 import type { MainReference, QuoteSaved, Turn } from "../api/chat.api";
 import { useChatStream } from "../hooks/use-chat-stream";
 import { useContextIndicator, useStageTurns } from "../hooks/use-stage-turns";
@@ -155,7 +158,18 @@ export function StageChatPanel({
     error: indicatorError,
   } = useContextIndicator(userId, projectId, conversationId, stageId);
 
-  const { state: streamState, sendMessage } = useChatStream({
+  const {
+    state: streamState,
+    isAcknowledgingDisclosure,
+    credentialDeclaredTier,
+    sendMessage,
+    cancelActiveRequest,
+    reconnectStream,
+    syncActiveRequestStatus,
+    retryLastSend,
+    setDisclosureModalOpen,
+    confirmDisclosureAndRetry,
+  } = useChatStream({
     userId,
     projectId,
     conversationId,
@@ -164,7 +178,9 @@ export function StageChatPanel({
 
   const turns = turnsPage?.items ?? [];
   const isBusy =
-    streamState.status === "submitting" || streamState.status === "streaming";
+    streamState.status === "submitting" ||
+    streamState.status === "streaming" ||
+    streamState.status === "cancelling";
   const isStageActive = stageStatus === "ACTIVE";
   const completedTurnAlreadyInHistory = Boolean(
     streamState.completedMeta?.turnId &&
@@ -243,6 +259,49 @@ export function StageChatPanel({
         </div>
       )}
 
+      {streamState.degradedEvent ? (
+        <AlertBanner
+          variant="warning"
+          title={`Truy xuất ngữ cảnh bị suy giảm (${streamState.degradedEvent.overallStatus})`}
+          description={
+            <div className="space-y-2">
+              <p>{streamState.degradedEvent.userMessage}</p>
+              <div className="flex flex-wrap gap-1.5">
+                {streamState.degradedEvent.components.map((comp, idx) => (
+                  <Badge
+                    key={`${comp.component}-${idx}`}
+                    variant={
+                      comp.status === "UNAVAILABLE" ? "destructive" : "warning"
+                    }
+                    className="font-mono text-[11px]"
+                  >
+                    {comp.component}: {comp.status}
+                  </Badge>
+                ))}
+              </div>
+            </div>
+          }
+        />
+      ) : null}
+
+      {streamState.startedMeta?.mixedTierWarning ||
+      streamState.startedMeta?.rolloverSuggested ? (
+        <AlertBanner
+          variant="warning"
+          title="Lưu ý phiên làm việc"
+          description={[
+            streamState.startedMeta.mixedTierWarning
+              ? `Mixed-Tier: tác vụ nền (${streamState.startedMeta.platformTasksInUnpaidTier.join(", ") || "platform"}) chạy trên tier không trả phí.`
+              : null,
+            streamState.startedMeta.rolloverSuggested
+              ? "Ngữ cảnh đã gần ngưỡng soft cap — nên cân nhắc Rollover sang Stage mới (Mốc 2)."
+              : null,
+          ]
+            .filter(Boolean)
+            .join(" ")}
+        />
+      ) : null}
+
       {showPendingBubble ? (
         <div className="space-y-3 rounded-2xl border border-primary/30 bg-surface p-4">
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -251,18 +310,36 @@ export function StageChatPanel({
                 ? "Đang gửi yêu cầu..."
                 : streamState.status === "streaming"
                   ? "AI đang trả lời (SSE)..."
-                  : streamState.status === "completed"
-                    ? "Đã hoàn tất"
-                    : streamState.status === "cancelled"
-                      ? "Đã hủy"
-                      : "Gặp lỗi"}
+                  : streamState.status === "cancelling"
+                    ? "Đang hủy yêu cầu..."
+                    : streamState.status === "completed"
+                      ? "Đã hoàn tất"
+                      : streamState.status === "cancelled"
+                        ? `Đã hủy (${streamState.cancelReason ?? "CANCELLED"})`
+                        : "Gặp lỗi"}
             </Badge>
-            {streamState.startedMeta ? (
-              <span className="font-mono text-[11px] text-muted-foreground">
-                ~{streamState.startedMeta.estimatedInputTokens.toLocaleString("vi-VN")}{" "}
-                input tokens · {streamState.startedMeta.effectivePrivacyTier}
-              </span>
-            ) : null}
+            <div className="flex items-center gap-2">
+              {streamState.startedMeta ? (
+                <span className="font-mono text-[11px] text-muted-foreground">
+                  ~
+                  {streamState.startedMeta.estimatedInputTokens.toLocaleString(
+                    "vi-VN",
+                  )}{" "}
+                  input tokens · {streamState.startedMeta.effectivePrivacyTier}
+                </span>
+              ) : null}
+              {streamState.status === "streaming" && streamState.requestId ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => void cancelActiveRequest()}
+                >
+                  <Square size={12} />
+                  Dừng
+                </Button>
+              ) : null}
+            </div>
           </div>
 
           <div className="rounded-xl border border-primary/20 bg-primary/5 p-3">
@@ -288,7 +365,9 @@ export function StageChatPanel({
             <div className="whitespace-pre-wrap text-sm leading-relaxed text-foreground">
               {streamState.streamingText || (
                 <span className="text-muted-foreground">
-                  Đang chờ phản hồi từ mô hình...
+                  {streamState.status === "cancelled"
+                    ? "Yêu cầu đã được hủy trước khi tạo phản hồi hoàn chỉnh."
+                    : "Đang chờ phản hồi từ mô hình..."}
                 </span>
               )}
             </div>
@@ -315,18 +394,82 @@ export function StageChatPanel({
           </Badge>
           {streamState.completedMeta.usage.totalTokens !== null ? (
             <span className="font-mono">
-              {streamState.completedMeta.usage.totalTokens.toLocaleString("vi-VN")}{" "}
+              {streamState.completedMeta.usage.totalTokens.toLocaleString(
+                "vi-VN",
+              )}{" "}
               tokens
             </span>
           ) : null}
         </div>
       ) : null}
 
+      {streamState.syncNotice ? (
+        <AlertBanner
+          variant="warning"
+          title="Đang chờ đồng bộ từ máy chủ"
+          description={streamState.syncNotice}
+          action={
+            streamState.requestId ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={syncActiveRequestStatus}
+              >
+                <RefreshCw size={13} />
+                Đồng bộ trạng thái
+              </Button>
+            ) : null
+          }
+        />
+      ) : null}
+
       {streamState.errorMessage ? (
         <AlertBanner
           variant="destructive"
           title="Không thể hoàn tất yêu cầu chat"
-          description={streamState.errorMessage}
+          description={
+            streamState.retryAfterSeconds
+              ? `${streamState.errorMessage} (Thử lại sau ${streamState.retryAfterSeconds}s)`
+              : streamState.errorMessage
+          }
+          action={
+            streamState.recoveryAction === "reconnect" ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={reconnectStream}
+              >
+                <RefreshCw size={13} />
+                Kết nối lại luồng
+              </Button>
+            ) : streamState.recoveryAction === "sync" ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={syncActiveRequestStatus}
+              >
+                <RefreshCw size={13} />
+                Đồng bộ trạng thái
+              </Button>
+            ) : streamState.recoveryAction === "retry_send" ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  void retryLastSend().then((ok) => {
+                    if (ok) setDraftText("");
+                  });
+                }}
+              >
+                <RefreshCw size={13} />
+                Thử lại
+              </Button>
+            ) : null
+          }
         />
       ) : null}
 
@@ -352,20 +495,51 @@ export function StageChatPanel({
             <kbd className="rounded border px-1 font-mono">Enter</kbd> để gửi
             nhanh.
           </span>
-          <Button
-            type="submit"
-            size="sm"
-            disabled={!isStageActive || isBusy || !draftText.trim()}
-          >
-            <Send size={14} />
-            {streamState.status === "submitting"
-              ? "Đang gửi..."
-              : streamState.status === "streaming"
-                ? "Đang stream..."
-                : "Gửi tin nhắn"}
-          </Button>
+          <div className="flex items-center gap-2">
+            {isBusy && streamState.requestId ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={streamState.status === "cancelling"}
+                onClick={() => void cancelActiveRequest()}
+              >
+                <Square size={13} />
+                {streamState.status === "cancelling"
+                  ? "Đang hủy..."
+                  : "Dừng trả lời"}
+              </Button>
+            ) : null}
+            <Button
+              type="submit"
+              size="sm"
+              disabled={!isStageActive || isBusy || !draftText.trim()}
+            >
+              <Send size={14} />
+              {streamState.status === "submitting"
+                ? "Đang gửi..."
+                : streamState.status === "streaming"
+                  ? "Đang stream..."
+                  : "Gửi tin nhắn"}
+            </Button>
+          </div>
         </div>
       </form>
+
+      <PrivacyDisclosureModal
+        open={streamState.disclosurePrompt.open}
+        onOpenChange={setDisclosureModalOpen}
+        scope="WORKSPACE_OPERATION"
+        declaredTier={credentialDeclaredTier}
+        mixedTierWarning={streamState.disclosurePrompt.mixedTierWarning}
+        disclosureVersion={streamState.disclosurePrompt.disclosureVersion}
+        isSubmitting={isAcknowledgingDisclosure}
+        onConfirm={(version) => {
+          void confirmDisclosureAndRetry(version).then((ok) => {
+            if (ok) setDraftText("");
+          });
+        }}
+      />
     </div>
   );
 }
