@@ -2,19 +2,11 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { BarChart3 } from "lucide-react";
-import { EmptyState } from "@/components/feedback/empty-state";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ROUTES, type AccountSettingsTab } from "@/lib/routes";
 import { CredentialPanel } from "./credential-panel";
 import { ProfileIntelligencePanel } from "./profile-intelligence-panel";
+import { UsageSummaryPanel } from "./usage-summary-panel";
 
 export interface AccountSettingsScreenProps {
   initialTab: AccountSettingsTab;
@@ -58,21 +50,7 @@ export function AccountSettingsScreen({
         </TabsContent>
 
         <TabsContent value="usage">
-          <Card>
-            <CardHeader>
-              <CardTitle>Usage Summary</CardTitle>
-              <CardDescription>
-                Kết nối `/api/v1/me/usage-summary` ở gói FE-2.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <EmptyState
-                icon={<BarChart3 size={22} />}
-                title="Thống kê Usage (FE-2)"
-                description="Hiển thị hạn mức ADM-07, token thực tế và ước lượng preflight."
-              />
-            </CardContent>
-          </Card>
+          <UsageSummaryPanel />
         </TabsContent>
       </Tabs>
     </div>

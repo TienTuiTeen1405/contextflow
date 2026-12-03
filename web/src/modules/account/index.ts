@@ -12,6 +12,7 @@ export {
   type PrivacyDisclosureModalProps,
 } from "./components/privacy-disclosure-modal";
 export { ProfileIntelligencePanel } from "./components/profile-intelligence-panel";
+export { UsageSummaryPanel } from "./components/usage-summary-panel";
 export {
   useCreatePersonalSkill,
   useDeletePersonalSkill,
@@ -28,3 +29,4 @@ export {
   useVerifyCredential,
 } from "./hooks/use-credential";
 export { useCurrentUser, type UserProfile } from "./hooks/use-current-user";
+export { useUsageSummary } from "./hooks/use-usage-summary";
