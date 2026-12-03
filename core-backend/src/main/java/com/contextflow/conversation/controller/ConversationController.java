@@ -1,5 +1,6 @@
 package com.contextflow.conversation.controller;
 
+import com.contextflow.conversation.dto.*;
 import com.contextflow.conversation.dto.ConversationCreateRequest;
 import com.contextflow.conversation.dto.ConversationOutlineResponse;
 import com.contextflow.conversation.dto.ConversationPatchRequest;
@@ -16,7 +17,6 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.PositiveOrZero;
 import java.util.UUID;
-import com.contextflow.conversation.dto.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -72,43 +72,64 @@ public class ConversationController {
 
     @PostMapping("/conversations/{conversationId}/stages/{stageId}/rollover")
     @ResponseStatus(HttpStatus.CREATED)
-    public StageOutlineItem rollover(@PathVariable UUID projectId, @PathVariable UUID conversationId,
-            @PathVariable UUID stageId, @Valid @RequestBody(required=false) StageCreateRequest request) {
+    public StageOutlineItem rollover(
+            @PathVariable UUID projectId,
+            @PathVariable UUID conversationId,
+            @PathVariable UUID stageId,
+            @Valid @RequestBody(required = false) StageCreateRequest request) {
         return conversationService.createStage(projectId, conversationId, stageId, request, true);
     }
 
     @PostMapping("/conversations/{conversationId}/stages/{stageId}/macro-fork")
     @ResponseStatus(HttpStatus.CREATED)
-    public StageOutlineItem macroFork(@PathVariable UUID projectId, @PathVariable UUID conversationId,
-            @PathVariable UUID stageId, @Valid @RequestBody(required=false) StageCreateRequest request) {
+    public StageOutlineItem macroFork(
+            @PathVariable UUID projectId,
+            @PathVariable UUID conversationId,
+            @PathVariable UUID stageId,
+            @Valid @RequestBody(required = false) StageCreateRequest request) {
         return conversationService.createStage(projectId, conversationId, stageId, request, false);
     }
 
     @PostMapping("/conversations/{conversationId}/stages/{stageId}/sub-branches")
     @ResponseStatus(HttpStatus.CREATED)
-    public SubBranchView createBranch(@PathVariable UUID projectId, @PathVariable UUID conversationId,
-            @PathVariable UUID stageId, @Valid @RequestBody BranchCreateRequest request) {
+    public SubBranchView createBranch(
+            @PathVariable UUID projectId,
+            @PathVariable UUID conversationId,
+            @PathVariable UUID stageId,
+            @Valid @RequestBody BranchCreateRequest request) {
         return conversationService.createBranch(projectId, conversationId, stageId, request);
     }
 
     @PatchMapping("/conversations/{conversationId}/sub-branches/{branchId}")
-    public SubBranchView patchBranch(@PathVariable UUID projectId, @PathVariable UUID conversationId,
-            @PathVariable UUID branchId, @Valid @RequestBody ConversationPatchRequest request) {
+    public SubBranchView patchBranch(
+            @PathVariable UUID projectId,
+            @PathVariable UUID conversationId,
+            @PathVariable UUID branchId,
+            @Valid @RequestBody ConversationPatchRequest request) {
         return conversationService.patchBranch(projectId, conversationId, branchId, request);
     }
 
     @GetMapping("/conversations/{conversationId}/sub-branches/{branchId}/turns")
-    public BranchTurnsResponse branchTurns(@PathVariable UUID projectId, @PathVariable UUID conversationId,
-            @PathVariable UUID branchId, @RequestParam(defaultValue="0") @PositiveOrZero long afterSequence,
-            @RequestParam(defaultValue="20") @Min(1) @Max(100) int limit) {
-        return conversationService.branchTurns(projectId, conversationId, branchId, afterSequence, limit);
+    public BranchTurnsResponse branchTurns(
+            @PathVariable UUID projectId,
+            @PathVariable UUID conversationId,
+            @PathVariable UUID branchId,
+            @RequestParam(defaultValue = "0") @PositiveOrZero long afterSequence,
+            @RequestParam(defaultValue = "20") @Min(1) @Max(100) int limit) {
+        return conversationService.branchTurns(
+                projectId, conversationId, branchId, afterSequence, limit);
     }
 
     @GetMapping("/conversations/{conversationId}/stages/{stageId}/turns")
-    public TurnsPageResponse listConversationStageTurns(@PathVariable UUID projectId, @PathVariable UUID conversationId,
-            @PathVariable UUID stageId, @RequestParam(required=false) @PositiveOrZero Long afterSequence,
-            @RequestParam(required=false) @PositiveOrZero Long beforeSequence, @RequestParam(defaultValue="20") @Min(1) @Max(100) int limit) {
-        return conversationService.listConversationStageTurns(projectId, conversationId, stageId, afterSequence, beforeSequence, limit);
+    public TurnsPageResponse listConversationStageTurns(
+            @PathVariable UUID projectId,
+            @PathVariable UUID conversationId,
+            @PathVariable UUID stageId,
+            @RequestParam(required = false) @PositiveOrZero Long afterSequence,
+            @RequestParam(required = false) @PositiveOrZero Long beforeSequence,
+            @RequestParam(defaultValue = "20") @Min(1) @Max(100) int limit) {
+        return conversationService.listConversationStageTurns(
+                projectId, conversationId, stageId, afterSequence, beforeSequence, limit);
     }
 
     @GetMapping("/stages/{stageId}/turns")

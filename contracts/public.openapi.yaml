@@ -2134,7 +2134,1349 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
       x-implementation-status: implemented
+  /api/v1/projects/{projectId}/sot-decisions:
+    get:
+      operationId: listSotDecisions
+      summary: List Source of Truth decisions in a project
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: projectId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: includeHistorical
+          in: query
+          required: false
+          schema:
+            type: boolean
+            default: false
+      responses:
+        "200":
+          description: Source of Truth decisions
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SotDecisionListView"
+        "400":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "401":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+      x-implementation-status: implemented
+    post:
+      operationId: createSotDecision
+      summary: Confirm and create a new Source of Truth decision
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: projectId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 255
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SotDecisionCreateInput"
+      responses:
+        "201":
+          description: Created Source of Truth decision or idempotent replay
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SotDecisionView"
+        "400":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "401":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+      x-implementation-status: implemented
+  /api/v1/projects/{projectId}/sot-decisions/{decisionId}/supersede:
+    post:
+      operationId: supersedeSotDecision
+      summary: Supersede an ACTIVE Source of Truth decision with a new ACTIVE decision
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: projectId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: decisionId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 255
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SotDecisionCreateInput"
+      responses:
+        "201":
+          description: Newly created ACTIVE Source of Truth decision or idempotent replay
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SotDecisionView"
+        "400":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "401":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+      x-implementation-status: implemented
+  /api/v1/projects/{projectId}/sot-decisions/{decisionId}/revoke:
+    post:
+      operationId: revokeSotDecision
+      summary: Revoke an ACTIVE Source of Truth decision
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: projectId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: decisionId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 255
+      responses:
+        "200":
+          description: Revoked Source of Truth decision or idempotent replay
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SotDecisionView"
+        "400":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "401":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+      x-implementation-status: implemented
+  /api/v1/projects/{projectId}/knowledge-items:
+    get:
+      operationId: listKnowledgeItems
+      summary: List active Project Knowledge Base items
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: projectId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: itemType
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/KnowledgeItemType"
+        - name: query
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Active knowledge items in project
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KnowledgeItemListView"
+        "400":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "401":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+      x-implementation-status: implemented
+  /api/v1/projects/{projectId}/knowledge-items/{itemId}:
+    get:
+      operationId: getKnowledgeItem
+      summary: Get Knowledge Item details and embedding indexing status
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: projectId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: itemId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Knowledge item details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KnowledgeItemDetailView"
+        "400":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "401":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+      x-implementation-status: implemented
+    delete:
+      operationId: deleteKnowledgeItem
+      summary: Soft-delete a Project Knowledge Base item and exclude from RAG
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: projectId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: itemId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "204":
+          description: Knowledge item soft-deleted
+        "400":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "401":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+      x-implementation-status: implemented
+  /api/v1/projects/{projectId}/quotes/{quoteRefId}/promote:
+    post:
+      operationId: promoteQuote
+      summary: Promote a saved quote snapshot verbatim into an independent Project KB item
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: projectId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: quoteRefId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 255
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PromoteQuoteInput"
+      responses:
+        "201":
+          description: Promoted knowledge item or idempotent replay
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KnowledgeItemDetailView"
+        "400":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "401":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+      x-implementation-status: implemented
+  /api/v1/projects/{projectId}/context-box:
+    get:
+      operationId: listContextBoxItems
+      summary: List navigation items in a Project Context Box
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: projectId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: conversationId
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Context Box navigation items
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ContextBoxListView"
+        "400":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "401":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+      x-implementation-status: implemented
+  /api/v1/projects/{projectId}/search:
+    get:
+      operationId: searchProjectWorkspace
+      summary: Command Palette keyword search across active entities in a Project
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: projectId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: q
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 1
+        - name: types
+          in: query
+          required: false
+          style: form
+          explode: false
+          schema:
+            type: array
+            items:
+              $ref: "#/components/schemas/ProjectSearchType"
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 20
+            minimum: 1
+            maximum: 50
+      responses:
+        "200":
+          description: Matching active workspace hits
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectSearchView"
+        "400":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "401":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+      x-implementation-status: implemented
+  /api/v1/projects/{projectId}/conversations/{convId}/main-reference-candidates:
+    get:
+      operationId: listMainReferenceCandidates
+      summary: List available Main Stages, Chapters, and Main Turns for @Main reference selection
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: projectId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: convId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Main reference candidates in conversation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MainReferenceCandidatesView"
+        "400":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "401":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+      x-implementation-status: implemented
+  /api/v1/projects/{projectId}/sources/{sourceKind}/{sourceId}:
+    get:
+      operationId: getDualPaneSource
+      summary: Load verbatim source content and revision for Dual-Pane and Quote creation
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: projectId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: sourceKind
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/QuoteSourceKind"
+        - name: sourceId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Verbatim Dual-Pane source content
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DualPaneSourceView"
+        "400":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "401":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "410":
+          description: Source deleted (410 SOURCE_DELETED with minimal tombstone metadata)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+      x-implementation-status: implemented
+  /api/v1/projects/{projectId}/conversations/{conversationId}/stages/{stageId}/turns:
+    get:
+      operationId: listConversationStageTurns
+      summary: Read committed Main turns within a conversation
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/projectId"
+        - $ref: "#/components/parameters/conversationId"
+        - $ref: "#/components/parameters/stageId"
+        - name: afterSequence
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            format: int64
+        - name: beforeSequence
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            format: int64
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Turns"
+        default:
+          $ref: "#/components/responses/WorkspaceError"
+      x-implementation-status: implemented
+  /api/v1/projects/{projectId}/conversations/{conversationId}/stages/{stageId}/rollover:
+    post:
+      operationId: rolloverStage
+      summary: Continue in a new Main Stage with an independent epoch
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/projectId"
+        - $ref: "#/components/parameters/conversationId"
+        - $ref: "#/components/parameters/stageId"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StageCreateInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StageView"
+        default:
+          $ref: "#/components/responses/WorkspaceError"
+      x-implementation-status: implemented
+  /api/v1/projects/{projectId}/conversations/{conversationId}/stages/{stageId}/macro-fork:
+    post:
+      operationId: macroForkStage
+      summary: Fork a parallel Main Stage from the selected source
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/projectId"
+        - $ref: "#/components/parameters/conversationId"
+        - $ref: "#/components/parameters/stageId"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StageCreateInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StageView"
+        default:
+          $ref: "#/components/responses/WorkspaceError"
+      x-implementation-status: implemented
+  /api/v1/projects/{projectId}/conversations/{conversationId}/stages/{stageId}/sub-branches:
+    post:
+      operationId: createSubBranch
+      summary: Create a branch anchored to a Main turn
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/projectId"
+        - $ref: "#/components/parameters/conversationId"
+        - $ref: "#/components/parameters/stageId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SubBranchCreateInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SubBranchView"
+        default:
+          $ref: "#/components/responses/WorkspaceError"
+      x-implementation-status: implemented
+  /api/v1/projects/{projectId}/conversations/{conversationId}/sub-branches/{branchId}:
+    patch:
+      operationId: updateSubBranch
+      summary: Rename, archive or restore a branch
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/projectId"
+        - $ref: "#/components/parameters/conversationId"
+        - $ref: "#/components/parameters/branchId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConversationPatchInput"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SubBranchView"
+        default:
+          $ref: "#/components/responses/WorkspaceError"
+      x-implementation-status: implemented
+    delete:
+      operationId: deleteSubBranch
+      summary: Delete a branch and purge its continuity data
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/projectId"
+        - $ref: "#/components/parameters/conversationId"
+        - $ref: "#/components/parameters/branchId"
+        - $ref: "#/components/parameters/idempotencyKey"
+      responses:
+        "204":
+          description: Deleted
+        default:
+          $ref: "#/components/responses/WorkspaceError"
+      x-implementation-status: implemented
+  /api/v1/projects/{projectId}/conversations/{conversationId}/sub-branches/{branchId}/turns:
+    get:
+      operationId: listSubBranchTurns
+      summary: Read a branch page with its Main anchor
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/projectId"
+        - $ref: "#/components/parameters/conversationId"
+        - $ref: "#/components/parameters/branchId"
+        - name: afterSequence
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            format: int64
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BranchTurnPage"
+        default:
+          $ref: "#/components/responses/WorkspaceError"
+      x-implementation-status: implemented
+  /api/v1/projects/{projectId}/conversations/{conversationId}/sub-branches/{branchId}/turns/{turnId}:
+    delete:
+      operationId: deleteBranchTurn
+      summary: Delete a turn and replace its branch epoch
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/projectId"
+        - $ref: "#/components/parameters/conversationId"
+        - $ref: "#/components/parameters/branchId"
+        - $ref: "#/components/parameters/turnId"
+        - $ref: "#/components/parameters/idempotencyKey"
+      responses:
+        "204":
+          description: Deleted
+        default:
+          $ref: "#/components/responses/WorkspaceError"
+      x-implementation-status: implemented
+  /api/v1/projects/{projectId}/conversations/{conversationId}/stages/{stageId}/retroactive-branch/preview:
+    post:
+      operationId: previewRetroactiveBranch
+      summary: Validate the selected Main turns and fingerprint the source
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/projectId"
+        - $ref: "#/components/parameters/conversationId"
+        - $ref: "#/components/parameters/stageId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RetroactivePreviewInput"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RetroactiveSelection"
+        default:
+          $ref: "#/components/responses/WorkspaceError"
+      x-implementation-status: implemented
+  /api/v1/projects/{projectId}/conversations/{conversationId}/stages/{stageId}/retroactive-branch:
+    post:
+      operationId: applyRetroactiveBranch
+      summary: "Move the previewed turns and replace both routes' continuity atomically"
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/projectId"
+        - $ref: "#/components/parameters/conversationId"
+        - $ref: "#/components/parameters/stageId"
+        - $ref: "#/components/parameters/idempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RetroactiveSelection"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SubBranchView"
+        default:
+          $ref: "#/components/responses/WorkspaceError"
+      x-implementation-status: implemented
+  /api/v1/projects/{projectId}/conversations/{conversationId}/sub-branches/{branchId}/merge-selection:
+    post:
+      operationId: mergeBranchSelection
+      summary: Save selected branch turns to project knowledge
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/projectId"
+        - $ref: "#/components/parameters/conversationId"
+        - $ref: "#/components/parameters/branchId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TurnSelectionInput"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SelectionResult"
+        default:
+          $ref: "#/components/responses/WorkspaceError"
+      x-implementation-status: implemented
+  /api/v1/projects/{projectId}/conversations/{conversationId}/sub-branches/{branchId}/condense:
+    post:
+      operationId: condenseBranch
+      summary: Generate a branch note draft using a Platform credential
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/projectId"
+        - $ref: "#/components/parameters/conversationId"
+        - $ref: "#/components/parameters/branchId"
+        - $ref: "#/components/parameters/idempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CondenseInput"
+      responses:
+        "202":
+          description: Accepted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkspaceJobAccepted"
+        default:
+          $ref: "#/components/responses/WorkspaceError"
+      x-implementation-status: implemented
+  /api/v1/projects/{projectId}/conversations/{conversationId}/sub-branches/{branchId}/condense/{jobId}:
+    get:
+      operationId: getCondenseDraft
+      summary: Read the selected sources and review the draft
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/projectId"
+        - $ref: "#/components/parameters/conversationId"
+        - $ref: "#/components/parameters/branchId"
+        - $ref: "#/components/parameters/jobId"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkspaceJobView"
+        default:
+          $ref: "#/components/responses/WorkspaceError"
+      x-implementation-status: implemented
+  /api/v1/projects/{projectId}/conversations/{conversationId}/sub-branches/{branchId}/condense/{jobId}/confirm:
+    post:
+      operationId: confirmCondenseDraft
+      summary: Save the reviewed note to project knowledge
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/projectId"
+        - $ref: "#/components/parameters/conversationId"
+        - $ref: "#/components/parameters/branchId"
+        - $ref: "#/components/parameters/jobId"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CondenseConfirmInput"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KnowledgeItemResult"
+        default:
+          $ref: "#/components/responses/WorkspaceError"
+      x-implementation-status: implemented
+  /api/v1/projects/{projectId}/conversations/{conversationId}/jobs/{jobId}:
+    get:
+      operationId: readWorkspaceJob
+      summary: Read the status and review data for a workspace job
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/projectId"
+        - $ref: "#/components/parameters/conversationId"
+        - $ref: "#/components/parameters/jobId"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkspaceJobView"
+        default:
+          $ref: "#/components/responses/WorkspaceError"
+      x-implementation-status: implemented
+  /api/v1/projects/{projectId}/conversations/{conversationId}/stages/{stageId}/chapters:
+    post:
+      operationId: createChapter
+      summary: Group consecutive Main turns into a chapter
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/projectId"
+        - $ref: "#/components/parameters/conversationId"
+        - $ref: "#/components/parameters/stageId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChapterCreateInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChapterView"
+        default:
+          $ref: "#/components/responses/WorkspaceError"
+      x-implementation-status: implemented
+  /api/v1/projects/{projectId}/conversations/{conversationId}/stages/{stageId}/chapters/{chapterId}:
+    patch:
+      operationId: editChapter
+      summary: Rename, adjust, split or merge a chapter
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/projectId"
+        - $ref: "#/components/parameters/conversationId"
+        - $ref: "#/components/parameters/stageId"
+        - $ref: "#/components/parameters/chapterId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChapterEditInput"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChapterView"
+        default:
+          $ref: "#/components/responses/WorkspaceError"
+      x-implementation-status: implemented
+  /api/v1/projects/{projectId}/conversations/{conversationId}/stages/{stageId}/chapters/detect-topics:
+    post:
+      operationId: detectChapterTopics
+      summary: Propose chapter boundaries for review
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/projectId"
+        - $ref: "#/components/parameters/conversationId"
+        - $ref: "#/components/parameters/stageId"
+        - $ref: "#/components/parameters/idempotencyKey"
+      responses:
+        "202":
+          description: Accepted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkspaceJobAccepted"
+        default:
+          $ref: "#/components/responses/WorkspaceError"
+      x-implementation-status: implemented
+  /api/v1/projects/{projectId}/conversations/{conversationId}/stages/{stageId}/chapters/{chapterId}/summaries/generate:
+    post:
+      operationId: generateChapterSummary
+      summary: Generate a draft chapter summary
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/projectId"
+        - $ref: "#/components/parameters/conversationId"
+        - $ref: "#/components/parameters/stageId"
+        - $ref: "#/components/parameters/chapterId"
+        - $ref: "#/components/parameters/idempotencyKey"
+      responses:
+        "202":
+          description: Accepted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkspaceJobAccepted"
+        default:
+          $ref: "#/components/responses/WorkspaceError"
+      x-implementation-status: implemented
+  /api/v1/projects/{projectId}/conversations/{conversationId}/stages/{stageId}/chapters/{chapterId}/summaries/{summaryId}/approve:
+    put:
+      operationId: approveChapterSummary
+      summary: Approve the summary or save a user-edited version
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/projectId"
+        - $ref: "#/components/parameters/conversationId"
+        - $ref: "#/components/parameters/stageId"
+        - $ref: "#/components/parameters/chapterId"
+        - $ref: "#/components/parameters/summaryId"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChapterSummaryApproval"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChapterSummaryView"
+        default:
+          $ref: "#/components/responses/WorkspaceError"
+      x-implementation-status: implemented
 components:
+  parameters:
+    projectId:
+      name: projectId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    conversationId:
+      name: conversationId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    stageId:
+      name: stageId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    branchId:
+      name: branchId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    turnId:
+      name: turnId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    jobId:
+      name: jobId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    chapterId:
+      name: chapterId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    summaryId:
+      name: summaryId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    idempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 255
+  responses:
+    WorkspaceError:
+      description: Normalized workspace error
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
   securitySchemes:
     bearerAuth:
       type: http
@@ -2612,6 +3954,9 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/QuoteSaved"
+        subBranchCount:
+          type: integer
+          minimum: 0
         mainReferences:
           type: array
           items:
@@ -2631,6 +3976,7 @@ components:
         - userContentBlocks
         - quotes
         - mainReferences
+        - subBranchCount
         - assistantText
         - createdAt
       additionalProperties: false
@@ -3985,6 +5331,1082 @@ components:
         - byProject
         - byTaskType
         - recentRecords
+      additionalProperties: false
+    SotDecisionStatus:
+      type: string
+      enum:
+        - ACTIVE
+        - SUPERSEDED
+        - REVOKED
+    SotEvidenceKind:
+      type: string
+      enum:
+        - KB_ITEM
+        - MAIN_TURN
+        - SUB_BRANCH_TURN
+    SotEvidenceStatus:
+      type: string
+      enum:
+        - AVAILABLE
+        - UNAVAILABLE
+    SotDecisionEvidenceInput:
+      type: object
+      properties:
+        evidenceKind:
+          $ref: "#/components/schemas/SotEvidenceKind"
+        evidenceSourceId:
+          type: string
+          format: uuid
+        displayLabel:
+          type:
+            - string
+            - "null"
+      required:
+        - evidenceKind
+        - evidenceSourceId
+      additionalProperties: false
+    SotDecisionEvidenceView:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        evidenceKind:
+          $ref: "#/components/schemas/SotEvidenceKind"
+        evidenceSourceId:
+          type: string
+          format: uuid
+        displayLabel:
+          type:
+            - string
+            - "null"
+        evidenceStatus:
+          $ref: "#/components/schemas/SotEvidenceStatus"
+        tombstoneId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - evidenceKind
+        - evidenceSourceId
+        - evidenceStatus
+        - createdAt
+      additionalProperties: false
+    SotDecisionCreateInput:
+      type: object
+      properties:
+        userConfirmed:
+          type: boolean
+        title:
+          type: string
+          minLength: 1
+        scopeDescription:
+          type: string
+          minLength: 1
+        decisionContent:
+          type: string
+          minLength: 1
+        rationale:
+          type: string
+          minLength: 1
+        evidences:
+          type: array
+          minItems: 1
+          items:
+            $ref: "#/components/schemas/SotDecisionEvidenceInput"
+      required:
+        - userConfirmed
+        - title
+        - scopeDescription
+        - decisionContent
+        - rationale
+        - evidences
+      additionalProperties: false
+    SotDecisionView:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        projectId:
+          type: string
+          format: uuid
+        title:
+          type: string
+        scopeDescription:
+          type: string
+        decisionContent:
+          type: string
+        rationale:
+          type:
+            - string
+            - "null"
+        status:
+          $ref: "#/components/schemas/SotDecisionStatus"
+        supersedesDecisionId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        confirmedByUserId:
+          type: string
+          format: uuid
+        confirmedAt:
+          type: string
+          format: date-time
+        sourceRevision:
+          type: integer
+          format: int64
+        evidenceStatus:
+          $ref: "#/components/schemas/SotEvidenceStatus"
+        evidences:
+          type: array
+          items:
+            $ref: "#/components/schemas/SotDecisionEvidenceView"
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - projectId
+        - title
+        - scopeDescription
+        - decisionContent
+        - status
+        - confirmedByUserId
+        - confirmedAt
+        - sourceRevision
+        - evidenceStatus
+        - evidences
+        - createdAt
+        - updatedAt
+      additionalProperties: false
+    SotDecisionListView:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/SotDecisionView"
+      required:
+        - items
+      additionalProperties: false
+    KnowledgeItemType:
+      type: string
+      enum:
+        - MAIN_TURN
+        - SUB_BRANCH_SELECTION
+        - CONDENSED_CONTEXT_NOTE
+        - PROMOTED_QUOTE
+    KnowledgeSourceLinkStatus:
+      type: string
+      enum:
+        - AVAILABLE
+        - UNAVAILABLE
+    KnowledgeEmbeddingStatus:
+      type: string
+      enum:
+        - NOT_INDEXED
+        - PENDING
+        - IN_PROGRESS
+        - INDEXED
+        - PARTIAL
+        - CONFIGURATION_BLOCKED
+        - HARD_QUOTA_BLOCKED
+        - FAILED
+    KnowledgeEmbeddingSummaryView:
+      type: object
+      properties:
+        embeddingStatus:
+          $ref: "#/components/schemas/KnowledgeEmbeddingStatus"
+        totalChunks:
+          type: integer
+          format: int32
+        embeddedChunks:
+          type: integer
+          format: int32
+        pendingChunks:
+          type: integer
+          format: int32
+        failedOrBlockedChunks:
+          type: integer
+          format: int32
+        lastErrorCode:
+          type:
+            - string
+            - "null"
+      required:
+        - embeddingStatus
+        - totalChunks
+        - embeddedChunks
+        - pendingChunks
+        - failedOrBlockedChunks
+      additionalProperties: false
+    KnowledgeItemView:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        projectId:
+          type: string
+          format: uuid
+        itemType:
+          $ref: "#/components/schemas/KnowledgeItemType"
+        sourceConversationId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        sourceStageId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        sourceTurnId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        sourceBranchId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        promotedFromQuoteRefId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        sourceTombstoneId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        sourceTombstoneLabel:
+          type:
+            - string
+            - "null"
+        sourceLinkStatus:
+          $ref: "#/components/schemas/KnowledgeSourceLinkStatus"
+        sourceRevision:
+          type: integer
+          format: int64
+        title:
+          type:
+            - string
+            - "null"
+        content:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - projectId
+        - itemType
+        - sourceLinkStatus
+        - sourceRevision
+        - content
+        - createdAt
+        - updatedAt
+      additionalProperties: false
+    KnowledgeItemDetailView:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        projectId:
+          type: string
+          format: uuid
+        itemType:
+          $ref: "#/components/schemas/KnowledgeItemType"
+        sourceConversationId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        sourceStageId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        sourceTurnId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        sourceBranchId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        promotedFromQuoteRefId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        sourceTombstoneId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        sourceTombstoneLabel:
+          type:
+            - string
+            - "null"
+        sourceLinkStatus:
+          $ref: "#/components/schemas/KnowledgeSourceLinkStatus"
+        sourceRevision:
+          type: integer
+          format: int64
+        title:
+          type:
+            - string
+            - "null"
+        content:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        embeddingSummary:
+          $ref: "#/components/schemas/KnowledgeEmbeddingSummaryView"
+      required:
+        - id
+        - projectId
+        - itemType
+        - sourceLinkStatus
+        - sourceRevision
+        - content
+        - createdAt
+        - updatedAt
+        - embeddingSummary
+      additionalProperties: false
+    KnowledgeItemListView:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/KnowledgeItemView"
+      required:
+        - items
+      additionalProperties: false
+    PromoteQuoteInput:
+      type: object
+      properties:
+        userConfirmed:
+          type: boolean
+        title:
+          type:
+            - string
+            - "null"
+      required:
+        - userConfirmed
+      additionalProperties: false
+    ContextBoxTargetKind:
+      type: string
+      enum:
+        - MAIN_STAGE
+        - CHAPTER
+        - TURN
+        - SUB_BRANCH
+    ContextBoxItemView:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        projectId:
+          type: string
+          format: uuid
+        conversationId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        targetKind:
+          $ref: "#/components/schemas/ContextBoxTargetKind"
+        targetId:
+          type: string
+          format: uuid
+        summarySnippet:
+          type:
+            - string
+            - "null"
+        linkStatus:
+          $ref: "#/components/schemas/KnowledgeSourceLinkStatus"
+        tombstoneId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        tombstoneLabel:
+          type:
+            - string
+            - "null"
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - projectId
+        - targetKind
+        - targetId
+        - linkStatus
+        - createdAt
+        - updatedAt
+      additionalProperties: false
+    ContextBoxListView:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ContextBoxItemView"
+      required:
+        - items
+      additionalProperties: false
+    ProjectSearchType:
+      type: string
+      enum:
+        - TURN
+        - KB_ITEM
+        - SOT_RECORD
+        - CHAPTER
+    ProjectSearchHitView:
+      type: object
+      properties:
+        type:
+          $ref: "#/components/schemas/ProjectSearchType"
+        sourceKind:
+          anyOf:
+            - $ref: "#/components/schemas/QuoteSourceKind"
+            - type: "null"
+        id:
+          type: string
+          format: uuid
+        conversationId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        mainStageId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        subBranchId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        title:
+          type:
+            - string
+            - "null"
+        snippet:
+          type: string
+        sourceRevision:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - type
+        - id
+        - snippet
+        - sourceRevision
+        - updatedAt
+      additionalProperties: false
+    ProjectSearchView:
+      type: object
+      properties:
+        query:
+          type: string
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProjectSearchHitView"
+      required:
+        - query
+        - items
+      additionalProperties: false
+    MainReferenceChapterCandidateView:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        mainStageId:
+          type: string
+          format: uuid
+        title:
+          type: string
+        displayOrder:
+          type: integer
+          format: int32
+        startSequenceNo:
+          type:
+            - integer
+            - "null"
+          format: int64
+        endSequenceNo:
+          type:
+            - integer
+            - "null"
+          format: int64
+        sourceRevision:
+          type: string
+      required:
+        - id
+        - mainStageId
+        - title
+        - displayOrder
+        - sourceRevision
+      additionalProperties: false
+    MainReferenceTurnCandidateView:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        mainStageId:
+          type: string
+          format: uuid
+        chapterId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        sequenceNo:
+          type: integer
+          format: int64
+        sourceRevision:
+          type: string
+        previewSnippet:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - mainStageId
+        - sequenceNo
+        - sourceRevision
+        - previewSnippet
+        - createdAt
+      additionalProperties: false
+    MainReferenceStageCandidateView:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        parentStageId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        stageOrder:
+          type: integer
+          format: int32
+        title:
+          type: string
+        status:
+          type: string
+          enum:
+            - ACTIVE
+            - LOCKED_READONLY
+        chapters:
+          type: array
+          items:
+            $ref: "#/components/schemas/MainReferenceChapterCandidateView"
+        turns:
+          type: array
+          items:
+            $ref: "#/components/schemas/MainReferenceTurnCandidateView"
+      required:
+        - id
+        - stageOrder
+        - title
+        - status
+        - chapters
+        - turns
+      additionalProperties: false
+    MainReferenceCandidatesView:
+      type: object
+      properties:
+        projectId:
+          type: string
+          format: uuid
+        conversationId:
+          type: string
+          format: uuid
+        stages:
+          type: array
+          items:
+            $ref: "#/components/schemas/MainReferenceStageCandidateView"
+      required:
+        - projectId
+        - conversationId
+        - stages
+      additionalProperties: false
+    DualPaneSourceView:
+      type: object
+      properties:
+        sourceKind:
+          $ref: "#/components/schemas/QuoteSourceKind"
+        sourceId:
+          type: string
+          format: uuid
+        projectId:
+          type: string
+          format: uuid
+        conversationId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        mainStageId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        subBranchId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        chapterId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        title:
+          type:
+            - string
+            - "null"
+        content:
+          type: string
+        sourceRevision:
+          type: string
+        availabilityStatus:
+          type: string
+          enum:
+            - AVAILABLE
+        recordStatus:
+          type:
+            - string
+            - "null"
+        sourceLinkStatus:
+          $ref: "#/components/schemas/KnowledgeSourceLinkStatus"
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - sourceKind
+        - sourceId
+        - projectId
+        - content
+        - sourceRevision
+        - availabilityStatus
+        - sourceLinkStatus
+        - updatedAt
+      additionalProperties: false
+    StageCreateInput:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+          pattern: "\\S"
+      additionalProperties: false
+    SubBranchCreateInput:
+      type: object
+      properties:
+        anchorTurnId:
+          type: string
+          format: uuid
+        title:
+          type: string
+          minLength: 1
+          pattern: "\\S"
+      required:
+        - anchorTurnId
+        - title
+      additionalProperties: false
+    SubBranchView:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        mainStageId:
+          type: string
+          format: uuid
+        anchorTurnId:
+          type: string
+          format: uuid
+        title:
+          type: string
+        status:
+          $ref: "#/components/schemas/ConversationStatus"
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - mainStageId
+        - anchorTurnId
+        - title
+        - status
+        - createdAt
+      additionalProperties: false
+    BranchTurnPage:
+      type: object
+      properties:
+        anchor:
+          $ref: "#/components/schemas/Turn"
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Turn"
+        nextAfterSequence:
+          type: integer
+          minimum: 0
+          format: int64
+        hasMore:
+          type: boolean
+      required:
+        - anchor
+        - items
+        - nextAfterSequence
+        - hasMore
+      additionalProperties: false
+    RetroactivePreviewInput:
+      type: object
+      properties:
+        anchorTurnId:
+          type: string
+          format: uuid
+        title:
+          type: string
+          minLength: 1
+          pattern: "\\S"
+        turnIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+          minItems: 1
+          uniqueItems: true
+      required:
+        - anchorTurnId
+        - title
+        - turnIds
+      additionalProperties: false
+    RetroactiveSelection:
+      type: object
+      properties:
+        anchorTurnId:
+          type: string
+          format: uuid
+        title:
+          type: string
+          minLength: 1
+          pattern: "\\S"
+        turnIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+          minItems: 1
+          uniqueItems: true
+        fingerprint:
+          type: string
+          pattern: "^[0-9a-f]{64}$"
+      required:
+        - anchorTurnId
+        - title
+        - turnIds
+        - fingerprint
+      additionalProperties: false
+    TurnSelectionInput:
+      type: object
+      properties:
+        turnIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+          minItems: 1
+          uniqueItems: true
+      required:
+        - turnIds
+      additionalProperties: false
+    SelectionResult:
+      type: object
+      properties:
+        id:
+          anyOf:
+            - type: string
+              format: uuid
+            - type: "null"
+        knowledgeItemIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+      required:
+        - knowledgeItemIds
+      additionalProperties: false
+    CondenseInput:
+      oneOf:
+        - type: object
+          properties:
+            mode:
+              type: string
+              enum:
+                - ALL
+          required:
+            - mode
+          additionalProperties: false
+        - type: object
+          properties:
+            mode:
+              type: string
+              enum:
+                - CHERRY_PICK
+            turnIds:
+              type: array
+              items:
+                type: string
+                format: uuid
+              minItems: 1
+              uniqueItems: true
+          required:
+            - mode
+            - turnIds
+          additionalProperties: false
+    CondenseConfirmInput:
+      type: object
+      properties:
+        content:
+          type: string
+          minLength: 1
+          pattern: "\\S"
+      additionalProperties: false
+    KnowledgeItemResult:
+      type: object
+      properties:
+        knowledgeItemId:
+          type: string
+          format: uuid
+      required:
+        - knowledgeItemId
+      additionalProperties: false
+    WorkspaceJobAccepted:
+      type: object
+      properties:
+        jobId:
+          type: string
+          format: uuid
+      required:
+        - jobId
+      additionalProperties: false
+    ChapterCreateInput:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+          pattern: "\\S"
+        startSequenceNo:
+          type: integer
+          minimum: 1
+          format: int64
+        endSequenceNo:
+          type: integer
+          minimum: 1
+          format: int64
+      required:
+        - title
+        - startSequenceNo
+        - endSequenceNo
+      additionalProperties: false
+    ChapterEditInput:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+          pattern: "\\S"
+        startSequenceNo:
+          type: integer
+          minimum: 1
+          format: int64
+        endSequenceNo:
+          type: integer
+          minimum: 1
+          format: int64
+        splitAtSequenceNo:
+          type: integer
+          minimum: 1
+          format: int64
+        splitTitle:
+          type: string
+          minLength: 1
+          pattern: "\\S"
+        mergeWithChapterId:
+          type: string
+          format: uuid
+        expectedRevision:
+          type: integer
+          minimum: 1
+          format: int64
+      additionalProperties: false
+      minProperties: 1
+    ChapterView:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        mainStageId:
+          type: string
+          format: uuid
+        title:
+          type: string
+        displayOrder:
+          type: integer
+          minimum: 1
+          format: int64
+        startSequenceNo:
+          anyOf:
+            - type: integer
+              minimum: 1
+              format: int64
+            - type: "null"
+        endSequenceNo:
+          anyOf:
+            - type: integer
+              minimum: 1
+              format: int64
+            - type: "null"
+        sourceRevision:
+          type: integer
+          minimum: 1
+          format: int64
+      required:
+        - id
+        - mainStageId
+        - title
+        - displayOrder
+        - startSequenceNo
+        - endSequenceNo
+        - sourceRevision
+      additionalProperties: false
+    ChapterSummaryApproval:
+      type: object
+      properties:
+        text:
+          type: string
+          minLength: 1
+          pattern: "\\S"
+      additionalProperties: false
+    ChapterSummaryView:
+      type: object
+      properties:
+        summaryId:
+          type: string
+          format: uuid
+        approvalStatus:
+          type: string
+          enum:
+            - USER_APPROVED
+            - USER_EDITED
+        text:
+          type: string
+      required:
+        - summaryId
+        - approvalStatus
+        - text
+      additionalProperties: false
+    WorkspaceJobView:
+      type: object
+      properties:
+        jobId:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+            - PENDING
+            - PROCESSING
+            - REVIEW_REQUIRED
+            - COMPLETED
+            - FAILED
+            - CANCELLED
+        taskType:
+          type: string
+          enum:
+            - SUB_BRANCH_CHERRY_PICK_CONDENSE
+            - SUB_BRANCH_CONDENSE_ALL
+            - CHAPTER_TOPIC_DETECTION
+            - CHAPTER_SUMMARY_GENERATION
+        turnIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+        draft:
+          anyOf:
+            - type: string
+            - type: "null"
+        suggestions:
+          anyOf:
+            - type: array
+              items:
+                $ref: "#/components/schemas/ChapterCreateInput"
+            - type: "null"
+        summaryId:
+          anyOf:
+            - type: string
+              format: uuid
+            - type: "null"
+        knowledgeItemId:
+          anyOf:
+            - type: string
+              format: uuid
+            - type: "null"
+        errorCode:
+          anyOf:
+            - type: string
+            - type: "null"
+      required:
+        - jobId
+        - status
+        - taskType
+        - turnIds
       additionalProperties: false
 x-sources:
   - pageId: "1704081"

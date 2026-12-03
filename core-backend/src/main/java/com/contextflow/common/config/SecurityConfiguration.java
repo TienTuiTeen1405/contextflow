@@ -62,15 +62,15 @@ public class SecurityConfiguration {
                                     "/v3/api-docs/**")
                             .permitAll();
                     if (localDemo) {
-                        auth.requestMatchers(HttpMethod.GET,
+                        auth.requestMatchers(
+                                        HttpMethod.GET,
                                         "/api/v1/projects/*/conversations/*/sub-branches/*/turns",
                                         "/api/v1/projects/*/conversations/*/stages/*/turns",
                                         "/api/v1/projects/*/conversations/*/jobs/*",
-                                        "/api/v1/projects/*/conversations/*/sub-branches/*/condense/*",
-                                        "/api/v1/projects/*/conversations/*/main-reference-candidates",
-                                        "/api/v1/projects/*/sources/*/*")
+                                        "/api/v1/projects/*/conversations/*/sub-branches/*/condense/*")
                                 .authenticated();
-                        auth.requestMatchers(HttpMethod.POST,
+                        auth.requestMatchers(
+                                        HttpMethod.POST,
                                         "/api/v1/projects/*/conversations/*/stages/*/rollover",
                                         "/api/v1/projects/*/conversations/*/stages/*/macro-fork",
                                         "/api/v1/projects/*/conversations/*/stages/*/sub-branches",
@@ -81,17 +81,19 @@ public class SecurityConfiguration {
                                         "/api/v1/projects/*/conversations/*/sub-branches/*/condense/*/confirm",
                                         "/api/v1/projects/*/conversations/*/stages/*/chapters",
                                         "/api/v1/projects/*/conversations/*/stages/*/chapters/detect-topics",
-                                        "/api/v1/projects/*/conversations/*/stages/*/chapters/*/summaries/generate",
-                                        "/api/v1/projects/*/quotes/*/promote")
+                                        "/api/v1/projects/*/conversations/*/stages/*/chapters/*/summaries/generate")
                                 .authenticated();
-                        auth.requestMatchers(HttpMethod.PUT,
+                        auth.requestMatchers(
+                                        HttpMethod.PUT,
                                         "/api/v1/projects/*/conversations/*/stages/*/chapters/*/summaries/*/approve")
                                 .authenticated();
-                        auth.requestMatchers(HttpMethod.PATCH,
+                        auth.requestMatchers(
+                                        HttpMethod.PATCH,
                                         "/api/v1/projects/*/conversations/*/sub-branches/*",
                                         "/api/v1/projects/*/conversations/*/stages/*/chapters/*")
                                 .authenticated();
-                        auth.requestMatchers(HttpMethod.DELETE,
+                        auth.requestMatchers(
+                                        HttpMethod.DELETE,
                                         "/api/v1/projects/*/conversations/*/sub-branches/*",
                                         "/api/v1/projects/*/conversations/*/sub-branches/*/turns/*")
                                 .authenticated();
@@ -112,6 +114,10 @@ public class SecurityConfiguration {
                                         "/api/v1/projects/*/sot-decisions",
                                         "/api/v1/projects/*/knowledge-items",
                                         "/api/v1/projects/*/knowledge-items/*",
+                                        "/api/v1/projects/*/context-box",
+                                        "/api/v1/projects/*/search",
+                                        "/api/v1/projects/*/conversations/*/main-reference-candidates",
+                                        "/api/v1/projects/*/sources/*/*",
                                         "/api/v1/ai/requests/*",
                                         "/api/v1/ai/requests/*/events")
                                 .authenticated();

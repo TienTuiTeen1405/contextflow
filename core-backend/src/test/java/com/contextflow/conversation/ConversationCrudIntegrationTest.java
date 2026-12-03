@@ -352,17 +352,24 @@ class ConversationCrudIntegrationTest {
     void archivePreservesTitleAndRestoreRequiresAnActiveProject() throws Exception {
         UUID projectId = insertProject(DEMO_USER, "ACTIVE");
         UUID conversationId = insertConversation(projectId, "Original", "ACTIVE", at("2026-01-01"));
-        mockMvc.perform(patch(CONVERSATION_URL, projectId, conversationId)
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"ARCHIVED\"}"))
+        mockMvc.perform(
+                        patch(CONVERSATION_URL, projectId, conversationId)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"status\":\"ARCHIVED\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.title").value("Original"))
                 .andExpect(jsonPath("$.status").value("ARCHIVED"));
-        var restore = patch(CONVERSATION_URL, projectId, conversationId)
-                .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"ACTIVE\"}");
-        jdbcTemplate.update("UPDATE contextflow.projects SET status = 'ARCHIVED' WHERE id = ?", projectId);
+        var restore =
+                patch(CONVERSATION_URL, projectId, conversationId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"ACTIVE\"}");
+        jdbcTemplate.update(
+                "UPDATE contextflow.projects SET status = 'ARCHIVED' WHERE id = ?", projectId);
         expectError(restore, 409, "CHAT_SCOPE_LOCKED");
-        jdbcTemplate.update("UPDATE contextflow.projects SET status = 'ACTIVE' WHERE id = ?", projectId);
-        mockMvc.perform(restore).andExpect(status().isOk())
+        jdbcTemplate.update(
+                "UPDATE contextflow.projects SET status = 'ACTIVE' WHERE id = ?", projectId);
+        mockMvc.perform(restore)
+                .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("ACTIVE"));
     }
 

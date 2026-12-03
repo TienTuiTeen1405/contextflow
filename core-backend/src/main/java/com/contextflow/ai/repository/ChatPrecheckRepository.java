@@ -23,9 +23,13 @@ public class ChatPrecheckRepository {
     private final JdbcTemplate jdbcTemplate;
     private final ObjectMapper objectMapper;
 
-    /** Count the entire active epoch, including opaque provider signatures and historical quote snapshots. */
+    /**
+     * Count the entire active epoch, including opaque provider signatures and historical quote
+     * snapshots.
+     */
     public long continuityBytes(UUID projectId, UUID epochId) {
-        return jdbcTemplate.queryForObject("""
+        return jdbcTemplate.queryForObject(
+                """
                 SELECT COALESCE(SUM(octet_length(e.native_output_steps::text)::bigint
                     + COALESCE((SELECT sum(octet_length(b->>'text')) FROM jsonb_array_elements(t.user_content_blocks) b WHERE b->>'type'='TEXT'),0)
                     + COALESCE((SELECT sum(octet_length(q.snapshot_text)) FROM contextflow.turn_quote_references q WHERE q.turn_id=t.id),0)
@@ -33,15 +37,24 @@ public class ChatPrecheckRepository {
                 FROM contextflow.continuity_turn_entries e JOIN contextflow.turns t
                   ON t.project_id=e.project_id AND t.id=e.turn_id
                 WHERE e.project_id=? AND e.epoch_id=?
-                """,Long.class,projectId,epochId);
+                """,
+                Long.class,
+                projectId,
+                epochId);
     }
 
     /** Held through request acceptance, so lifecycle mutations see all accepted chats. */
     public boolean lockConversationForChat(UUID projectId, UUID conversationId) {
-        return !jdbcTemplate.queryForList("""
-                SELECT id FROM contextflow.conversations
-                WHERE project_id = ? AND id = ? FOR SHARE
-                """, UUID.class, projectId, conversationId).isEmpty();
+        return !jdbcTemplate
+                .queryForList(
+                        """
+                        SELECT id FROM contextflow.conversations
+                        WHERE project_id = ? AND id = ? FOR SHARE
+                        """,
+                        UUID.class,
+                        projectId,
+                        conversationId)
+                .isEmpty();
     }
 
     public Optional<Long> findEffectiveUserMonthlyLimit(UUID userId) {

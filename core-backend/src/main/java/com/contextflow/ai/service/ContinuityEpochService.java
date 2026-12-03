@@ -65,8 +65,11 @@ public class ContinuityEpochService {
     }
 
     @Transactional
-    public ContinuityEpochRecord replaceEpoch(UUID projectId, UUID conversationId, UUID stageId, UUID branchId, String reason) {
-        repository.findActiveForUpdate(stageId, branchId).ifPresent(old -> repository.invalidateEpoch(old.getId(), reason));
+    public ContinuityEpochRecord replaceEpoch(
+            UUID projectId, UUID conversationId, UUID stageId, UUID branchId, String reason) {
+        repository
+                .findActiveForUpdate(stageId, branchId)
+                .ifPresent(old -> repository.invalidateEpoch(old.getId(), reason));
         return ensureActiveEpoch(projectId, conversationId, stageId, branchId);
     }
 

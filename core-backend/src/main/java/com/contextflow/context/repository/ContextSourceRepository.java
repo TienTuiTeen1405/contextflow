@@ -437,8 +437,10 @@ public class ContextSourceRepository {
                             stage.getId(),
                             subBranchId,
                             bootstrap ? 5 : 8);
-            int inherited = bootstrap
-                    ? Math.min(anchorWindow.size(), 6 - branchTurns.size()) : anchorWindow.size();
+            int inherited =
+                    bootstrap
+                            ? Math.min(anchorWindow.size(), 6 - branchTurns.size())
+                            : anchorWindow.size();
             results.addAll(anchorWindow.subList(0, inherited).reversed());
             Set<UUID> seen = new HashSet<>();
             results.forEach(item -> seen.add(item.getTurnId()));

@@ -2,8 +2,8 @@ package com.contextflow.ai;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -276,26 +276,49 @@ class ChatRequestAcceptanceIntegrationTest {
         CountDownLatch start = new CountDownLatch(1);
         try (var pool = Executors.newFixedThreadPool(2)) {
             var chat = pool.submit(() -> postSynchronized("archive-race", payload, ready, start));
-            var archive = pool.submit(() -> {
-                ready.countDown();
-                start.await(5, TimeUnit.SECONDS);
-                return mvc.perform(patch("/api/v1/projects/{projectId}/conversations/{conversationId}", projectId, convId)
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"ARCHIVED\"}")).andReturn();
-            });
+            var archive =
+                    pool.submit(() -> {
+                        ready.countDown();
+                        start.await(5, TimeUnit.SECONDS);
+                        return mvc.perform(
+                                        patch(
+                                                        "/api/v1/projects/{projectId}/conversations/{conversationId}",
+                                                        projectId,
+                                                        convId)
+                                                .contentType(MediaType.APPLICATION_JSON)
+                                                .content("{\"status\":\"ARCHIVED\"}"))
+                                .andReturn();
+                    });
             assertThat(ready.await(5, TimeUnit.SECONDS)).isTrue();
             start.countDown();
             var chatResponse = chat.get(15, TimeUnit.SECONDS).getResponse();
             var archiveResponse = archive.get(15, TimeUnit.SECONDS).getResponse();
-            String state = jdbc.queryForObject("SELECT status FROM contextflow.conversations WHERE id = ?", String.class, convId);
-            Integer requests = jdbc.queryForObject("SELECT count(*) FROM contextflow.ai_requests WHERE conversation_id = ?", Integer.class, convId);
+            String state =
+                    jdbc.queryForObject(
+                            "SELECT status FROM contextflow.conversations WHERE id = ?",
+                            String.class,
+                            convId);
+            Integer requests =
+                    jdbc.queryForObject(
+                            "SELECT count(*) FROM contextflow.ai_requests WHERE conversation_id = ?",
+                            Integer.class,
+                            convId);
             if (chatResponse.getStatus() == 202) {
                 assertEquals(409, archiveResponse.getStatus());
-                assertEquals("CHAT_REQUEST_IN_PROGRESS", json.readTree(archiveResponse.getContentAsString()).at("/error/code").asText());
+                assertEquals(
+                        "CHAT_REQUEST_IN_PROGRESS",
+                        json.readTree(archiveResponse.getContentAsString())
+                                .at("/error/code")
+                                .asText());
                 assertEquals("ACTIVE", state);
                 assertEquals(1, requests);
             } else {
                 assertEquals(409, chatResponse.getStatus());
-                assertEquals("CHAT_SCOPE_LOCKED", json.readTree(chatResponse.getContentAsString()).at("/error/code").asText());
+                assertEquals(
+                        "CHAT_SCOPE_LOCKED",
+                        json.readTree(chatResponse.getContentAsString())
+                                .at("/error/code")
+                                .asText());
                 assertEquals(200, archiveResponse.getStatus());
                 assertEquals("ARCHIVED", state);
                 assertEquals(0, requests);

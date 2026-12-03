@@ -110,7 +110,8 @@ public class ChatPrecheckService {
                     ErrorCode.CHAT_SCOPE_LOCKED, "Project is read-only and cannot accept chat.");
         }
 
-        if (!precheckRepository.lockConversationForChat(request.getProjectId(), request.getConversationId())) {
+        if (!precheckRepository.lockConversationForChat(
+                request.getProjectId(), request.getConversationId())) {
             throw ApiProblem.missing();
         }
         StageScopeRecord stage =
@@ -124,7 +125,8 @@ public class ChatPrecheckService {
 
         if (!"ACTIVE".equals(stage.getConversationStatus())
                 || !("ACTIVE".equals(stage.getStageStatus())
-                        || (request.getSubBranchId() != null && "LOCKED_READONLY".equals(stage.getStageStatus())))
+                        || (request.getSubBranchId() != null
+                                && "LOCKED_READONLY".equals(stage.getStageStatus())))
                 || (request.getSubBranchId() != null
                         && !"ACTIVE".equals(stage.getSubBranchStatus()))) {
             throw new ApiProblem(
@@ -371,7 +373,8 @@ public class ChatPrecheckService {
         long bytes = precheckRepository.continuityBytes(epoch.getProjectId(), epoch.getId());
         if (tokenEstimator.estimateTokensForBytes(bytes) > softCap) {
             if (epoch.getSubBranchId() != null) {
-                throw new ApiProblem(ErrorCode.BRANCH_CONTEXT_LIMIT, "Start a new branch from Main.");
+                throw new ApiProblem(
+                        ErrorCode.BRANCH_CONTEXT_LIMIT, "Start a new branch from Main.");
             }
             throw new ApiProblem(ErrorCode.STAGE_CONTEXT_LIMIT, "Start a new Main stage.");
         }

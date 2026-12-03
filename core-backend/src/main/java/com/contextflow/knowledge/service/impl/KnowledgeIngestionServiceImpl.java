@@ -31,7 +31,8 @@ public class KnowledgeIngestionServiceImpl implements KnowledgeIngestionService 
     @Override
     @Transactional
     public KnowledgeIngestionResult ingestIfStillOnMain(TurnIngestionRequest request) {
-        if (!repository.lockLiveMainTurn(request.getProjectId(), request.getMainStageId(), request.getTurnId())) {
+        if (!repository.lockLiveMainTurn(
+                request.getProjectId(), request.getMainStageId(), request.getTurnId())) {
             return KnowledgeIngestionResult.builder().skipped(true).build();
         }
         return ingestCommittedMainTurn(request);

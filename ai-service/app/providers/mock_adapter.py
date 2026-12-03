@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Literal
 
-from pydantic import BaseModel, SecretStr
+from pydantic import BaseModel, JsonValue, SecretStr
 
 from app.prompt_builder import BuiltPrompt, build_prompt, get_current_built_prompt
 from app.providers.base import AdapterStatus
@@ -315,15 +315,21 @@ class MockProviderAdapter:
         text = f"[MOCK] ContextFlow generate — {_format_context_summary(resolved_prompt)}"
         usage_status: UsageStatus = "PARTIAL" if scenario == "MOCK_PARTIAL_USAGE" else "UNAVAILABLE"
         usage = partial_usage() if scenario == "MOCK_PARTIAL_USAGE" else unavailable_usage()
-        parsed = {"summary": text} if request.response_schema is not None else None
+        schema = request.response_schema
+        properties = schema.get("properties") if schema is not None else None
+        parsed: dict[str, JsonValue] | None = {"summary": text} if schema is not None else None
         if (
             request.task_type == "CHAPTER_TOPIC_DETECTION"
-            and request.response_schema is not None
-            and "chapters" in request.response_schema.get("properties", {})
+            and isinstance(properties, dict)
+            and "chapters" in properties
         ):
             parsed = {
                 "chapters": [
-                    {"title": "Discussion", "first": 1, "last": len(request.prompt.knowledge_and_evidence.history)}
+                    {
+                        "title": "Discussion",
+                        "first": 1,
+                        "last": len(request.prompt.knowledge_and_evidence.history),
+                    }
                 ]
             }
         return GenerateResult(

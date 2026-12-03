@@ -505,6 +505,74 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/projects/{projectId}/context-box": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List navigation items in a Project Context Box */
+    get: operations["listContextBoxItems"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/projects/{projectId}/search": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Command Palette keyword search across active entities in a Project */
+    get: operations["searchProjectWorkspace"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/projects/{projectId}/conversations/{convId}/main-reference-candidates": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List available Main Stages, Chapters, and Main Turns for @Main reference selection */
+    get: operations["listMainReferenceCandidates"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/projects/{projectId}/sources/{sourceKind}/{sourceId}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Load verbatim source content and revision for Dual-Pane and Quote creation */
+    get: operations["getDualPaneSource"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/projects/{projectId}/conversations/{conversationId}/stages/{stageId}/turns": {
     parameters: {
       query?: never;
@@ -829,214 +897,10 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/api/v1/projects/{projectId}/conversations/{conversationId}/main-reference-candidates": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /** List available Main references in this conversation */
-    get: operations["listMainReferenceCandidates"];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/api/v1/projects/{projectId}/sources/{sourceKind}/{sourceId}": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /** Read canonical source text and revision for the dual-pane view */
-    get: operations["getQuoteSource"];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/api/v1/projects/{projectId}/quotes/{quoteRefId}/promote": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /** Save a retained quote snapshot to project knowledge */
-    post: operations["promoteSavedQuote"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
   schemas: {
-    StageCreateInput: {
-      title?: string;
-    };
-    SubBranchCreateInput: {
-      /** Format: uuid */
-      anchorTurnId: string;
-      title: string;
-    };
-    SubBranchView: {
-      /** Format: uuid */
-      id: string;
-      /** Format: uuid */
-      mainStageId: string;
-      /** Format: uuid */
-      anchorTurnId: string;
-      title: string;
-      status: components["schemas"]["ConversationStatus"];
-      /** Format: date-time */
-      createdAt: string;
-    };
-    BranchTurnPage: {
-      anchor: components["schemas"]["Turn"];
-      items: components["schemas"]["Turn"][];
-      /** Format: int64 */
-      nextAfterSequence: number;
-      hasMore: boolean;
-    };
-    RetroactivePreviewInput: {
-      /** Format: uuid */
-      anchorTurnId: string;
-      title: string;
-      turnIds: string[];
-    };
-    RetroactiveSelection: {
-      /** Format: uuid */
-      anchorTurnId: string;
-      title: string;
-      turnIds: string[];
-      fingerprint: string;
-    };
-    TurnSelectionInput: {
-      turnIds: string[];
-    };
-    SelectionResult: {
-      id?: string | null;
-      knowledgeItemIds: string[];
-    };
-    CondenseInput:
-      | {
-          /** @enum {string} */
-          mode: "ALL";
-        }
-      | {
-          /** @enum {string} */
-          mode: "CHERRY_PICK";
-          turnIds: string[];
-        };
-    CondenseConfirmInput: {
-      content?: string;
-    };
-    KnowledgeItemResult: {
-      /** Format: uuid */
-      knowledgeItemId: string;
-    };
-    WorkspaceJobAccepted: {
-      /** Format: uuid */
-      jobId: string;
-    };
-    ChapterCreateInput: {
-      title: string;
-      /** Format: int64 */
-      startSequenceNo: number;
-      /** Format: int64 */
-      endSequenceNo: number;
-    };
-    ChapterEditInput: {
-      title?: string;
-      /** Format: int64 */
-      startSequenceNo?: number;
-      /** Format: int64 */
-      endSequenceNo?: number;
-      /** Format: int64 */
-      splitAtSequenceNo?: number;
-      splitTitle?: string;
-      /** Format: uuid */
-      mergeWithChapterId?: string;
-      /** Format: int64 */
-      expectedRevision?: number;
-    };
-    ChapterView: {
-      /** Format: uuid */
-      id: string;
-      /** Format: uuid */
-      mainStageId: string;
-      title: string;
-      /** Format: int64 */
-      displayOrder: number;
-      startSequenceNo: number | null;
-      endSequenceNo: number | null;
-      /** Format: int64 */
-      sourceRevision: number;
-    };
-    ChapterSummaryApproval: {
-      text?: string;
-    };
-    ChapterSummaryView: {
-      /** Format: uuid */
-      summaryId: string;
-      /** @enum {string} */
-      approvalStatus: "USER_APPROVED" | "USER_EDITED";
-      text: string;
-    };
-    MainReferenceCandidate: {
-      /** @enum {string} */
-      granularity: "STAGE" | "CHAPTER" | "TURN";
-      /** Format: uuid */
-      targetStageId: string;
-      targetChapterId?: string | null;
-      targetTurnId?: string | null;
-      displayLabel: string;
-    };
-    QuoteSourceView: {
-      sourceKind: components["schemas"]["QuoteSourceKind"];
-      /** Format: uuid */
-      sourceId: string;
-      sourceRevision: string;
-      text: string;
-      linkStatus: components["schemas"]["LinkStatus"];
-    };
-    WorkspaceJobView: {
-      /** Format: uuid */
-      jobId: string;
-      /** @enum {string} */
-      status:
-        | "PENDING"
-        | "PROCESSING"
-        | "REVIEW_REQUIRED"
-        | "COMPLETED"
-        | "FAILED"
-        | "CANCELLED";
-      /** @enum {string} */
-      taskType:
-        | "SUB_BRANCH_CHERRY_PICK_CONDENSE"
-        | "SUB_BRANCH_CONDENSE_ALL"
-        | "CHAPTER_TOPIC_DETECTION"
-        | "CHAPTER_SUMMARY_GENERATION";
-      turnIds: string[];
-      draft?: string | null;
-      suggestions?: components["schemas"]["ChapterCreateInput"][] | null;
-      summaryId?: string | null;
-      knowledgeItemId?: string | null;
-      errorCode?: string | null;
-    };
     /** @enum {string} */
     RequestState:
       | "ACCEPTED"
@@ -1264,6 +1128,7 @@ export interface components {
       sourceRevision: number;
       userContentBlocks: components["schemas"]["ContentBlock"][];
       quotes: components["schemas"]["QuoteSaved"][];
+      subBranchCount: number;
       mainReferences: components["schemas"]["MainReference"][];
       assistantText: string;
       /** Format: date-time */
@@ -1915,6 +1780,262 @@ export interface components {
       userConfirmed: boolean;
       title?: string | null;
     };
+    /** @enum {string} */
+    ContextBoxTargetKind: "MAIN_STAGE" | "CHAPTER" | "TURN" | "SUB_BRANCH";
+    ContextBoxItemView: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      projectId: string;
+      /** Format: uuid */
+      conversationId?: string | null;
+      targetKind: components["schemas"]["ContextBoxTargetKind"];
+      /** Format: uuid */
+      targetId: string;
+      summarySnippet?: string | null;
+      linkStatus: components["schemas"]["KnowledgeSourceLinkStatus"];
+      /** Format: uuid */
+      tombstoneId?: string | null;
+      tombstoneLabel?: string | null;
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: date-time */
+      updatedAt: string;
+    };
+    ContextBoxListView: {
+      items: components["schemas"]["ContextBoxItemView"][];
+    };
+    /** @enum {string} */
+    ProjectSearchType: "TURN" | "KB_ITEM" | "SOT_RECORD" | "CHAPTER";
+    ProjectSearchHitView: {
+      type: components["schemas"]["ProjectSearchType"];
+      sourceKind?: components["schemas"]["QuoteSourceKind"] | null;
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      conversationId?: string | null;
+      /** Format: uuid */
+      mainStageId?: string | null;
+      /** Format: uuid */
+      subBranchId?: string | null;
+      title?: string | null;
+      snippet: string;
+      sourceRevision: string;
+      /** Format: date-time */
+      updatedAt: string;
+    };
+    ProjectSearchView: {
+      query: string;
+      items: components["schemas"]["ProjectSearchHitView"][];
+    };
+    MainReferenceChapterCandidateView: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      mainStageId: string;
+      title: string;
+      /** Format: int32 */
+      displayOrder: number;
+      /** Format: int64 */
+      startSequenceNo?: number | null;
+      /** Format: int64 */
+      endSequenceNo?: number | null;
+      sourceRevision: string;
+    };
+    MainReferenceTurnCandidateView: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      mainStageId: string;
+      /** Format: uuid */
+      chapterId?: string | null;
+      /** Format: int64 */
+      sequenceNo: number;
+      sourceRevision: string;
+      previewSnippet: string;
+      /** Format: date-time */
+      createdAt: string;
+    };
+    MainReferenceStageCandidateView: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      parentStageId?: string | null;
+      /** Format: int32 */
+      stageOrder: number;
+      title: string;
+      /** @enum {string} */
+      status: "ACTIVE" | "LOCKED_READONLY";
+      chapters: components["schemas"]["MainReferenceChapterCandidateView"][];
+      turns: components["schemas"]["MainReferenceTurnCandidateView"][];
+    };
+    MainReferenceCandidatesView: {
+      /** Format: uuid */
+      projectId: string;
+      /** Format: uuid */
+      conversationId: string;
+      stages: components["schemas"]["MainReferenceStageCandidateView"][];
+    };
+    DualPaneSourceView: {
+      sourceKind: components["schemas"]["QuoteSourceKind"];
+      /** Format: uuid */
+      sourceId: string;
+      /** Format: uuid */
+      projectId: string;
+      /** Format: uuid */
+      conversationId?: string | null;
+      /** Format: uuid */
+      mainStageId?: string | null;
+      /** Format: uuid */
+      subBranchId?: string | null;
+      /** Format: uuid */
+      chapterId?: string | null;
+      title?: string | null;
+      content: string;
+      sourceRevision: string;
+      /** @enum {string} */
+      availabilityStatus: "AVAILABLE";
+      recordStatus?: string | null;
+      sourceLinkStatus: components["schemas"]["KnowledgeSourceLinkStatus"];
+      /** Format: date-time */
+      updatedAt: string;
+    };
+    StageCreateInput: {
+      title?: string;
+    };
+    SubBranchCreateInput: {
+      /** Format: uuid */
+      anchorTurnId: string;
+      title: string;
+    };
+    SubBranchView: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      mainStageId: string;
+      /** Format: uuid */
+      anchorTurnId: string;
+      title: string;
+      status: components["schemas"]["ConversationStatus"];
+      /** Format: date-time */
+      createdAt: string;
+    };
+    BranchTurnPage: {
+      anchor: components["schemas"]["Turn"];
+      items: components["schemas"]["Turn"][];
+      /** Format: int64 */
+      nextAfterSequence: number;
+      hasMore: boolean;
+    };
+    RetroactivePreviewInput: {
+      /** Format: uuid */
+      anchorTurnId: string;
+      title: string;
+      turnIds: string[];
+    };
+    RetroactiveSelection: {
+      /** Format: uuid */
+      anchorTurnId: string;
+      title: string;
+      turnIds: string[];
+      fingerprint: string;
+    };
+    TurnSelectionInput: {
+      turnIds: string[];
+    };
+    SelectionResult: {
+      id?: string | null;
+      knowledgeItemIds: string[];
+    };
+    CondenseInput:
+      | {
+          /** @enum {string} */
+          mode: "ALL";
+        }
+      | {
+          /** @enum {string} */
+          mode: "CHERRY_PICK";
+          turnIds: string[];
+        };
+    CondenseConfirmInput: {
+      content?: string;
+    };
+    KnowledgeItemResult: {
+      /** Format: uuid */
+      knowledgeItemId: string;
+    };
+    WorkspaceJobAccepted: {
+      /** Format: uuid */
+      jobId: string;
+    };
+    ChapterCreateInput: {
+      title: string;
+      /** Format: int64 */
+      startSequenceNo: number;
+      /** Format: int64 */
+      endSequenceNo: number;
+    };
+    ChapterEditInput: {
+      title?: string;
+      /** Format: int64 */
+      startSequenceNo?: number;
+      /** Format: int64 */
+      endSequenceNo?: number;
+      /** Format: int64 */
+      splitAtSequenceNo?: number;
+      splitTitle?: string;
+      /** Format: uuid */
+      mergeWithChapterId?: string;
+      /** Format: int64 */
+      expectedRevision?: number;
+    };
+    ChapterView: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      mainStageId: string;
+      title: string;
+      /** Format: int64 */
+      displayOrder: number;
+      startSequenceNo: number | null;
+      endSequenceNo: number | null;
+      /** Format: int64 */
+      sourceRevision: number;
+    };
+    ChapterSummaryApproval: {
+      text?: string;
+    };
+    ChapterSummaryView: {
+      /** Format: uuid */
+      summaryId: string;
+      /** @enum {string} */
+      approvalStatus: "USER_APPROVED" | "USER_EDITED";
+      text: string;
+    };
+    WorkspaceJobView: {
+      /** Format: uuid */
+      jobId: string;
+      /** @enum {string} */
+      status:
+        | "PENDING"
+        | "PROCESSING"
+        | "REVIEW_REQUIRED"
+        | "COMPLETED"
+        | "FAILED"
+        | "CANCELLED";
+      /** @enum {string} */
+      taskType:
+        | "SUB_BRANCH_CHERRY_PICK_CONDENSE"
+        | "SUB_BRANCH_CONDENSE_ALL"
+        | "CHAPTER_TOPIC_DETECTION"
+        | "CHAPTER_SUMMARY_GENERATION";
+      turnIds: string[];
+      draft?: string | null;
+      suggestions?: components["schemas"]["ChapterCreateInput"][] | null;
+      summaryId?: string | null;
+      knowledgeItemId?: string | null;
+      errorCode?: string | null;
+    };
   };
   responses: {
     /** @description Normalized workspace error */
@@ -1936,9 +2057,6 @@ export interface components {
     jobId: string;
     chapterId: string;
     summaryId: string;
-    sourceKind: components["schemas"]["QuoteSourceKind"];
-    sourceId: string;
-    quoteRefId: string;
     idempotencyKey: string;
   };
   requestBodies: never;
@@ -5259,6 +5377,292 @@ export interface operations {
       };
     };
   };
+  listContextBoxItems: {
+    parameters: {
+      query?: {
+        conversationId?: string;
+      };
+      header?: never;
+      path: {
+        projectId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Context Box navigation items */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ContextBoxListView"];
+        };
+      };
+      /** @description Safe normalized API error */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Safe normalized API error */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Safe normalized API error */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Safe normalized API error */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Safe normalized API error */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  searchProjectWorkspace: {
+    parameters: {
+      query: {
+        q: string;
+        types?: components["schemas"]["ProjectSearchType"][];
+        limit?: number;
+      };
+      header?: never;
+      path: {
+        projectId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Matching active workspace hits */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ProjectSearchView"];
+        };
+      };
+      /** @description Safe normalized API error */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Safe normalized API error */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Safe normalized API error */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Safe normalized API error */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Safe normalized API error */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  listMainReferenceCandidates: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        projectId: string;
+        convId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Main reference candidates in conversation */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["MainReferenceCandidatesView"];
+        };
+      };
+      /** @description Safe normalized API error */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Safe normalized API error */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Safe normalized API error */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Safe normalized API error */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Safe normalized API error */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  getDualPaneSource: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        projectId: string;
+        sourceKind: components["schemas"]["QuoteSourceKind"];
+        sourceId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Verbatim Dual-Pane source content */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["DualPaneSourceView"];
+        };
+      };
+      /** @description Safe normalized API error */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Safe normalized API error */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Safe normalized API error */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Safe normalized API error */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Safe normalized API error */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Source deleted (410 SOURCE_DELETED with minimal tombstone metadata) */
+      410: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
   listConversationStageTurns: {
     parameters: {
       query?: {
@@ -5824,81 +6228,6 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["ChapterSummaryView"];
-        };
-      };
-      default: components["responses"]["WorkspaceError"];
-    };
-  };
-  listMainReferenceCandidates: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        projectId: components["parameters"]["projectId"];
-        conversationId: components["parameters"]["conversationId"];
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description OK */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["MainReferenceCandidate"][];
-        };
-      };
-      default: components["responses"]["WorkspaceError"];
-    };
-  };
-  getQuoteSource: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        projectId: components["parameters"]["projectId"];
-        sourceKind: components["parameters"]["sourceKind"];
-        sourceId: components["parameters"]["sourceId"];
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description OK */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["QuoteSourceView"];
-        };
-      };
-      default: components["responses"]["WorkspaceError"];
-    };
-  };
-  promoteSavedQuote: {
-    parameters: {
-      query?: never;
-      header: {
-        "Idempotency-Key": components["parameters"]["idempotencyKey"];
-      };
-      path: {
-        projectId: components["parameters"]["projectId"];
-        quoteRefId: components["parameters"]["quoteRefId"];
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Created */
-      201: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["KnowledgeItemResult"];
         };
       };
       default: components["responses"]["WorkspaceError"];

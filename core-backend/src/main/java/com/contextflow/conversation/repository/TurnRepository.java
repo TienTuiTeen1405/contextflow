@@ -14,6 +14,7 @@ public interface TurnRepository extends JpaRepository<Turn, UUID> {
 
     List<Turn> findByProjectIdAndSubBranchIdAndSequenceNoGreaterThanOrderBySequenceNoAsc(
             UUID projectId, UUID subBranchId, long sequenceNo, Pageable pageable);
+
     /** Committed Main-route Turns newer than {@code afterSequence}, oldest first. */
     @Query(
             """
