@@ -51,6 +51,7 @@ import {
   useCreateConversation,
   usePatchConversation,
 } from "../hooks/use-conversations";
+import { StageChatPanel } from "./stage-chat-panel";
 
 export interface ProjectWorkspaceScreenProps {
   projectId: string;
@@ -480,10 +481,13 @@ export function ProjectWorkspaceScreen({
             </CardHeader>
             <CardContent>
               {activeConversation && activeStage ? (
-                <EmptyState
-                  icon={<MessageSquareText size={22} />}
-                  title="Sẵn sàng tích hợp Chat Main SSE (FE-2)"
-                  description={`Đã xác định tuyến hội thoại (${activeConversation.id}) và Main Stage (${activeStage.id}). Luồng Turns, Composer + Idempotency-Key, fetch-SSE, Context Indicator và SoT/KB sẽ được gắn vào đây ở FE-2 & FE-3.`}
+                <StageChatPanel
+                  key={`${activeConversation.id}-${activeStage.id}`}
+                  userId={userId}
+                  projectId={projectId}
+                  conversationId={activeConversation.id}
+                  stageId={activeStage.id}
+                  stageStatus={activeStage.status}
                 />
               ) : (
                 <EmptyState
