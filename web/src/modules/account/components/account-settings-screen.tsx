@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { BarChart3, KeyRound } from "lucide-react";
+import { BarChart3 } from "lucide-react";
 import { EmptyState } from "@/components/feedback/empty-state";
 import {
   Card,
@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ROUTES, type AccountSettingsTab } from "@/lib/routes";
+import { CredentialPanel } from "./credential-panel";
 import { ProfileIntelligencePanel } from "./profile-intelligence-panel";
 
 export interface AccountSettingsScreenProps {
@@ -53,22 +54,7 @@ export function AccountSettingsScreen({
         </TabsContent>
 
         <TabsContent value="credentials">
-          <Card>
-            <CardHeader>
-              <CardTitle>User Credential (BYOK)</CardTitle>
-              <CardDescription>
-                Kết nối `/api/v1/me/credential` và
-                `/api/v1/me/privacy-acknowledgements`.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <EmptyState
-                icon={<KeyRound size={22} />}
-                title="Quản lý BYOK Credential"
-                description="Đang hoàn thiện ở commit tiếp theo của FE-1."
-              />
-            </CardContent>
-          </Card>
+          <CredentialPanel />
         </TabsContent>
 
         <TabsContent value="usage">
