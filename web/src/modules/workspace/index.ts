@@ -7,6 +7,7 @@ export {
   StageChatPanel,
   type StageChatPanelProps,
 } from "./components/stage-chat-panel";
+export { useChatStream } from "./hooks/use-chat-stream";
 export {
   useConversationOutline,
   useConversations,

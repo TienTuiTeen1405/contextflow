@@ -1,10 +1,19 @@
 "use client";
 
-import { AtSign, Bot, MessageSquareText, Quote, User } from "lucide-react";
+import { useState, type FormEvent, type KeyboardEvent } from "react";
+import {
+  AtSign,
+  Bot,
+  MessageSquareText,
+  Quote,
+  Send,
+  User,
+} from "lucide-react";
 import { AlertBanner, EmptyState, Skeleton } from "@/components/feedback";
-import { Badge } from "@/components/ui";
+import { Badge, Button, Textarea } from "@/components/ui";
 import { getApiErrorMessage } from "@/lib/api/client";
 import type { MainReference, QuoteSaved, Turn } from "../api/chat.api";
+import { useChatStream } from "../hooks/use-chat-stream";
 import { useContextIndicator, useStageTurns } from "../hooks/use-stage-turns";
 import { ContextIndicatorBar } from "./context-indicator-bar";
 
@@ -45,7 +54,6 @@ function TurnItem({ turn }: { turn: Turn }) {
         <span>{new Date(turn.createdAt).toLocaleString("vi-VN")}</span>
       </div>
 
-      {/* User message */}
       <div className="rounded-xl border border-primary/20 bg-primary/5 p-3">
         <div className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-primary">
           <User size={13} />
@@ -113,7 +121,6 @@ function TurnItem({ turn }: { turn: Turn }) {
         ) : null}
       </div>
 
-      {/* Assistant message */}
       <div className="rounded-xl border border-border bg-muted/20 p-3">
         <div className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-foreground">
           <Bot size={13} className="text-primary" />
@@ -134,6 +141,8 @@ export function StageChatPanel({
   stageId,
   stageStatus,
 }: StageChatPanelProps) {
+  const [draftText, setDraftText] = useState("");
+
   const {
     data: turnsPage,
     isLoading: turnsLoading,
@@ -146,7 +155,46 @@ export function StageChatPanel({
     error: indicatorError,
   } = useContextIndicator(userId, projectId, conversationId, stageId);
 
+  const { state: streamState, sendMessage } = useChatStream({
+    userId,
+    projectId,
+    conversationId,
+    stageId,
+  });
+
   const turns = turnsPage?.items ?? [];
+  const isBusy =
+    streamState.status === "submitting" || streamState.status === "streaming";
+  const isStageActive = stageStatus === "ACTIVE";
+  const completedTurnAlreadyInHistory = Boolean(
+    streamState.completedMeta?.turnId &&
+      turns.some((turn) => turn.id === streamState.completedMeta?.turnId),
+  );
+  const showPendingBubble =
+    streamState.status !== "idle" &&
+    Boolean(streamState.pendingUserText) &&
+    !(streamState.status === "completed" && completedTurnAlreadyInHistory);
+
+  const submitCurrentDraft = async () => {
+    const trimmed = draftText.trim();
+    if (!trimmed || isBusy || !isStageActive) return;
+    const accepted = await sendMessage(trimmed);
+    if (accepted) {
+      setDraftText("");
+    }
+  };
+
+  const handleSubmit = (event: FormEvent) => {
+    event.preventDefault();
+    void submitCurrentDraft();
+  };
+
+  const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
+      event.preventDefault();
+      void submitCurrentDraft();
+    }
+  };
 
   return (
     <div className="space-y-4">
@@ -156,7 +204,7 @@ export function StageChatPanel({
         error={indicatorError}
       />
 
-      {stageStatus !== "ACTIVE" ? (
+      {!isStageActive ? (
         <AlertBanner
           variant="warning"
           title="Stage hiện đang ở chế độ chỉ đọc"
@@ -175,11 +223,11 @@ export function StageChatPanel({
           title="Không thể tải lịch sử hội thoại"
           description={getApiErrorMessage(turnsError)}
         />
-      ) : turns.length === 0 ? (
+      ) : turns.length === 0 && !showPendingBubble ? (
         <EmptyState
           icon={<MessageSquareText size={22} />}
           title="Chưa có lượt trao đổi nào"
-          description="Main Stage đã sẵn sàng. Lịch sử các turn đã commit sẽ hiển thị tại đây."
+          description="Nhập câu hỏi bên dưới để bắt đầu trao đổi với ContextFlow AI trên Main Stage."
         />
       ) : (
         <div className="space-y-3">
@@ -194,6 +242,130 @@ export function StageChatPanel({
           ))}
         </div>
       )}
+
+      {showPendingBubble ? (
+        <div className="space-y-3 rounded-2xl border border-primary/30 bg-surface p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <Badge variant={isBusy ? "default" : "secondary"}>
+              {streamState.status === "submitting"
+                ? "Đang gửi yêu cầu..."
+                : streamState.status === "streaming"
+                  ? "AI đang trả lời (SSE)..."
+                  : streamState.status === "completed"
+                    ? "Đã hoàn tất"
+                    : streamState.status === "cancelled"
+                      ? "Đã hủy"
+                      : "Gặp lỗi"}
+            </Badge>
+            {streamState.startedMeta ? (
+              <span className="font-mono text-[11px] text-muted-foreground">
+                ~{streamState.startedMeta.estimatedInputTokens.toLocaleString("vi-VN")}{" "}
+                input tokens · {streamState.startedMeta.effectivePrivacyTier}
+              </span>
+            ) : null}
+          </div>
+
+          <div className="rounded-xl border border-primary/20 bg-primary/5 p-3">
+            <div className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-primary">
+              <User size={13} />
+              Bạn
+            </div>
+            <p className="whitespace-pre-wrap text-sm leading-relaxed text-foreground">
+              {streamState.pendingUserText}
+            </p>
+          </div>
+
+          <div className="rounded-xl border border-border bg-muted/20 p-3">
+            <div className="mb-1.5 flex items-center justify-between gap-2 text-xs font-semibold text-foreground">
+              <span className="inline-flex items-center gap-1.5">
+                <Bot size={13} className="text-primary" />
+                ContextFlow AI
+              </span>
+              {isBusy ? (
+                <span className="inline-block h-2 w-2 animate-pulse rounded-full bg-primary" />
+              ) : null}
+            </div>
+            <div className="whitespace-pre-wrap text-sm leading-relaxed text-foreground">
+              {streamState.streamingText || (
+                <span className="text-muted-foreground">
+                  Đang chờ phản hồi từ mô hình...
+                </span>
+              )}
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {streamState.completedMeta ? (
+        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-muted/20 px-3 py-2 text-xs text-muted-foreground">
+          <Badge variant="outline">{streamState.completedMeta.modelUsed}</Badge>
+          <Badge variant="secondary">
+            Tier: {streamState.completedMeta.effectivePrivacyTier}
+          </Badge>
+          <Badge
+            variant={
+              streamState.completedMeta.usageStatus === "AVAILABLE"
+                ? "success"
+                : streamState.completedMeta.usageStatus === "PARTIAL"
+                  ? "warning"
+                  : "secondary"
+            }
+          >
+            Usage: {streamState.completedMeta.usageStatus}
+          </Badge>
+          {streamState.completedMeta.usage.totalTokens !== null ? (
+            <span className="font-mono">
+              {streamState.completedMeta.usage.totalTokens.toLocaleString("vi-VN")}{" "}
+              tokens
+            </span>
+          ) : null}
+        </div>
+      ) : null}
+
+      {streamState.errorMessage ? (
+        <AlertBanner
+          variant="destructive"
+          title="Không thể hoàn tất yêu cầu chat"
+          description={streamState.errorMessage}
+        />
+      ) : null}
+
+      <form
+        onSubmit={handleSubmit}
+        className="space-y-2.5 rounded-2xl border border-border bg-surface p-3"
+      >
+        <Textarea
+          value={draftText}
+          onChange={(event) => setDraftText(event.target.value)}
+          onKeyDown={handleKeyDown}
+          rows={3}
+          placeholder={
+            isStageActive
+              ? "Nhập câu hỏi cho Main Stage... (Ctrl/Cmd + Enter để gửi)"
+              : "Stage không ở trạng thái ACTIVE."
+          }
+          disabled={!isStageActive || isBusy}
+        />
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-xs text-muted-foreground">
+            Nhấn <kbd className="rounded border px-1 font-mono">Ctrl</kbd>+
+            <kbd className="rounded border px-1 font-mono">Enter</kbd> để gửi
+            nhanh.
+          </span>
+          <Button
+            type="submit"
+            size="sm"
+            disabled={!isStageActive || isBusy || !draftText.trim()}
+          >
+            <Send size={14} />
+            {streamState.status === "submitting"
+              ? "Đang gửi..."
+              : streamState.status === "streaming"
+                ? "Đang stream..."
+                : "Gửi tin nhắn"}
+          </Button>
+        </div>
+      </form>
     </div>
   );
 }
