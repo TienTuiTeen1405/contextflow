@@ -1,2 +1,16 @@
-// Reserved for M3 modules: Source of Truth (SoT), Knowledge Base, Context Box, Search, and Dual-Pane.
-export {};
+export {
+  SotPanel,
+  type SotPanelProps,
+  type SotQuickKbOption,
+  type SotQuickTurnOption,
+} from "./components/sot-panel";
+export {
+  WorkspaceKnowledgePanel,
+  type WorkspaceKnowledgePanelProps,
+} from "./components/workspace-knowledge-panel";
+export {
+  useCreateSotDecision,
+  useRevokeSotDecision,
+  useSotDecisions,
+  useSupersedeSotDecision,
+} from "./hooks/use-sot";

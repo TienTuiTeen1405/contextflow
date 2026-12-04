@@ -40,6 +40,7 @@ import { getApiErrorMessage } from "@/lib/api/client";
 import { ROUTES } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 import { useCurrentUser } from "@/modules/account";
+import { WorkspaceKnowledgePanel } from "@/modules/knowledge";
 import { useProject } from "@/modules/project";
 import type {
   ConversationView,
@@ -51,6 +52,7 @@ import {
   useCreateConversation,
   usePatchConversation,
 } from "../hooks/use-conversations";
+import { useStageTurns } from "../hooks/use-stage-turns";
 import { StageChatPanel } from "./stage-chat-panel";
 
 export interface ProjectWorkspaceScreenProps {
@@ -191,6 +193,17 @@ export function ProjectWorkspaceScreen({
     stages[0] ??
     null;
 
+  const { data: stageTurnsPage } = useStageTurns(
+    user?.id,
+    projectId,
+    activeStage?.id,
+    { limit: 50 },
+  );
+  const stageTurnOptions = (stageTurnsPage?.items ?? []).map((turn) => ({
+    id: turn.id,
+    sequenceNo: turn.sequenceNo,
+  }));
+
   if (userLoading || projectLoading || conversationsLoading) {
     return (
       <div className="mx-auto max-w-7xl space-y-4 px-6 py-8">
@@ -216,7 +229,7 @@ export function ProjectWorkspaceScreen({
   }
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6 px-6 py-6">
+    <div className="mx-auto max-w-[1440px] space-y-6 px-6 py-6">
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border pb-4">
         <div className="space-y-1">
           <div className="flex items-center gap-2">
@@ -266,8 +279,8 @@ export function ProjectWorkspaceScreen({
         </div>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-12">
-        <div className="space-y-4 lg:col-span-4">
+      <div className="grid gap-6 xl:grid-cols-12">
+        <div className="space-y-4 xl:col-span-3">
           <Card>
             <CardHeader className="pb-3">
               <div className="flex items-center justify-between">
@@ -456,7 +469,7 @@ export function ProjectWorkspaceScreen({
           ) : null}
         </div>
 
-        <div className="lg:col-span-8">
+        <div className="xl:col-span-5">
           <Card className="h-full">
             <CardHeader>
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -498,6 +511,21 @@ export function ProjectWorkspaceScreen({
               )}
             </CardContent>
           </Card>
+        </div>
+
+        <div className="xl:col-span-4">
+          <WorkspaceKnowledgePanel
+            userId={userId}
+            projectId={projectId}
+            conversationId={activeConversation?.id}
+            stageTurns={stageTurnOptions}
+            onSelectStage={(convId, stageId) => {
+              if (convId) {
+                setSelectedConversationId(convId);
+              }
+              setSelectedStageId(stageId);
+            }}
+          />
         </div>
       </div>
 
