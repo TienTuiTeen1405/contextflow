@@ -1,21 +1,17 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { apiRequest } from "@/lib/api/client";
-import type { components } from "@/lib/api/generated/public";
 import { queryKeys } from "@/lib/api/query-keys";
 import { useWorkspaceUi } from "@/store/workspace-ui.store";
+import { getMe, type UserProfile } from "../api/account.api";
 
-export type UserProfile = components["schemas"]["UserProfile"];
+export type { UserProfile };
 
 export function useCurrentUser() {
   const setAuthMode = useWorkspaceUi((state) => state.setAuthMode);
 
   return useQuery({
     queryKey: queryKeys.me(),
-    queryFn: () =>
-      apiRequest<UserProfile>("/api/v1/me", {
-        onAuthMode: (mode) => setAuthMode(mode),
-      }),
+    queryFn: () => getMe((mode) => setAuthMode(mode)),
   });
 }
