@@ -1,0 +1,130 @@
+package com.contextflow.ai.client;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.contextflow.ai.service.WorkspaceGenerationWorker;
+import com.contextflow.credential.crypto.EnvelopeCryptoService;
+import com.contextflow.identity.demo.LocalDemoIdentity;
+import com.contextflow.support.Pg16TestFixtures;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.util.Base64;
+import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.TestConstructor;
+import org.springframework.test.web.servlet.MockMvc;
+import org.testcontainers.containers.GenericContainer;
+import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.containers.wait.strategy.Wait;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+import org.testcontainers.utility.DockerImageName;
+
+@Tag("live-smoke")
+@EnabledIfEnvironmentVariable(named = "AI_SERVICE_MOCK", matches = "true")
+@SpringBootTest(
+        properties = {
+            "CF_LOCAL_ENV_IMPORT=optional:classpath:/test-no-local-env.properties",
+            "contextflow.ai.worker.scheduling-enabled=false",
+            "contextflow.knowledge.outbox.scheduling-enabled=false"
+        })
+@AutoConfigureMockMvc
+@ActiveProfiles("local-demo")
+@Testcontainers
+@TestConstructor(autowireMode = TestConstructor.AutowireMode.ALL)
+@RequiredArgsConstructor
+class ChapterTopicLiveSmokeTest {
+    private static final String TOKEN = "local-chapter-smoke-service-token";
+
+    @Container
+    static final GenericContainer<?> ai =
+            new GenericContainer<>("contextflow-ai-service:live-smoke")
+                    .withEnv("CF_PROVIDER_MODE", "MOCK")
+                    .withEnv("CF_INTERNAL_SERVICE_TOKEN", TOKEN)
+                    .withExposedPorts(8000)
+                    .waitingFor(Wait.forHttp("/health"));
+
+    @Container
+    static final PostgreSQLContainer<?> db =
+            new PostgreSQLContainer<>(
+                    DockerImageName.parse("pgvector/pgvector:0.8.1-pg16")
+                            .asCompatibleSubstituteFor("postgres"));
+
+    @DynamicPropertySource
+    static void properties(DynamicPropertyRegistry properties) {
+        properties.add("CF_DB_URL", db::getJdbcUrl);
+        properties.add("CF_DB_USERNAME", db::getUsername);
+        properties.add("CF_DB_PASSWORD", db::getPassword);
+        properties.add(
+                "CF_CREDENTIAL_KEK_V1", () -> Base64.getEncoder().encodeToString(new byte[32]));
+        properties.add("CF_INTERNAL_SERVICE_TOKEN", () -> TOKEN);
+        properties.add(
+                "contextflow.ai.base-url",
+                () -> "http://" + ai.getHost() + ":" + ai.getMappedPort(8000));
+    }
+
+    private final MockMvc mvc;
+    private final ObjectMapper json;
+    private final JdbcTemplate jdbc;
+    private final EnvelopeCryptoService crypto;
+    private final WorkspaceGenerationWorker worker;
+
+    @Test
+    void detectsTopicsAndMapsSuggestedBoundariesToMainTurnSequenceNumbers() throws Exception {
+        var credential = UUID.randomUUID();
+        var sealed = crypto.encrypt(null, credential, "mock-platform-key");
+        jdbc.update(
+                """
+                INSERT INTO contextflow.ai_credentials
+                    (id, owner_scope, credential_version, status, masked_label, encrypted_secret,
+                     wrapped_dek, kek_version, declared_tier, verified_at)
+                VALUES (?, 'PLATFORM', 1, 'ACTIVE', '****-mock', ?, ?, ?, 'PAID', now())
+                """,
+                credential,
+                sealed.getEncryptedSecret(),
+                sealed.getWrappedDek(),
+                sealed.getKekVersion());
+        var user = LocalDemoIdentity.USER_ID;
+        var project = Pg16TestFixtures.insertProject(jdbc, user, "Chapter smoke", "ACTIVE");
+        var conversation = Pg16TestFixtures.insertConversation(jdbc, project, "Design review");
+        var stage = Pg16TestFixtures.insertMainStage(jdbc, project, conversation, 1, "Storage");
+        Pg16TestFixtures.insertTurn(
+                jdbc, user, project, conversation, stage, null, 4, "Choose a DB.", "PostgreSQL.");
+        Pg16TestFixtures.insertTurn(
+                jdbc, user, project, conversation, stage, null, 9, "Which extension?", "pgvector.");
+
+        String base = "/api/v1/projects/" + project + "/conversations/" + conversation;
+        var accepted =
+                mvc.perform(
+                                post(base + "/stages/{stage}/chapters/detect-topics", stage)
+                                        .header("Idempotency-Key", UUID.randomUUID().toString()))
+                        .andExpect(status().isAccepted())
+                        .andReturn();
+        var job =
+                UUID.fromString(
+                        json.readTree(accepted.getResponse().getContentAsByteArray())
+                                .path("jobId")
+                                .asText());
+        assertThat(worker.runNext()).isTrue();
+        mvc.perform(get(base + "/jobs/{job}", job))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.taskType").value("CHAPTER_TOPIC_DETECTION"))
+                .andExpect(jsonPath("$.status").value("COMPLETED"))
+                .andExpect(jsonPath("$.suggestions.length()").value(1))
+                .andExpect(jsonPath("$.suggestions[0].title").value("Discussion"))
+                .andExpect(jsonPath("$.suggestions[0].startSequenceNo").value(4))
+                .andExpect(jsonPath("$.suggestions[0].endSequenceNo").value(9));
+    }
+}
