@@ -150,7 +150,9 @@ export async function apiRequest<T>(
     cache: "no-store",
   });
 
-  const authMode = response.headers.get("X-ContextFlow-Auth-Mode");
+  const authMode =
+    response.headers.get("X-ContextFlow-Mode") ??
+    response.headers.get("X-ContextFlow-Auth-Mode");
   if (authMode && onAuthMode) {
     onAuthMode(authMode);
   }
