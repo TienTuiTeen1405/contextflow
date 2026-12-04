@@ -108,3 +108,18 @@ cd core-backend && ./mvnw.cmd -B verify
 # Kiểm tra hợp đồng Core <-> AI
 npm run contracts:check
 ```
+
+### Live smoke
+
+Test C02 gọi `POST /internal/v1/ai/generate` qua `GenerateAiClient` cho cả hai mode Condense. Testcontainers chạy image của `ai-service` ở mode MOCK trên cổng tạm. Test kiểm tra HTTP 200 và bản tóm tắt trả về sau khi FastAPI xác thực payload. Cần Docker và JDK 21.
+
+Từ root repo, chạy bằng PowerShell:
+
+```powershell
+docker build -t contextflow-ai-service:live-smoke ./ai-service
+cd core-backend
+$env:AI_SERVICE_MOCK = "true"
+.\mvnw.cmd -Dtest=CondenseLiveSmokeTest test
+```
+
+Khi chạy `verify`, Maven cũng chạy live smoke nếu `AI_SERVICE_MOCK=true`. Bỏ biến này để trở về chế độ mặc định.
