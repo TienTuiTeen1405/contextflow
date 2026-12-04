@@ -5,6 +5,7 @@ export type Turn = components["schemas"]["Turn"];
 export type Turns = components["schemas"]["Turns"];
 export type ContentBlock = components["schemas"]["ContentBlock"];
 export type QuoteSaved = components["schemas"]["QuoteSaved"];
+export type QuoteInput = components["schemas"]["QuoteInput"];
 export type MainReference = components["schemas"]["MainReference"];
 export type ChatInput = components["schemas"]["ChatInput"];
 export type ChatAccepted = components["schemas"]["ChatAccepted"];

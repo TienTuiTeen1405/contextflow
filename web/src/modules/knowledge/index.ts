@@ -9,6 +9,7 @@ export {
 export {
   DualPaneViewer,
   type DualPaneViewerProps,
+  type QuoteInputPayload,
 } from "./components/dual-pane-viewer";
 export { KnowledgeBasePanel } from "./components/knowledge-base-panel";
 export {

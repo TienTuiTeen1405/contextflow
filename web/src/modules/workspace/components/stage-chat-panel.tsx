@@ -5,13 +5,14 @@ import {
   AtSign,
   BookPlus,
   Bot,
-  ExternalLink,
   MessageSquareText,
   Quote,
   RefreshCw,
   Send,
+  SplitSquareHorizontal,
   Square,
   User,
+  X,
 } from "lucide-react";
 import { AlertBanner, EmptyState, Skeleton } from "@/components/feedback";
 import { Badge, Button, Textarea } from "@/components/ui";
@@ -25,10 +26,20 @@ import {
   useWorkspaceUi,
   type QuoteSourceKind,
 } from "@/store/workspace-ui.store";
-import type { MainReference, QuoteSaved, Turn } from "../api/chat.api";
+import type {
+  MainReference,
+  QuoteInput,
+  QuoteSaved,
+  Turn,
+} from "../api/chat.api";
 import { useChatStream } from "../hooks/use-chat-stream";
 import { useContextIndicator, useStageTurns } from "../hooks/use-stage-turns";
 import { ContextIndicatorBar } from "./context-indicator-bar";
+import {
+  isSameMainReference,
+  MainReferencePicker,
+  type SelectedMainRefItem,
+} from "./main-reference-picker";
 
 export interface StageChatPanelProps {
   userId: string;
@@ -36,6 +47,9 @@ export interface StageChatPanelProps {
   conversationId: string;
   stageId: string;
   stageStatus: string;
+  pendingQuotes?: QuoteInput[];
+  onRemovePendingQuote?: (quoteRefId: string) => void;
+  onClearPendingQuotes?: () => void;
 }
 
 function formatMainReferenceLabel(ref: MainReference): string {
@@ -72,7 +86,18 @@ function TurnItem({
             rev.{turn.sourceRevision}
           </span>
         </div>
-        <span>{new Date(turn.createdAt).toLocaleString("vi-VN")}</span>
+        <div className="flex items-center gap-2">
+          <span>{new Date(turn.createdAt).toLocaleString("vi-VN")}</span>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => onOpenDualPane("MAIN_TURN", turn.id)}
+          >
+            <SplitSquareHorizontal size={12} />
+            Xem Dual-Pane
+          </Button>
+        </div>
       </div>
 
       <div className="rounded-xl border border-primary/20 bg-primary/5 p-3">
@@ -131,7 +156,7 @@ function TurnItem({
                         onOpenDualPane(quote.sourceKind, quote.sourceId)
                       }
                     >
-                      <ExternalLink size={12} />
+                      <SplitSquareHorizontal size={12} />
                       Xem nguồn
                     </Button>
                     <Button
@@ -191,8 +216,15 @@ export function StageChatPanel({
   conversationId,
   stageId,
   stageStatus,
+  pendingQuotes = [],
+  onRemovePendingQuote,
+  onClearPendingQuotes,
 }: StageChatPanelProps) {
   const [draftText, setDraftText] = useState("");
+  const [mainPickerOpen, setMainPickerOpen] = useState(false);
+  const [pendingMainRefs, setPendingMainRefs] = useState<SelectedMainRefItem[]>(
+    [],
+  );
   const [promoteTarget, setPromoteTarget] =
     useState<PromoteQuoteTarget | null>(null);
   const openDualPane = useWorkspaceUi((state) => state.openDualPane);
@@ -242,12 +274,32 @@ export function StageChatPanel({
     Boolean(streamState.pendingUserText) &&
     !(streamState.status === "completed" && completedTurnAlreadyInHistory);
 
+  const clearComposerAttachments = () => {
+    setDraftText("");
+    setPendingMainRefs([]);
+    onClearPendingQuotes?.();
+  };
+
+  const toggleMainRef = (ref: MainReference, label: string) => {
+    setPendingMainRefs((prev) => {
+      const exists = prev.some((item) => isSameMainReference(item.ref, ref));
+      if (exists) {
+        return prev.filter((item) => !isSameMainReference(item.ref, ref));
+      }
+      return [...prev, { ref, label }];
+    });
+  };
+
   const submitCurrentDraft = async () => {
     const trimmed = draftText.trim();
     if (!trimmed || isBusy || !isStageActive) return;
-    const accepted = await sendMessage(trimmed);
+    const accepted = await sendMessage({
+      text: trimmed,
+      quotes: pendingQuotes,
+      mainReferences: pendingMainRefs.map((item) => item.ref),
+    });
     if (accepted) {
-      setDraftText("");
+      clearComposerAttachments();
     }
   };
 
@@ -517,7 +569,7 @@ export function StageChatPanel({
                 size="sm"
                 onClick={() => {
                   void retryLastSend().then((ok) => {
-                    if (ok) setDraftText("");
+                    if (ok) clearComposerAttachments();
                   });
                 }}
               >
@@ -533,6 +585,65 @@ export function StageChatPanel({
         onSubmit={handleSubmit}
         className="space-y-2.5 rounded-2xl border border-border bg-surface p-3"
       >
+        {pendingQuotes.length > 0 || pendingMainRefs.length > 0 ? (
+          <div className="space-y-1.5 rounded-xl border border-border bg-muted/20 p-2.5 text-xs">
+            {pendingQuotes.length > 0 ? (
+              <div className="flex flex-wrap gap-1.5">
+                {pendingQuotes.map((quote) => (
+                  <span
+                    key={quote.quoteRefId}
+                    className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-primary/30 bg-primary/5 px-2.5 py-0.5 text-foreground"
+                  >
+                    <Quote size={11} className="shrink-0 text-primary" />
+                    <span className="font-mono text-[10px] text-muted-foreground">
+                      {quote.sourceKind} [{quote.locator.charStart}..
+                      {quote.locator.charEnd}]
+                    </span>
+                    <span className="max-w-44 truncate">
+                      {quote.snapshotText}
+                    </span>
+                    {onRemovePendingQuote ? (
+                      <button
+                        type="button"
+                        aria-label="Gỡ trích dẫn"
+                        onClick={() => onRemovePendingQuote(quote.quoteRefId)}
+                        className="cursor-pointer rounded-full p-0.5 text-muted-foreground hover:text-foreground"
+                      >
+                        <X size={11} />
+                      </button>
+                    ) : null}
+                  </span>
+                ))}
+              </div>
+            ) : null}
+
+            {pendingMainRefs.length > 0 ? (
+              <div className="flex flex-wrap gap-1.5">
+                {pendingMainRefs.map((item, idx) => (
+                  <span
+                    key={`${item.ref.granularity}-${idx}`}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface px-2.5 py-0.5 text-foreground"
+                  >
+                    <AtSign size={11} className="text-primary" />
+                    <span className="font-mono text-[10px] text-muted-foreground">
+                      {item.ref.granularity}
+                    </span>
+                    <span className="max-w-48 truncate">{item.label}</span>
+                    <button
+                      type="button"
+                      aria-label="Gỡ tham chiếu @Main"
+                      onClick={() => toggleMainRef(item.ref, item.label)}
+                      className="cursor-pointer rounded-full p-0.5 text-muted-foreground hover:text-foreground"
+                    >
+                      <X size={11} />
+                    </button>
+                  </span>
+                ))}
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+
         <Textarea
           value={draftText}
           onChange={(event) => setDraftText(event.target.value)}
@@ -546,11 +657,22 @@ export function StageChatPanel({
           disabled={!isStageActive || isBusy}
         />
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-xs text-muted-foreground">
-            Nhấn <kbd className="rounded border px-1 font-mono">Ctrl</kbd>+
-            <kbd className="rounded border px-1 font-mono">Enter</kbd> để gửi
-            nhanh.
-          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={!isStageActive || isBusy}
+              onClick={() => setMainPickerOpen(true)}
+            >
+              <AtSign size={13} />
+              @Main ({pendingMainRefs.length})
+            </Button>
+            <span className="text-xs text-muted-foreground">
+              <kbd className="rounded border px-1 font-mono">Ctrl</kbd>+
+              <kbd className="rounded border px-1 font-mono">Enter</kbd> để gửi.
+            </span>
+          </div>
           <div className="flex items-center gap-2">
             {isBusy && streamState.requestId ? (
               <Button
@@ -592,9 +714,19 @@ export function StageChatPanel({
         isSubmitting={isAcknowledgingDisclosure}
         onConfirm={(version) => {
           void confirmDisclosureAndRetry(version).then((ok) => {
-            if (ok) setDraftText("");
+            if (ok) clearComposerAttachments();
           });
         }}
+      />
+
+      <MainReferencePicker
+        open={mainPickerOpen}
+        onOpenChange={setMainPickerOpen}
+        userId={userId}
+        projectId={projectId}
+        conversationId={conversationId}
+        selectedRefs={pendingMainRefs.map((item) => item.ref)}
+        onToggleRef={toggleMainRef}
       />
 
       <PromoteQuoteDialog

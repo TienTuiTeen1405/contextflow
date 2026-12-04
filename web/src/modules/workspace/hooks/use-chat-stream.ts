@@ -21,10 +21,19 @@ import {
   createChatRequest,
   getChatRequestStatus,
   type ChatInput,
+  type ContentBlock,
   type EventCompleted,
   type EventDegraded,
   type EventStarted,
+  type MainReference,
+  type QuoteInput,
 } from "../api/chat.api";
+
+export interface ChatSendPayload {
+  text: string;
+  quotes?: QuoteInput[];
+  mainReferences?: MainReference[];
+}
 
 export type ChatStreamStatus =
   | "idle"
@@ -123,7 +132,12 @@ export function useChatStream({
   const acknowledgePrivacyMutation = useAcknowledgePrivacy(userId);
 
   const draftPayloadRef = useRef<{
-    text: string;
+    signature: string;
+    payload: {
+      text: string;
+      quotes: QuoteInput[];
+      mainReferences: MainReference[];
+    };
     idempotencyKey: string;
   } | null>(null);
   const lastEventIdRef = useRef<string | null>(null);
@@ -374,30 +388,55 @@ export function useChatStream({
   );
 
   const sendMessage = useCallback(
-    async (rawText: string): Promise<boolean> => {
-      const text = rawText.trim();
+    async (rawPayload: string | ChatSendPayload): Promise<boolean> => {
+      const normalizedInput =
+        typeof rawPayload === "string"
+          ? { text: rawPayload, quotes: [], mainReferences: [] }
+          : {
+              text: rawPayload.text,
+              quotes: rawPayload.quotes ?? [],
+              mainReferences: rawPayload.mainReferences ?? [],
+            };
+
+      const text = normalizedInput.text.trim();
       if (!text) return false;
+
+      const normalizedPayload = {
+        text,
+        quotes: normalizedInput.quotes,
+        mainReferences: normalizedInput.mainReferences,
+      };
+      const signature = JSON.stringify(normalizedPayload);
 
       if (
         !draftPayloadRef.current ||
-        draftPayloadRef.current.text !== text
+        draftPayloadRef.current.signature !== signature
       ) {
         draftPayloadRef.current = {
-          text,
+          signature,
+          payload: normalizedPayload,
           idempotencyKey: createIdempotencyKey(),
         };
       }
 
       const { idempotencyKey } = draftPayloadRef.current;
 
+      const userContentBlocks: ContentBlock[] = [
+        ...normalizedPayload.quotes.map((quote) => ({
+          type: "QUOTE_REF" as const,
+          quoteRefId: quote.quoteRefId,
+        })),
+        { type: "TEXT" as const, text },
+      ];
+
       const input: ChatInput = {
         projectId,
         conversationId,
         mainStageId: stageId,
         subBranchId: null,
-        userContentBlocks: [{ type: "TEXT", text }],
-        quotes: [],
-        mainReferences: [],
+        userContentBlocks,
+        quotes: normalizedPayload.quotes,
+        mainReferences: normalizedPayload.mainReferences,
       };
 
       lastEventIdRef.current = null;
@@ -514,7 +553,7 @@ export function useChatStream({
   const retryLastSend = useCallback(async (): Promise<boolean> => {
     const draft = draftPayloadRef.current;
     if (!draft) return false;
-    return sendMessage(draft.text);
+    return sendMessage(draft.payload);
   }, [sendMessage]);
 
   const setDisclosureModalOpen = useCallback((open: boolean) => {
@@ -564,7 +603,7 @@ export function useChatStream({
 
         const draft = draftPayloadRef.current;
         if (draft) {
-          return sendMessage(draft.text);
+          return sendMessage(draft.payload);
         }
         return true;
       } catch (error) {

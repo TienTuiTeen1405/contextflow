@@ -49,6 +49,7 @@ import type {
   ConversationView,
   ProjectWritableStatus,
 } from "../api/conversation.api";
+import type { QuoteInput } from "../api/chat.api";
 import {
   useConversationOutline,
   useConversations,
@@ -176,6 +177,10 @@ export function ProjectWorkspaceScreen({
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingConversation, setEditingConversation] =
     useState<ConversationView | null>(null);
+  const [pendingQuotesState, setPendingQuotesState] = useState<{
+    scopeKey: string;
+    items: QuoteInput[];
+  }>({ scopeKey: "", items: [] });
 
   const conversations = conversationsPage?.items ?? [];
   const activeConversation =
@@ -206,6 +211,11 @@ export function ProjectWorkspaceScreen({
     id: turn.id,
     sequenceNo: turn.sequenceNo,
   }));
+  const activeScopeKey = `${activeConversation?.id ?? ""}:${activeStage?.id ?? ""}`;
+  const pendingQuotes =
+    pendingQuotesState.scopeKey === activeScopeKey
+      ? pendingQuotesState.items
+      : [];
 
   if (userLoading || projectLoading || conversationsLoading) {
     return (
@@ -504,6 +514,19 @@ export function ProjectWorkspaceScreen({
                   conversationId={activeConversation.id}
                   stageId={activeStage.id}
                   stageStatus={activeStage.status}
+                  pendingQuotes={pendingQuotes}
+                  onRemovePendingQuote={(quoteRefId) =>
+                    setPendingQuotesState((prev) => ({
+                      scopeKey: activeScopeKey,
+                      items:
+                        prev.scopeKey === activeScopeKey
+                          ? prev.items.filter((q) => q.quoteRefId !== quoteRefId)
+                          : [],
+                    }))
+                  }
+                  onClearPendingQuotes={() =>
+                    setPendingQuotesState({ scopeKey: activeScopeKey, items: [] })
+                  }
                 />
               ) : (
                 <EmptyState
@@ -527,6 +550,17 @@ export function ProjectWorkspaceScreen({
                 setSelectedConversationId(convId);
               }
               setSelectedStageId(stageId);
+            }}
+            onAttachQuote={(quote) => {
+              if (!activeConversation || !activeStage) return;
+              setPendingQuotesState((prev) => {
+                const current =
+                  prev.scopeKey === activeScopeKey ? prev.items : [];
+                return {
+                  scopeKey: activeScopeKey,
+                  items: [...current, quote],
+                };
+              });
             }}
           />
         </div>

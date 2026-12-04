@@ -1,4 +1,9 @@
 export {
+  MainReferencePicker,
+  type MainReferencePickerProps,
+  type SelectedMainRefItem,
+} from "./components/main-reference-picker";
+export {
   ProjectWorkspaceScreen,
   type ProjectWorkspaceScreenProps,
 } from "./components/project-workspace-screen";
@@ -7,7 +12,7 @@ export {
   StageChatPanel,
   type StageChatPanelProps,
 } from "./components/stage-chat-panel";
-export { useChatStream } from "./hooks/use-chat-stream";
+export { useChatStream, type ChatSendPayload } from "./hooks/use-chat-stream";
 export {
   useConversationOutline,
   useConversations,

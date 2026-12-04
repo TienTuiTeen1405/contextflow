@@ -1,25 +1,51 @@
 "use client";
 
-import { AlertTriangle, SplitSquareHorizontal, X } from "lucide-react";
-import { AlertBanner, EmptyState, Skeleton } from "@/components/feedback";
+import { useRef, useState } from "react";
+import { AlertTriangle, Quote, SplitSquareHorizontal, X } from "lucide-react";
+import {
+  AlertBanner,
+  EmptyState,
+  Skeleton,
+  useToast,
+} from "@/components/feedback";
 import { Badge, Button } from "@/components/ui";
 import {
   getApiErrorMessage,
   hasApiErrorCode,
   isApiError,
 } from "@/lib/api/client";
-import { normalizeLf } from "@/lib/quote";
+import type { components } from "@/lib/api/generated/public";
+import { buildQuoteSelection, normalizeLf } from "@/lib/quote";
 import { useWorkspaceUi } from "@/store/workspace-ui.store";
 import { useDualPaneSource } from "../hooks/use-navigation";
+
+export type QuoteInputPayload = components["schemas"]["QuoteInput"];
 
 export interface DualPaneViewerProps {
   userId: string;
   projectId: string;
+  onAttachQuote?: (quote: QuoteInputPayload) => void;
 }
 
-export function DualPaneViewer({ userId, projectId }: DualPaneViewerProps) {
+interface TextSelectionRange {
+  sourceKey: string;
+  start: number;
+  end: number;
+}
+
+export function DualPaneViewer({
+  userId,
+  projectId,
+  onAttachQuote,
+}: DualPaneViewerProps) {
+  const { toast } = useToast();
   const dualPaneSource = useWorkspaceUi((state) => state.dualPaneSource);
   const closeDualPane = useWorkspaceUi((state) => state.closeDualPane);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  const [selectionRange, setSelectionRange] =
+    useState<TextSelectionRange | null>(null);
+  const [attaching, setAttaching] = useState(false);
 
   const {
     data: source,
@@ -163,6 +189,66 @@ export function DualPaneViewer({ userId, projectId }: DualPaneViewerProps) {
   }
 
   const canonicalContent = normalizeLf(source.content);
+  const currentSourceKey = `${source.sourceKind}:${source.sourceId}:${source.sourceRevision}`;
+  const activeSelection =
+    selectionRange &&
+    selectionRange.sourceKey === currentSourceKey &&
+    selectionRange.end > selectionRange.start
+      ? selectionRange
+      : null;
+
+  const updateSelection = () => {
+    const el = textareaRef.current;
+    if (!el) return;
+    const start = el.selectionStart ?? 0;
+    const end = el.selectionEnd ?? 0;
+    if (end > start) {
+      setSelectionRange({
+        sourceKey: currentSourceKey,
+        start,
+        end,
+      });
+    } else {
+      setSelectionRange(null);
+    }
+  };
+
+  const handleAttachQuote = async () => {
+    if (!activeSelection || !onAttachQuote) return;
+    setAttaching(true);
+    try {
+      const built = await buildQuoteSelection(
+        canonicalContent,
+        activeSelection.start,
+        activeSelection.end,
+      );
+      const quoteInput: QuoteInputPayload = {
+        quoteRefId: crypto.randomUUID(),
+        sourceKind: source.sourceKind,
+        sourceId: source.sourceId,
+        sourceRevision: source.sourceRevision,
+        locator: built.locator,
+        contentHashSha256Hex: built.contentHashSha256Hex,
+        snapshotText: built.snapshotText,
+      };
+      onAttachQuote(quoteInput);
+      setSelectionRange(null);
+      toast({
+        title: "Đã đính kèm trích dẫn Dual-Anchor vào Chat",
+        description: `${source.sourceKind} [${built.locator.charStart}..${built.locator.charEnd}]`,
+        variant: "success",
+      });
+    } catch (err) {
+      toast({
+        title: "Không thể tạo trích dẫn",
+        description:
+          err instanceof Error ? err.message : "Vùng chọn không hợp lệ.",
+        variant: "destructive",
+      });
+    } finally {
+      setAttaching(false);
+    }
+  };
 
   return (
     <div className="space-y-3">
@@ -185,7 +271,8 @@ export function DualPaneViewer({ userId, projectId }: DualPaneViewerProps) {
             </span>
           </div>
           <div className="font-semibold text-foreground">
-            {source.title?.trim() || `${source.sourceKind} (${source.sourceId.slice(0, 8)})`}
+            {source.title?.trim() ||
+              `${source.sourceKind} (${source.sourceId.slice(0, 8)})`}
           </div>
           <div className="text-[11px] text-muted-foreground">
             Cập nhật: {new Date(source.updatedAt).toLocaleString("vi-VN")}
@@ -203,11 +290,45 @@ export function DualPaneViewer({ userId, projectId }: DualPaneViewerProps) {
         </Button>
       </div>
 
+      {onAttachQuote ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-muted/30 px-3 py-2 text-xs">
+          {activeSelection ? (
+            <>
+              <span className="text-foreground">
+                Đã chọn{" "}
+                <span className="font-mono font-semibold">
+                  {activeSelection.start}..{activeSelection.end}
+                </span>{" "}
+                ({activeSelection.end - activeSelection.start} ký tự)
+              </span>
+              <Button
+                type="button"
+                size="sm"
+                disabled={attaching}
+                onClick={() => void handleAttachQuote()}
+              >
+                <Quote size={12} />
+                {attaching ? "Đang tạo hash..." : "Trích dẫn vào Chat"}
+              </Button>
+            </>
+          ) : (
+            <span className="text-muted-foreground">
+              Bôi đen một đoạn văn bản bên dưới để trích dẫn (Dual-Anchor +
+              SHA-256) vào khung Chat.
+            </span>
+          )}
+        </div>
+      ) : null}
+
       <div className="space-y-1.5">
         <textarea
+          ref={textareaRef}
           readOnly
           rows={14}
           value={canonicalContent}
+          onSelect={updateSelection}
+          onMouseUp={updateSelection}
+          onKeyUp={updateSelection}
           aria-label="Nội dung nguồn Dual-Pane"
           className="w-full rounded-xl border border-border bg-surface p-3 font-mono text-xs leading-relaxed text-foreground focus:outline-none focus:ring-2 focus:ring-primary/30"
         />

@@ -20,7 +20,10 @@ import {
 import { useWorkspaceUi, type RightPanelTab } from "@/store/workspace-ui.store";
 import { useKnowledgeItems } from "../hooks/use-knowledge-items";
 import { ContextBoxPanel } from "./context-box-panel";
-import { DualPaneViewer } from "./dual-pane-viewer";
+import {
+  DualPaneViewer,
+  type QuoteInputPayload,
+} from "./dual-pane-viewer";
 import { KnowledgeBasePanel } from "./knowledge-base-panel";
 import { SotPanel, type SotQuickTurnOption } from "./sot-panel";
 
@@ -30,6 +33,7 @@ export interface WorkspaceKnowledgePanelProps {
   conversationId?: string;
   stageTurns?: SotQuickTurnOption[];
   onSelectStage?: (conversationId: string | null, stageId: string) => void;
+  onAttachQuote?: (quote: QuoteInputPayload) => void;
 }
 
 export function WorkspaceKnowledgePanel({
@@ -38,6 +42,7 @@ export function WorkspaceKnowledgePanel({
   conversationId,
   stageTurns = [],
   onSelectStage,
+  onAttachQuote,
 }: WorkspaceKnowledgePanelProps) {
   const rightPanelTab = useWorkspaceUi((state) => state.rightPanelTab);
   const setRightPanelTab = useWorkspaceUi((state) => state.setRightPanelTab);
@@ -112,7 +117,11 @@ export function WorkspaceKnowledgePanel({
           </TabsContent>
 
           <TabsContent value="dual-pane">
-            <DualPaneViewer userId={userId} projectId={projectId} />
+            <DualPaneViewer
+              userId={userId}
+              projectId={projectId}
+              onAttachQuote={onAttachQuote}
+            />
           </TabsContent>
         </Tabs>
       </CardContent>
