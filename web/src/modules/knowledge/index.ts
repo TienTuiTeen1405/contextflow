@@ -1,3 +1,15 @@
+export {
+  CommandPaletteSearch,
+  type CommandPaletteSearchProps,
+} from "./components/command-palette-search";
+export {
+  ContextBoxPanel,
+  type ContextBoxPanelProps,
+} from "./components/context-box-panel";
+export {
+  DualPaneViewer,
+  type DualPaneViewerProps,
+} from "./components/dual-pane-viewer";
 export { KnowledgeBasePanel } from "./components/knowledge-base-panel";
 export {
   PromoteQuoteDialog,
@@ -20,6 +32,12 @@ export {
   useKnowledgeItems,
   usePromoteQuote,
 } from "./hooks/use-knowledge-items";
+export {
+  useContextBoxItems,
+  useDualPaneSource,
+  useMainReferenceCandidates,
+  useProjectSearch,
+} from "./hooks/use-navigation";
 export {
   useCreateSotDecision,
   useRevokeSotDecision,

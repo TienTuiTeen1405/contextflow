@@ -1,7 +1,11 @@
 "use client";
 
-import { BookMarked, Compass, ShieldCheck, SplitSquareHorizontal } from "lucide-react";
-import { EmptyState } from "@/components/feedback";
+import {
+  BookMarked,
+  Compass,
+  ShieldCheck,
+  SplitSquareHorizontal,
+} from "lucide-react";
 import {
   Card,
   CardContent,
@@ -15,6 +19,8 @@ import {
 } from "@/components/ui";
 import { useWorkspaceUi, type RightPanelTab } from "@/store/workspace-ui.store";
 import { useKnowledgeItems } from "../hooks/use-knowledge-items";
+import { ContextBoxPanel } from "./context-box-panel";
+import { DualPaneViewer } from "./dual-pane-viewer";
 import { KnowledgeBasePanel } from "./knowledge-base-panel";
 import { SotPanel, type SotQuickTurnOption } from "./sot-panel";
 
@@ -29,7 +35,9 @@ export interface WorkspaceKnowledgePanelProps {
 export function WorkspaceKnowledgePanel({
   userId,
   projectId,
+  conversationId,
   stageTurns = [],
+  onSelectStage,
 }: WorkspaceKnowledgePanelProps) {
   const rightPanelTab = useWorkspaceUi((state) => state.rightPanelTab);
   const setRightPanelTab = useWorkspaceUi((state) => state.setRightPanelTab);
@@ -95,19 +103,16 @@ export function WorkspaceKnowledgePanel({
           </TabsContent>
 
           <TabsContent value="context-box">
-            <EmptyState
-              icon={<Compass size={20} />}
-              title="Context Box (Commit 3)"
-              description="Điều hướng nhanh các Stage, Chapter, Turn đã lưu trong dự án."
+            <ContextBoxPanel
+              userId={userId}
+              projectId={projectId}
+              conversationId={conversationId}
+              onSelectStage={onSelectStage}
             />
           </TabsContent>
 
           <TabsContent value="dual-pane">
-            <EmptyState
-              icon={<SplitSquareHorizontal size={20} />}
-              title="Dual-Pane Viewer (Commit 3)"
-              description="Xem nguồn nguyên bản, xử lý tombstone 410 và trích dẫn Dual-Anchor."
-            />
+            <DualPaneViewer userId={userId} projectId={projectId} />
           </TabsContent>
         </Tabs>
       </CardContent>

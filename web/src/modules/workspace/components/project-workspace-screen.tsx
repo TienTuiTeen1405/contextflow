@@ -40,7 +40,10 @@ import { getApiErrorMessage } from "@/lib/api/client";
 import { ROUTES } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 import { useCurrentUser } from "@/modules/account";
-import { WorkspaceKnowledgePanel } from "@/modules/knowledge";
+import {
+  CommandPaletteSearch,
+  WorkspaceKnowledgePanel,
+} from "@/modules/knowledge";
 import { useProject } from "@/modules/project";
 import type {
   ConversationView,
@@ -581,6 +584,14 @@ export function ProjectWorkspaceScreen({
               },
             );
           }
+        }}
+      />
+      <CommandPaletteSearch
+        userId={userId}
+        projectId={projectId}
+        onNavigateConversation={(convId, stageId) => {
+          setSelectedConversationId(convId);
+          setSelectedStageId(stageId);
         }}
       />
     </div>
