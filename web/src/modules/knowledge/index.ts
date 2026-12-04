@@ -1,3 +1,9 @@
+export { KnowledgeBasePanel } from "./components/knowledge-base-panel";
+export {
+  PromoteQuoteDialog,
+  type PromoteQuoteDialogProps,
+  type PromoteQuoteTarget,
+} from "./components/promote-quote-dialog";
 export {
   SotPanel,
   type SotPanelProps,
@@ -8,6 +14,12 @@ export {
   WorkspaceKnowledgePanel,
   type WorkspaceKnowledgePanelProps,
 } from "./components/workspace-knowledge-panel";
+export {
+  useDeleteKnowledgeItem,
+  useKnowledgeItemDetail,
+  useKnowledgeItems,
+  usePromoteQuote,
+} from "./hooks/use-knowledge-items";
 export {
   useCreateSotDecision,
   useRevokeSotDecision,

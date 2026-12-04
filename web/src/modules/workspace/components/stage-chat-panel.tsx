@@ -3,7 +3,9 @@
 import { useState, type FormEvent, type KeyboardEvent } from "react";
 import {
   AtSign,
+  BookPlus,
   Bot,
+  ExternalLink,
   MessageSquareText,
   Quote,
   RefreshCw,
@@ -15,6 +17,14 @@ import { AlertBanner, EmptyState, Skeleton } from "@/components/feedback";
 import { Badge, Button, Textarea } from "@/components/ui";
 import { getApiErrorMessage } from "@/lib/api/client";
 import { PrivacyDisclosureModal } from "@/modules/account";
+import {
+  PromoteQuoteDialog,
+  type PromoteQuoteTarget,
+} from "@/modules/knowledge";
+import {
+  useWorkspaceUi,
+  type QuoteSourceKind,
+} from "@/store/workspace-ui.store";
 import type { MainReference, QuoteSaved, Turn } from "../api/chat.api";
 import { useChatStream } from "../hooks/use-chat-stream";
 import { useContextIndicator, useStageTurns } from "../hooks/use-stage-turns";
@@ -38,7 +48,15 @@ function formatMainReferenceLabel(ref: MainReference): string {
   return `@Main Turn (${ref.targetTurnId.slice(0, 8)})`;
 }
 
-function TurnItem({ turn }: { turn: Turn }) {
+function TurnItem({
+  turn,
+  onOpenDualPane,
+  onPromoteQuote,
+}: {
+  turn: Turn;
+  onOpenDualPane: (sourceKind: QuoteSourceKind, sourceId: string) => void;
+  onPromoteQuote: (quote: PromoteQuoteTarget) => void;
+}) {
   const quoteMap = new Map<string, QuoteSaved>(
     turn.quotes.map((quote) => [quote.quoteRefId, quote]),
   );
@@ -103,6 +121,36 @@ function TurnItem({ turn }: { turn: Turn }) {
                 <p className="whitespace-pre-wrap text-muted-foreground">
                   {preview}
                 </p>
+                {quote ? (
+                  <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() =>
+                        onOpenDualPane(quote.sourceKind, quote.sourceId)
+                      }
+                    >
+                      <ExternalLink size={12} />
+                      Xem nguồn
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() =>
+                        onPromoteQuote({
+                          quoteRefId: quote.quoteRefId,
+                          snapshotText: quote.snapshotText,
+                          sourceKind: quote.sourceKind,
+                        })
+                      }
+                    >
+                      <BookPlus size={12} />
+                      Lưu vào KB
+                    </Button>
+                  </div>
+                ) : null}
               </div>
             );
           })}
@@ -145,6 +193,9 @@ export function StageChatPanel({
   stageStatus,
 }: StageChatPanelProps) {
   const [draftText, setDraftText] = useState("");
+  const [promoteTarget, setPromoteTarget] =
+    useState<PromoteQuoteTarget | null>(null);
+  const openDualPane = useWorkspaceUi((state) => state.openDualPane);
 
   const {
     data: turnsPage,
@@ -254,7 +305,12 @@ export function StageChatPanel({
             </p>
           ) : null}
           {turns.map((turn) => (
-            <TurnItem key={turn.id} turn={turn} />
+            <TurnItem
+              key={turn.id}
+              turn={turn}
+              onOpenDualPane={openDualPane}
+              onPromoteQuote={setPromoteTarget}
+            />
           ))}
         </div>
       )}
@@ -539,6 +595,17 @@ export function StageChatPanel({
             if (ok) setDraftText("");
           });
         }}
+      />
+
+      <PromoteQuoteDialog
+        key={promoteTarget?.quoteRefId ?? "promote-quote"}
+        open={Boolean(promoteTarget)}
+        onOpenChange={(nextOpen) => {
+          if (!nextOpen) setPromoteTarget(null);
+        }}
+        userId={userId}
+        projectId={projectId}
+        quote={promoteTarget}
       />
     </div>
   );

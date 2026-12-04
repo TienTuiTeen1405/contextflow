@@ -1,6 +1,6 @@
 "use client";
 
-import { BookMarked, Compass, SplitSquareHorizontal, ShieldCheck } from "lucide-react";
+import { BookMarked, Compass, ShieldCheck, SplitSquareHorizontal } from "lucide-react";
 import { EmptyState } from "@/components/feedback";
 import {
   Card,
@@ -14,6 +14,8 @@ import {
   TabsTrigger,
 } from "@/components/ui";
 import { useWorkspaceUi, type RightPanelTab } from "@/store/workspace-ui.store";
+import { useKnowledgeItems } from "../hooks/use-knowledge-items";
+import { KnowledgeBasePanel } from "./knowledge-base-panel";
 import { SotPanel, type SotQuickTurnOption } from "./sot-panel";
 
 export interface WorkspaceKnowledgePanelProps {
@@ -32,6 +34,12 @@ export function WorkspaceKnowledgePanel({
   const rightPanelTab = useWorkspaceUi((state) => state.rightPanelTab);
   const setRightPanelTab = useWorkspaceUi((state) => state.setRightPanelTab);
   const dualPaneSource = useWorkspaceUi((state) => state.dualPaneSource);
+
+  const { data: kbList } = useKnowledgeItems(userId, projectId);
+  const kbQuickOptions = (kbList?.items ?? []).map((item) => ({
+    id: item.id,
+    title: item.title,
+  }));
 
   return (
     <Card className="h-full">
@@ -78,15 +86,12 @@ export function WorkspaceKnowledgePanel({
               userId={userId}
               projectId={projectId}
               stageTurns={stageTurns}
+              kbItems={kbQuickOptions}
             />
           </TabsContent>
 
           <TabsContent value="kb">
-            <EmptyState
-              icon={<BookMarked size={20} />}
-              title="Knowledge Base (Commit 2)"
-              description="Quản lý danh sách KB items, trạng thái embedding và Promote Quote."
-            />
+            <KnowledgeBasePanel userId={userId} projectId={projectId} />
           </TabsContent>
 
           <TabsContent value="context-box">
