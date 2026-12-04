@@ -4,7 +4,7 @@ Trạng thái: [ ] = chưa, [x] = xong, [~] = đang làm dở
 ## P0 — Critical
 - [x] C01 — GenerateAiClient: ép HTTP_1_1
 - [x] C02 — Live smoke test: GenerateAiClient ↔ ai-service MOCK (condense)
-- [ ] C03 — Live smoke test: chapters/detect-topics
+- [x] C03 — Live smoke test: chapters/detect-topics
 - [ ] C04 — Live smoke test: summaries/generate
 
 ## P1 — @Main reference completeness
