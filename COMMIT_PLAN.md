@@ -5,7 +5,7 @@ Trạng thái: [ ] = chưa, [x] = xong, [~] = đang làm dở
 - [x] C01 — GenerateAiClient: ép HTTP_1_1
 - [x] C02 — Live smoke test: GenerateAiClient ↔ ai-service MOCK (condense)
 - [x] C03 — Live smoke test: chapters/detect-topics
-- [ ] C04 — Live smoke test: summaries/generate
+- [x] C04 — Live smoke test: summaries/generate
 
 ## P1 — @Main reference completeness
 - [ ] C05 — findStageRef: thêm user_content_blocks + Quote snapshot
