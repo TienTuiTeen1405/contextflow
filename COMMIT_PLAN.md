@@ -8,7 +8,7 @@ Trạng thái: [ ] = chưa, [x] = xong, [~] = đang làm dở
 - [x] C04 — Live smoke test: summaries/generate
 
 ## P1 — @Main reference completeness
-- [ ] C05 — findStageRef: thêm user_content_blocks + Quote snapshot
+- [x] C05 — findStageRef: thêm user_content_blocks + Quote snapshot
 - [ ] C06 — findChapterRef: thêm user_content_blocks + Quote snapshot
 - [ ] C07 — findMainTurnRef: thêm user_content_blocks + Quote snapshot
 - [ ] C08 — Test: @Main reference completeness
