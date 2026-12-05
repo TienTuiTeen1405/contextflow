@@ -125,3 +125,5 @@ $env:AI_SERVICE_MOCK = "true"
 Khi chạy `verify`, Maven cũng chạy live smoke nếu `AI_SERVICE_MOCK=true`. Bỏ biến này để trở về chế độ mặc định.
 
 Với cùng image và biến môi trường, chạy `.\mvnw.cmd -Dtest=ChapterTopicLiveSmokeTest test` từ `core-backend` để kiểm tra C03. Test gửi `POST .../stages/{stageId}/chapters/detect-topics`, nhận HTTP 202, chạy worker với PostgreSQL và ai-service MOCK, rồi đọc job để kiểm tra đề xuất Chapter khớp với số thứ tự của các Turn trên Main.
+
+Lệnh trên cũng chạy C04. Để chỉ chạy C04, dùng `.\mvnw.cmd "-Dtest=ChapterTopicLiveSmokeTest#generatesAndPersistsDraftForSelectedChapter" test`. Test gửi `POST .../chapters/{chapterId}/summaries/generate`, kiểm tra job chỉ dùng Turn thuộc Chapter đã chọn và đối chiếu `summaryId`, nội dung cùng phiên bản nguồn với bản `DRAFT` trong PostgreSQL.

@@ -11,14 +11,19 @@ import com.contextflow.credential.crypto.EnvelopeCryptoService;
 import com.contextflow.identity.demo.LocalDemoIdentity;
 import com.contextflow.support.Pg16TestFixtures;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.security.GeneralSecurityException;
 import java.util.Base64;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -78,11 +83,15 @@ class ChapterTopicLiveSmokeTest {
     private final MockMvc mvc;
     private final ObjectMapper json;
     private final JdbcTemplate jdbc;
-    private final EnvelopeCryptoService crypto;
     private final WorkspaceGenerationWorker worker;
+    private UUID stage;
+    private UUID lastTurn;
+    private String base;
 
-    @Test
-    void detectsTopicsAndMapsSuggestedBoundariesToMainTurnSequenceNumbers() throws Exception {
+    @BeforeAll
+    static void installPlatformCredential(
+            @Autowired JdbcTemplate jdbc, @Autowired EnvelopeCryptoService crypto)
+            throws GeneralSecurityException {
         var credential = UUID.randomUUID();
         var sealed = crypto.encrypt(null, credential, "mock-platform-key");
         jdbc.update(
@@ -96,20 +105,33 @@ class ChapterTopicLiveSmokeTest {
                 sealed.getEncryptedSecret(),
                 sealed.getWrappedDek(),
                 sealed.getKekVersion());
+    }
+
+    @BeforeEach
+    void createStageWithTwoTurns() {
         var user = LocalDemoIdentity.USER_ID;
         var project = Pg16TestFixtures.insertProject(jdbc, user, "Chapter smoke", "ACTIVE");
         var conversation = Pg16TestFixtures.insertConversation(jdbc, project, "Design review");
-        var stage = Pg16TestFixtures.insertMainStage(jdbc, project, conversation, 1, "Storage");
+        stage = Pg16TestFixtures.insertMainStage(jdbc, project, conversation, 1, "Storage");
         Pg16TestFixtures.insertTurn(
                 jdbc, user, project, conversation, stage, null, 4, "Choose a DB.", "PostgreSQL.");
-        Pg16TestFixtures.insertTurn(
-                jdbc, user, project, conversation, stage, null, 9, "Which extension?", "pgvector.");
+        lastTurn =
+                Pg16TestFixtures.insertTurn(
+                        jdbc,
+                        user,
+                        project,
+                        conversation,
+                        stage,
+                        null,
+                        9,
+                        "Which extension?",
+                        "pgvector.");
+        base = "/api/v1/projects/" + project + "/conversations/" + conversation;
+    }
 
-        String base = "/api/v1/projects/" + project + "/conversations/" + conversation;
+    private UUID runJob(String path) throws Exception {
         var accepted =
-                mvc.perform(
-                                post(base + "/stages/{stage}/chapters/detect-topics", stage)
-                                        .header("Idempotency-Key", UUID.randomUUID().toString()))
+                mvc.perform(post(path).header("Idempotency-Key", UUID.randomUUID().toString()))
                         .andExpect(status().isAccepted())
                         .andReturn();
         var job =
@@ -118,6 +140,12 @@ class ChapterTopicLiveSmokeTest {
                                 .path("jobId")
                                 .asText());
         assertThat(worker.runNext()).isTrue();
+        return job;
+    }
+
+    @Test
+    void detectsTopicsAndMapsSuggestedBoundariesToMainTurnSequenceNumbers() throws Exception {
+        var job = runJob(base + "/stages/" + stage + "/chapters/detect-topics");
         mvc.perform(get(base + "/jobs/{job}", job))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.taskType").value("CHAPTER_TOPIC_DETECTION"))
@@ -126,5 +154,48 @@ class ChapterTopicLiveSmokeTest {
                 .andExpect(jsonPath("$.suggestions[0].title").value("Discussion"))
                 .andExpect(jsonPath("$.suggestions[0].startSequenceNo").value(4))
                 .andExpect(jsonPath("$.suggestions[0].endSequenceNo").value(9));
+    }
+
+    @Test
+    void generatesAndPersistsDraftForSelectedChapter() throws Exception {
+        String chapters = base + "/stages/" + stage + "/chapters";
+        var created =
+                mvc.perform(
+                                post(chapters)
+                                        .contentType(MediaType.APPLICATION_JSON)
+                                        .content(
+                                                """
+                                                {"title":"Extensions","startSequenceNo":9,"endSequenceNo":9}
+                                                """))
+                        .andExpect(status().isCreated())
+                        .andReturn();
+        var chapter = json.readTree(created.getResponse().getContentAsByteArray());
+        var chapterId = UUID.fromString(chapter.required("id").asText());
+        var job = runJob(chapters + "/" + chapterId + "/summaries/generate");
+
+        var completed =
+                mvc.perform(get(base + "/jobs/{job}", job))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.status").value("COMPLETED"))
+                        .andExpect(jsonPath("$.taskType").value("CHAPTER_SUMMARY_GENERATION"))
+                        .andExpect(jsonPath("$.turnIds.length()").value(1))
+                        .andExpect(jsonPath("$.turnIds[0]").value(lastTurn.toString()))
+                        .andReturn();
+        var result = json.readTree(completed.getResponse().getContentAsByteArray());
+        var draft = result.required("draft").asText();
+        assertThat(draft).startsWith("[MOCK]").contains("history=1,");
+        var stored =
+                jdbc.queryForMap(
+                        """
+                        SELECT approval_status, summary_text, source_revision_snapshot
+                        FROM contextflow.chapter_summaries WHERE chapter_id = ? AND id = ?
+                        """,
+                        chapterId,
+                        UUID.fromString(result.required("summaryId").asText()));
+        assertThat(stored)
+                .containsEntry("approval_status", "DRAFT")
+                .containsEntry("summary_text", draft)
+                .containsEntry(
+                        "source_revision_snapshot", chapter.required("sourceRevision").asLong());
     }
 }
