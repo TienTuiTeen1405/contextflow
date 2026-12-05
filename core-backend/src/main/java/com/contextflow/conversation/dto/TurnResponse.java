@@ -21,6 +21,7 @@ public class TurnResponse {
     private UUID subBranchId;
     private UUID chapterId;
     private long sequenceNo;
+    private long subBranchCount;
     private long sourceRevision;
     private List<ContentBlockResponse> userContentBlocks;
     private List<QuoteSavedResponse> quotes;

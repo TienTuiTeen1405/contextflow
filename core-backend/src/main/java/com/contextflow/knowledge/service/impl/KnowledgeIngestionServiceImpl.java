@@ -30,6 +30,16 @@ public class KnowledgeIngestionServiceImpl implements KnowledgeIngestionService 
 
     @Override
     @Transactional
+    public KnowledgeIngestionResult ingestIfStillOnMain(TurnIngestionRequest request) {
+        if (!repository.lockLiveMainTurn(
+                request.getProjectId(), request.getMainStageId(), request.getTurnId())) {
+            return KnowledgeIngestionResult.builder().skipped(true).build();
+        }
+        return ingestCommittedMainTurn(request);
+    }
+
+    @Override
+    @Transactional
     public KnowledgeIngestionResult ingestCommittedMainTurn(TurnIngestionRequest request) {
         if (request == null || request.getProjectId() == null || request.getTurnId() == null) {
             throw ApiProblem.invalid("projectId and turnId are required for KB ingestion.");

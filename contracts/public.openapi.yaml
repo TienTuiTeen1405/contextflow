@@ -1907,7 +1907,7 @@ paths:
             format: uuid
       responses:
         "200":
-          description: Living outline of a conversation (Main Stages ordered ascending; chapters and subBranches empty in M1)
+          description: Main Stages in stage order, with their chapters and anchored sub-branches
           content:
             application/json:
               schema:
@@ -2896,7 +2896,587 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
       x-implementation-status: implemented
+  /api/v1/projects/{projectId}/conversations/{conversationId}/stages/{stageId}/turns:
+    get:
+      operationId: listConversationStageTurns
+      summary: Read committed Main turns within a conversation
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/projectId"
+        - $ref: "#/components/parameters/conversationId"
+        - $ref: "#/components/parameters/stageId"
+        - name: afterSequence
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            format: int64
+        - name: beforeSequence
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            format: int64
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Turns"
+        default:
+          $ref: "#/components/responses/WorkspaceError"
+      x-implementation-status: implemented
+  /api/v1/projects/{projectId}/conversations/{conversationId}/stages/{stageId}/rollover:
+    post:
+      operationId: rolloverStage
+      summary: Continue in a new Main Stage with an independent epoch
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/projectId"
+        - $ref: "#/components/parameters/conversationId"
+        - $ref: "#/components/parameters/stageId"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StageCreateInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StageView"
+        default:
+          $ref: "#/components/responses/WorkspaceError"
+      x-implementation-status: implemented
+  /api/v1/projects/{projectId}/conversations/{conversationId}/stages/{stageId}/macro-fork:
+    post:
+      operationId: macroForkStage
+      summary: Fork a parallel Main Stage from the selected source
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/projectId"
+        - $ref: "#/components/parameters/conversationId"
+        - $ref: "#/components/parameters/stageId"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StageCreateInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StageView"
+        default:
+          $ref: "#/components/responses/WorkspaceError"
+      x-implementation-status: implemented
+  /api/v1/projects/{projectId}/conversations/{conversationId}/stages/{stageId}/sub-branches:
+    post:
+      operationId: createSubBranch
+      summary: Create a branch anchored to a Main turn
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/projectId"
+        - $ref: "#/components/parameters/conversationId"
+        - $ref: "#/components/parameters/stageId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SubBranchCreateInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SubBranchView"
+        default:
+          $ref: "#/components/responses/WorkspaceError"
+      x-implementation-status: implemented
+  /api/v1/projects/{projectId}/conversations/{conversationId}/sub-branches/{branchId}:
+    patch:
+      operationId: updateSubBranch
+      summary: Rename, archive or restore a branch
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/projectId"
+        - $ref: "#/components/parameters/conversationId"
+        - $ref: "#/components/parameters/branchId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConversationPatchInput"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SubBranchView"
+        default:
+          $ref: "#/components/responses/WorkspaceError"
+      x-implementation-status: implemented
+    delete:
+      operationId: deleteSubBranch
+      summary: Delete a branch and purge its continuity data
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/projectId"
+        - $ref: "#/components/parameters/conversationId"
+        - $ref: "#/components/parameters/branchId"
+        - $ref: "#/components/parameters/idempotencyKey"
+      responses:
+        "204":
+          description: Deleted
+        default:
+          $ref: "#/components/responses/WorkspaceError"
+      x-implementation-status: implemented
+  /api/v1/projects/{projectId}/conversations/{conversationId}/sub-branches/{branchId}/turns:
+    get:
+      operationId: listSubBranchTurns
+      summary: Read a branch page with its Main anchor
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/projectId"
+        - $ref: "#/components/parameters/conversationId"
+        - $ref: "#/components/parameters/branchId"
+        - name: afterSequence
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            format: int64
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BranchTurnPage"
+        default:
+          $ref: "#/components/responses/WorkspaceError"
+      x-implementation-status: implemented
+  /api/v1/projects/{projectId}/conversations/{conversationId}/sub-branches/{branchId}/turns/{turnId}:
+    delete:
+      operationId: deleteBranchTurn
+      summary: Delete a turn and replace its branch epoch
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/projectId"
+        - $ref: "#/components/parameters/conversationId"
+        - $ref: "#/components/parameters/branchId"
+        - $ref: "#/components/parameters/turnId"
+        - $ref: "#/components/parameters/idempotencyKey"
+      responses:
+        "204":
+          description: Deleted
+        default:
+          $ref: "#/components/responses/WorkspaceError"
+      x-implementation-status: implemented
+  /api/v1/projects/{projectId}/conversations/{conversationId}/stages/{stageId}/retroactive-branch/preview:
+    post:
+      operationId: previewRetroactiveBranch
+      summary: Validate the selected Main turns and fingerprint the source
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/projectId"
+        - $ref: "#/components/parameters/conversationId"
+        - $ref: "#/components/parameters/stageId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RetroactivePreviewInput"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RetroactiveSelection"
+        default:
+          $ref: "#/components/responses/WorkspaceError"
+      x-implementation-status: implemented
+  /api/v1/projects/{projectId}/conversations/{conversationId}/stages/{stageId}/retroactive-branch:
+    post:
+      operationId: applyRetroactiveBranch
+      summary: "Move the previewed turns and replace both routes' continuity atomically"
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/projectId"
+        - $ref: "#/components/parameters/conversationId"
+        - $ref: "#/components/parameters/stageId"
+        - $ref: "#/components/parameters/idempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RetroactiveSelection"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SubBranchView"
+        default:
+          $ref: "#/components/responses/WorkspaceError"
+      x-implementation-status: implemented
+  /api/v1/projects/{projectId}/conversations/{conversationId}/sub-branches/{branchId}/merge-selection:
+    post:
+      operationId: mergeBranchSelection
+      summary: Save selected branch turns to project knowledge
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/projectId"
+        - $ref: "#/components/parameters/conversationId"
+        - $ref: "#/components/parameters/branchId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TurnSelectionInput"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SelectionResult"
+        default:
+          $ref: "#/components/responses/WorkspaceError"
+      x-implementation-status: implemented
+  /api/v1/projects/{projectId}/conversations/{conversationId}/sub-branches/{branchId}/condense:
+    post:
+      operationId: condenseBranch
+      summary: Generate a branch note draft using a Platform credential
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/projectId"
+        - $ref: "#/components/parameters/conversationId"
+        - $ref: "#/components/parameters/branchId"
+        - $ref: "#/components/parameters/idempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CondenseInput"
+      responses:
+        "202":
+          description: Accepted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkspaceJobAccepted"
+        default:
+          $ref: "#/components/responses/WorkspaceError"
+      x-implementation-status: implemented
+  /api/v1/projects/{projectId}/conversations/{conversationId}/sub-branches/{branchId}/condense/{jobId}:
+    get:
+      operationId: getCondenseDraft
+      summary: Read the selected sources and review the draft
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/projectId"
+        - $ref: "#/components/parameters/conversationId"
+        - $ref: "#/components/parameters/branchId"
+        - $ref: "#/components/parameters/jobId"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkspaceJobView"
+        default:
+          $ref: "#/components/responses/WorkspaceError"
+      x-implementation-status: implemented
+  /api/v1/projects/{projectId}/conversations/{conversationId}/sub-branches/{branchId}/condense/{jobId}/confirm:
+    post:
+      operationId: confirmCondenseDraft
+      summary: Save the reviewed note to project knowledge
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/projectId"
+        - $ref: "#/components/parameters/conversationId"
+        - $ref: "#/components/parameters/branchId"
+        - $ref: "#/components/parameters/jobId"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CondenseConfirmInput"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KnowledgeItemResult"
+        default:
+          $ref: "#/components/responses/WorkspaceError"
+      x-implementation-status: implemented
+  /api/v1/projects/{projectId}/conversations/{conversationId}/jobs/{jobId}:
+    get:
+      operationId: readWorkspaceJob
+      summary: Read the status and review data for a workspace job
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/projectId"
+        - $ref: "#/components/parameters/conversationId"
+        - $ref: "#/components/parameters/jobId"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkspaceJobView"
+        default:
+          $ref: "#/components/responses/WorkspaceError"
+      x-implementation-status: implemented
+  /api/v1/projects/{projectId}/conversations/{conversationId}/stages/{stageId}/chapters:
+    post:
+      operationId: createChapter
+      summary: Group consecutive Main turns into a chapter
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/projectId"
+        - $ref: "#/components/parameters/conversationId"
+        - $ref: "#/components/parameters/stageId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChapterCreateInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChapterView"
+        default:
+          $ref: "#/components/responses/WorkspaceError"
+      x-implementation-status: implemented
+  /api/v1/projects/{projectId}/conversations/{conversationId}/stages/{stageId}/chapters/{chapterId}:
+    patch:
+      operationId: editChapter
+      summary: Rename, adjust, split or merge a chapter
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/projectId"
+        - $ref: "#/components/parameters/conversationId"
+        - $ref: "#/components/parameters/stageId"
+        - $ref: "#/components/parameters/chapterId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChapterEditInput"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChapterView"
+        default:
+          $ref: "#/components/responses/WorkspaceError"
+      x-implementation-status: implemented
+  /api/v1/projects/{projectId}/conversations/{conversationId}/stages/{stageId}/chapters/detect-topics:
+    post:
+      operationId: detectChapterTopics
+      summary: Propose chapter boundaries for review
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/projectId"
+        - $ref: "#/components/parameters/conversationId"
+        - $ref: "#/components/parameters/stageId"
+        - $ref: "#/components/parameters/idempotencyKey"
+      responses:
+        "202":
+          description: Accepted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkspaceJobAccepted"
+        default:
+          $ref: "#/components/responses/WorkspaceError"
+      x-implementation-status: implemented
+  /api/v1/projects/{projectId}/conversations/{conversationId}/stages/{stageId}/chapters/{chapterId}/summaries/generate:
+    post:
+      operationId: generateChapterSummary
+      summary: Generate a draft chapter summary
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/projectId"
+        - $ref: "#/components/parameters/conversationId"
+        - $ref: "#/components/parameters/stageId"
+        - $ref: "#/components/parameters/chapterId"
+        - $ref: "#/components/parameters/idempotencyKey"
+      responses:
+        "202":
+          description: Accepted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkspaceJobAccepted"
+        default:
+          $ref: "#/components/responses/WorkspaceError"
+      x-implementation-status: implemented
+  /api/v1/projects/{projectId}/conversations/{conversationId}/stages/{stageId}/chapters/{chapterId}/summaries/{summaryId}/approve:
+    put:
+      operationId: approveChapterSummary
+      summary: Approve the summary or save a user-edited version
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/projectId"
+        - $ref: "#/components/parameters/conversationId"
+        - $ref: "#/components/parameters/stageId"
+        - $ref: "#/components/parameters/chapterId"
+        - $ref: "#/components/parameters/summaryId"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChapterSummaryApproval"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChapterSummaryView"
+        default:
+          $ref: "#/components/responses/WorkspaceError"
+      x-implementation-status: implemented
 components:
+  parameters:
+    projectId:
+      name: projectId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    conversationId:
+      name: conversationId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    stageId:
+      name: stageId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    branchId:
+      name: branchId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    turnId:
+      name: turnId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    jobId:
+      name: jobId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    chapterId:
+      name: chapterId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    summaryId:
+      name: summaryId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    idempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 255
+  responses:
+    WorkspaceError:
+      description: Normalized workspace error
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
   securitySchemes:
     bearerAuth:
       type: http
@@ -3374,6 +3954,9 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/QuoteSaved"
+        subBranchCount:
+          type: integer
+          minimum: 0
         mainReferences:
           type: array
           items:
@@ -3393,6 +3976,7 @@ components:
         - userContentBlocks
         - quotes
         - mainReferences
+        - subBranchCount
         - assistantText
         - createdAt
       additionalProperties: false
@@ -5447,6 +6031,382 @@ components:
         - availabilityStatus
         - sourceLinkStatus
         - updatedAt
+      additionalProperties: false
+    StageCreateInput:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+          pattern: "\\S"
+      additionalProperties: false
+    SubBranchCreateInput:
+      type: object
+      properties:
+        anchorTurnId:
+          type: string
+          format: uuid
+        title:
+          type: string
+          minLength: 1
+          pattern: "\\S"
+      required:
+        - anchorTurnId
+        - title
+      additionalProperties: false
+    SubBranchView:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        mainStageId:
+          type: string
+          format: uuid
+        anchorTurnId:
+          type: string
+          format: uuid
+        title:
+          type: string
+        status:
+          $ref: "#/components/schemas/ConversationStatus"
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - mainStageId
+        - anchorTurnId
+        - title
+        - status
+        - createdAt
+      additionalProperties: false
+    BranchTurnPage:
+      type: object
+      properties:
+        anchor:
+          $ref: "#/components/schemas/Turn"
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Turn"
+        nextAfterSequence:
+          type: integer
+          minimum: 0
+          format: int64
+        hasMore:
+          type: boolean
+      required:
+        - anchor
+        - items
+        - nextAfterSequence
+        - hasMore
+      additionalProperties: false
+    RetroactivePreviewInput:
+      type: object
+      properties:
+        anchorTurnId:
+          type: string
+          format: uuid
+        title:
+          type: string
+          minLength: 1
+          pattern: "\\S"
+        turnIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+          minItems: 1
+          uniqueItems: true
+      required:
+        - anchorTurnId
+        - title
+        - turnIds
+      additionalProperties: false
+    RetroactiveSelection:
+      type: object
+      properties:
+        anchorTurnId:
+          type: string
+          format: uuid
+        title:
+          type: string
+          minLength: 1
+          pattern: "\\S"
+        turnIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+          minItems: 1
+          uniqueItems: true
+        fingerprint:
+          type: string
+          pattern: "^[0-9a-f]{64}$"
+      required:
+        - anchorTurnId
+        - title
+        - turnIds
+        - fingerprint
+      additionalProperties: false
+    TurnSelectionInput:
+      type: object
+      properties:
+        turnIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+          minItems: 1
+          uniqueItems: true
+      required:
+        - turnIds
+      additionalProperties: false
+    SelectionResult:
+      type: object
+      properties:
+        id:
+          anyOf:
+            - type: string
+              format: uuid
+            - type: "null"
+        knowledgeItemIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+      required:
+        - knowledgeItemIds
+      additionalProperties: false
+    CondenseInput:
+      oneOf:
+        - type: object
+          properties:
+            mode:
+              type: string
+              enum:
+                - ALL
+          required:
+            - mode
+          additionalProperties: false
+        - type: object
+          properties:
+            mode:
+              type: string
+              enum:
+                - CHERRY_PICK
+            turnIds:
+              type: array
+              items:
+                type: string
+                format: uuid
+              minItems: 1
+              uniqueItems: true
+          required:
+            - mode
+            - turnIds
+          additionalProperties: false
+    CondenseConfirmInput:
+      type: object
+      properties:
+        content:
+          type: string
+          minLength: 1
+          pattern: "\\S"
+      additionalProperties: false
+    KnowledgeItemResult:
+      type: object
+      properties:
+        knowledgeItemId:
+          type: string
+          format: uuid
+      required:
+        - knowledgeItemId
+      additionalProperties: false
+    WorkspaceJobAccepted:
+      type: object
+      properties:
+        jobId:
+          type: string
+          format: uuid
+      required:
+        - jobId
+      additionalProperties: false
+    ChapterCreateInput:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+          pattern: "\\S"
+        startSequenceNo:
+          type: integer
+          minimum: 1
+          format: int64
+        endSequenceNo:
+          type: integer
+          minimum: 1
+          format: int64
+      required:
+        - title
+        - startSequenceNo
+        - endSequenceNo
+      additionalProperties: false
+    ChapterEditInput:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+          pattern: "\\S"
+        startSequenceNo:
+          type: integer
+          minimum: 1
+          format: int64
+        endSequenceNo:
+          type: integer
+          minimum: 1
+          format: int64
+        splitAtSequenceNo:
+          type: integer
+          minimum: 1
+          format: int64
+        splitTitle:
+          type: string
+          minLength: 1
+          pattern: "\\S"
+        mergeWithChapterId:
+          type: string
+          format: uuid
+        expectedRevision:
+          type: integer
+          minimum: 1
+          format: int64
+      additionalProperties: false
+      minProperties: 1
+    ChapterView:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        mainStageId:
+          type: string
+          format: uuid
+        title:
+          type: string
+        displayOrder:
+          type: integer
+          minimum: 1
+          format: int64
+        startSequenceNo:
+          anyOf:
+            - type: integer
+              minimum: 1
+              format: int64
+            - type: "null"
+        endSequenceNo:
+          anyOf:
+            - type: integer
+              minimum: 1
+              format: int64
+            - type: "null"
+        sourceRevision:
+          type: integer
+          minimum: 1
+          format: int64
+      required:
+        - id
+        - mainStageId
+        - title
+        - displayOrder
+        - startSequenceNo
+        - endSequenceNo
+        - sourceRevision
+      additionalProperties: false
+    ChapterSummaryApproval:
+      type: object
+      properties:
+        text:
+          type: string
+          minLength: 1
+          pattern: "\\S"
+      additionalProperties: false
+    ChapterSummaryView:
+      type: object
+      properties:
+        summaryId:
+          type: string
+          format: uuid
+        approvalStatus:
+          type: string
+          enum:
+            - USER_APPROVED
+            - USER_EDITED
+        text:
+          type: string
+      required:
+        - summaryId
+        - approvalStatus
+        - text
+      additionalProperties: false
+    WorkspaceJobView:
+      type: object
+      properties:
+        jobId:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+            - PENDING
+            - PROCESSING
+            - REVIEW_REQUIRED
+            - COMPLETED
+            - FAILED
+            - CANCELLED
+        taskType:
+          type: string
+          enum:
+            - SUB_BRANCH_CHERRY_PICK_CONDENSE
+            - SUB_BRANCH_CONDENSE_ALL
+            - CHAPTER_TOPIC_DETECTION
+            - CHAPTER_SUMMARY_GENERATION
+        turnIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+        draft:
+          anyOf:
+            - type: string
+            - type: "null"
+        suggestions:
+          anyOf:
+            - type: array
+              items:
+                $ref: "#/components/schemas/ChapterCreateInput"
+            - type: "null"
+        summaryId:
+          anyOf:
+            - type: string
+              format: uuid
+            - type: "null"
+        knowledgeItemId:
+          anyOf:
+            - type: string
+              format: uuid
+            - type: "null"
+        errorCode:
+          anyOf:
+            - type: string
+            - type: "null"
+      required:
+        - jobId
+        - status
+        - taskType
+        - turnIds
       additionalProperties: false
 x-sources:
   - pageId: "1704081"

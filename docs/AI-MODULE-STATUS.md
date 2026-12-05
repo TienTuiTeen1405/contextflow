@@ -108,3 +108,22 @@ cd core-backend && ./mvnw.cmd -B verify
 # Kiểm tra hợp đồng Core <-> AI
 npm run contracts:check
 ```
+
+### Live smoke
+
+Test C02 gọi `POST /internal/v1/ai/generate` qua `GenerateAiClient` cho cả hai mode Condense. Testcontainers chạy image của `ai-service` ở mode MOCK trên cổng tạm. Test kiểm tra HTTP 200 và bản tóm tắt trả về sau khi FastAPI xác thực payload. Cần Docker và JDK 21.
+
+Từ root repo, chạy bằng PowerShell:
+
+```powershell
+docker build -t contextflow-ai-service:live-smoke ./ai-service
+cd core-backend
+$env:AI_SERVICE_MOCK = "true"
+.\mvnw.cmd -Dtest=CondenseLiveSmokeTest test
+```
+
+Khi chạy `verify`, Maven cũng chạy live smoke nếu `AI_SERVICE_MOCK=true`. Bỏ biến này để trở về chế độ mặc định.
+
+Với cùng image và biến môi trường, chạy `.\mvnw.cmd -Dtest=ChapterTopicLiveSmokeTest test` từ `core-backend` để kiểm tra C03. Test gửi `POST .../stages/{stageId}/chapters/detect-topics`, nhận HTTP 202, chạy worker với PostgreSQL và ai-service MOCK, rồi đọc job để kiểm tra đề xuất Chapter khớp với số thứ tự của các Turn trên Main.
+
+Lệnh trên cũng chạy C04. Để chỉ chạy C04, dùng `.\mvnw.cmd "-Dtest=ChapterTopicLiveSmokeTest#generatesAndPersistsDraftForSelectedChapter" test`. Test gửi `POST .../chapters/{chapterId}/summaries/generate`, kiểm tra job chỉ dùng Turn thuộc Chapter đã chọn và đối chiếu `summaryId`, nội dung cùng phiên bản nguồn với bản `DRAFT` trong PostgreSQL.

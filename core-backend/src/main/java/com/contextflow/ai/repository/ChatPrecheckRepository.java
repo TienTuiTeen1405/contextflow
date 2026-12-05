@@ -23,6 +23,40 @@ public class ChatPrecheckRepository {
     private final JdbcTemplate jdbcTemplate;
     private final ObjectMapper objectMapper;
 
+    /**
+     * Count the entire active epoch, including opaque provider signatures and historical quote
+     * snapshots.
+     */
+    public long continuityBytes(UUID projectId, UUID epochId) {
+        return jdbcTemplate.queryForObject(
+                """
+                SELECT COALESCE(SUM(octet_length(e.native_output_steps::text)::bigint
+                    + COALESCE((SELECT sum(octet_length(b->>'text')) FROM jsonb_array_elements(t.user_content_blocks) b WHERE b->>'type'='TEXT'),0)
+                    + COALESCE((SELECT sum(octet_length(q.snapshot_text)) FROM contextflow.turn_quote_references q WHERE q.turn_id=t.id),0)
+                ),0)::bigint
+                FROM contextflow.continuity_turn_entries e JOIN contextflow.turns t
+                  ON t.project_id=e.project_id AND t.id=e.turn_id
+                WHERE e.project_id=? AND e.epoch_id=?
+                """,
+                Long.class,
+                projectId,
+                epochId);
+    }
+
+    /** Held through request acceptance, so lifecycle mutations see all accepted chats. */
+    public boolean lockConversationForChat(UUID projectId, UUID conversationId) {
+        return !jdbcTemplate
+                .queryForList(
+                        """
+                        SELECT id FROM contextflow.conversations
+                        WHERE project_id = ? AND id = ? FOR SHARE
+                        """,
+                        UUID.class,
+                        projectId,
+                        conversationId)
+                .isEmpty();
+    }
+
     public Optional<Long> findEffectiveUserMonthlyLimit(UUID userId) {
         Optional<Long> userOverride = queryLimit("USER", userId);
         if (userOverride.isPresent()) {
@@ -133,10 +167,13 @@ public class ChatPrecheckRepository {
                     jdbcTemplate
                             .query(
                                     """
-                                    SELECT summary_text, version::text AS rev
-                                    FROM contextflow.chapter_summaries
-                                    WHERE project_id = ? AND id = ?
-                                      AND approval_status IN ('USER_APPROVED', 'USER_EDITED')
+                                    SELECT cs.summary_text, cs.version::text AS rev FROM contextflow.chapter_summaries cs
+                                    JOIN contextflow.chapters ch ON ch.id=cs.chapter_id AND ch.source_revision=cs.source_revision_snapshot
+                                    JOIN contextflow.main_stages ms ON ms.id=ch.main_stage_id
+                                    JOIN contextflow.conversations c ON c.id=ch.conversation_id
+                                    WHERE cs.project_id = ? AND cs.id = ?
+                                      AND cs.approval_status IN ('USER_APPROVED', 'USER_EDITED')
+                                      AND ms.status IN ('ACTIVE','LOCKED_READONLY') AND c.status<>'DELETING'
                                     """,
                                     (rs, idx) ->
                                             QuoteSourceData.builder()
@@ -293,7 +330,10 @@ public class ChatPrecheckRepository {
                         """
                         SELECT t.assistant_text, t.source_revision::text AS rev
                         FROM contextflow.turns t
-                        WHERE t.project_id = ? AND t.id = ?
+                        JOIN contextflow.conversations c ON c.id=t.conversation_id
+                        JOIN contextflow.main_stages ms ON ms.id=t.main_stage_id
+                        WHERE t.project_id = ? AND t.id = ? AND c.status<>'DELETING'
+                          AND ms.status IN ('ACTIVE','LOCKED_READONLY')
                         """
                                 + branchClause
                                 + """
