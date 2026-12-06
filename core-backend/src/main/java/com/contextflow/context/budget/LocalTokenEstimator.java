@@ -66,6 +66,10 @@ public class LocalTokenEstimator {
         return applySafetyMultiplier(estimateRawTokens(text));
     }
 
+    public long estimateTokensForBytes(long bytes) {
+        return (long) Math.ceil(Math.ceil(bytes / 4.0d) * SAFETY_MULTIPLIER);
+    }
+
     public int estimateEnvelopeTokens(PromptEnvelopeDto envelope) {
         return applySafetyMultiplier(estimateEnvelopeRawTokens(envelope));
     }

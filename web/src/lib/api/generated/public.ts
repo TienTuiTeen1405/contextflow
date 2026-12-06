@@ -573,6 +573,330 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/projects/{projectId}/conversations/{conversationId}/stages/{stageId}/turns": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Read committed Main turns within a conversation */
+    get: operations["listConversationStageTurns"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/projects/{projectId}/conversations/{conversationId}/stages/{stageId}/rollover": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Continue in a new Main Stage with an independent epoch */
+    post: operations["rolloverStage"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/projects/{projectId}/conversations/{conversationId}/stages/{stageId}/macro-fork": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Fork a parallel Main Stage from the selected source */
+    post: operations["macroForkStage"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/projects/{projectId}/conversations/{conversationId}/stages/{stageId}/sub-branches": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Create a branch anchored to a Main turn */
+    post: operations["createSubBranch"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/projects/{projectId}/conversations/{conversationId}/sub-branches/{branchId}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /** Delete a branch and purge its continuity data */
+    delete: operations["deleteSubBranch"];
+    options?: never;
+    head?: never;
+    /** Rename, archive or restore a branch */
+    patch: operations["updateSubBranch"];
+    trace?: never;
+  };
+  "/api/v1/projects/{projectId}/conversations/{conversationId}/sub-branches/{branchId}/turns": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Read a branch page with its Main anchor */
+    get: operations["listSubBranchTurns"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/projects/{projectId}/conversations/{conversationId}/sub-branches/{branchId}/turns/{turnId}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /** Delete a turn and replace its branch epoch */
+    delete: operations["deleteBranchTurn"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/projects/{projectId}/conversations/{conversationId}/stages/{stageId}/retroactive-branch/preview": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Validate the selected Main turns and fingerprint the source */
+    post: operations["previewRetroactiveBranch"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/projects/{projectId}/conversations/{conversationId}/stages/{stageId}/retroactive-branch": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Move the previewed turns and replace both routes' continuity atomically */
+    post: operations["applyRetroactiveBranch"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/projects/{projectId}/conversations/{conversationId}/sub-branches/{branchId}/merge-selection": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Save selected branch turns to project knowledge */
+    post: operations["mergeBranchSelection"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/projects/{projectId}/conversations/{conversationId}/sub-branches/{branchId}/condense": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Generate a branch note draft using a Platform credential */
+    post: operations["condenseBranch"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/projects/{projectId}/conversations/{conversationId}/sub-branches/{branchId}/condense/{jobId}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Read the selected sources and review the draft */
+    get: operations["getCondenseDraft"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/projects/{projectId}/conversations/{conversationId}/sub-branches/{branchId}/condense/{jobId}/confirm": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Save the reviewed note to project knowledge */
+    post: operations["confirmCondenseDraft"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/projects/{projectId}/conversations/{conversationId}/jobs/{jobId}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Read the status and review data for a workspace job */
+    get: operations["readWorkspaceJob"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/projects/{projectId}/conversations/{conversationId}/stages/{stageId}/chapters": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Group consecutive Main turns into a chapter */
+    post: operations["createChapter"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/projects/{projectId}/conversations/{conversationId}/stages/{stageId}/chapters/{chapterId}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /** Rename, adjust, split or merge a chapter */
+    patch: operations["editChapter"];
+    trace?: never;
+  };
+  "/api/v1/projects/{projectId}/conversations/{conversationId}/stages/{stageId}/chapters/detect-topics": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Propose chapter boundaries for review */
+    post: operations["detectChapterTopics"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/projects/{projectId}/conversations/{conversationId}/stages/{stageId}/chapters/{chapterId}/summaries/generate": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Generate a draft chapter summary */
+    post: operations["generateChapterSummary"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/projects/{projectId}/conversations/{conversationId}/stages/{stageId}/chapters/{chapterId}/summaries/{summaryId}/approve": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /** Approve the summary or save a user-edited version */
+    put: operations["approveChapterSummary"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/exports": {
     parameters: {
       query?: never;
@@ -855,6 +1179,7 @@ export interface components {
       sourceRevision: number;
       userContentBlocks: components["schemas"]["ContentBlock"][];
       quotes: components["schemas"]["QuoteSaved"][];
+      subBranchCount: number;
       mainReferences: components["schemas"]["MainReference"][];
       assistantText: string;
       /** Format: date-time */
@@ -1626,6 +1951,142 @@ export interface components {
       /** Format: date-time */
       updatedAt: string;
     };
+    StageCreateInput: {
+      title?: string;
+    };
+    SubBranchCreateInput: {
+      /** Format: uuid */
+      anchorTurnId: string;
+      title: string;
+    };
+    SubBranchView: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      mainStageId: string;
+      /** Format: uuid */
+      anchorTurnId: string;
+      title: string;
+      status: components["schemas"]["ConversationStatus"];
+      /** Format: date-time */
+      createdAt: string;
+    };
+    BranchTurnPage: {
+      anchor: components["schemas"]["Turn"];
+      items: components["schemas"]["Turn"][];
+      /** Format: int64 */
+      nextAfterSequence: number;
+      hasMore: boolean;
+    };
+    RetroactivePreviewInput: {
+      /** Format: uuid */
+      anchorTurnId: string;
+      title: string;
+      turnIds: string[];
+    };
+    RetroactiveSelection: {
+      /** Format: uuid */
+      anchorTurnId: string;
+      title: string;
+      turnIds: string[];
+      fingerprint: string;
+    };
+    TurnSelectionInput: {
+      turnIds: string[];
+    };
+    SelectionResult: {
+      id?: string | null;
+      knowledgeItemIds: string[];
+    };
+    CondenseInput:
+      | {
+          /** @enum {string} */
+          mode: "ALL";
+        }
+      | {
+          /** @enum {string} */
+          mode: "CHERRY_PICK";
+          turnIds: string[];
+        };
+    CondenseConfirmInput: {
+      content?: string;
+    };
+    KnowledgeItemResult: {
+      /** Format: uuid */
+      knowledgeItemId: string;
+    };
+    WorkspaceJobAccepted: {
+      /** Format: uuid */
+      jobId: string;
+    };
+    ChapterCreateInput: {
+      title: string;
+      /** Format: int64 */
+      startSequenceNo: number;
+      /** Format: int64 */
+      endSequenceNo: number;
+    };
+    ChapterEditInput: {
+      title?: string;
+      /** Format: int64 */
+      startSequenceNo?: number;
+      /** Format: int64 */
+      endSequenceNo?: number;
+      /** Format: int64 */
+      splitAtSequenceNo?: number;
+      splitTitle?: string;
+      /** Format: uuid */
+      mergeWithChapterId?: string;
+      /** Format: int64 */
+      expectedRevision?: number;
+    };
+    ChapterView: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      mainStageId: string;
+      title: string;
+      /** Format: int64 */
+      displayOrder: number;
+      startSequenceNo: number | null;
+      endSequenceNo: number | null;
+      /** Format: int64 */
+      sourceRevision: number;
+    };
+    ChapterSummaryApproval: {
+      text?: string;
+    };
+    ChapterSummaryView: {
+      /** Format: uuid */
+      summaryId: string;
+      /** @enum {string} */
+      approvalStatus: "USER_APPROVED" | "USER_EDITED";
+      text: string;
+    };
+    WorkspaceJobView: {
+      /** Format: uuid */
+      jobId: string;
+      /** @enum {string} */
+      status:
+        | "PENDING"
+        | "PROCESSING"
+        | "REVIEW_REQUIRED"
+        | "COMPLETED"
+        | "FAILED"
+        | "CANCELLED";
+      /** @enum {string} */
+      taskType:
+        | "SUB_BRANCH_CHERRY_PICK_CONDENSE"
+        | "SUB_BRANCH_CONDENSE_ALL"
+        | "CHAPTER_TOPIC_DETECTION"
+        | "CHAPTER_SUMMARY_GENERATION";
+      turnIds: string[];
+      draft?: string | null;
+      suggestions?: components["schemas"]["ChapterCreateInput"][] | null;
+      summaryId?: string | null;
+      knowledgeItemId?: string | null;
+      errorCode?: string | null;
+    };
     /** @enum {string} */
     ExportScope:
       | "PROJECT_ARCHIVE"
@@ -1672,8 +2133,28 @@ export interface components {
       expiresAt: string | null;
     };
   };
-  responses: never;
-  parameters: never;
+  responses: {
+    /** @description Normalized workspace error */
+    WorkspaceError: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        "application/json": components["schemas"]["ErrorEnvelope"];
+      };
+    };
+  };
+  parameters: {
+    projectId: string;
+    conversationId: string;
+    stageId: string;
+    branchId: string;
+    turnId: string;
+    jobId: string;
+    chapterId: string;
+    summaryId: string;
+    idempotencyKey: string;
+  };
   requestBodies: never;
   headers: never;
   pathItems: never;
@@ -4168,7 +4649,7 @@ export interface operations {
     };
     requestBody?: never;
     responses: {
-      /** @description Living outline of a conversation (Main Stages ordered ascending; chapters and subBranches empty in M1) */
+      /** @description Main Stages in stage order, with their chapters and anchored sub-branches */
       200: {
         headers: {
           [name: string]: unknown;
@@ -5276,6 +5757,576 @@ export interface operations {
           "application/json": components["schemas"]["ErrorEnvelope"];
         };
       };
+    };
+  };
+  listConversationStageTurns: {
+    parameters: {
+      query?: {
+        afterSequence?: number;
+        beforeSequence?: number;
+        limit?: number;
+      };
+      header?: never;
+      path: {
+        projectId: components["parameters"]["projectId"];
+        conversationId: components["parameters"]["conversationId"];
+        stageId: components["parameters"]["stageId"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Turns"];
+        };
+      };
+      default: components["responses"]["WorkspaceError"];
+    };
+  };
+  rolloverStage: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        projectId: components["parameters"]["projectId"];
+        conversationId: components["parameters"]["conversationId"];
+        stageId: components["parameters"]["stageId"];
+      };
+      cookie?: never;
+    };
+    requestBody?: {
+      content: {
+        "application/json": components["schemas"]["StageCreateInput"];
+      };
+    };
+    responses: {
+      /** @description Created */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["StageView"];
+        };
+      };
+      default: components["responses"]["WorkspaceError"];
+    };
+  };
+  macroForkStage: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        projectId: components["parameters"]["projectId"];
+        conversationId: components["parameters"]["conversationId"];
+        stageId: components["parameters"]["stageId"];
+      };
+      cookie?: never;
+    };
+    requestBody?: {
+      content: {
+        "application/json": components["schemas"]["StageCreateInput"];
+      };
+    };
+    responses: {
+      /** @description Created */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["StageView"];
+        };
+      };
+      default: components["responses"]["WorkspaceError"];
+    };
+  };
+  createSubBranch: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        projectId: components["parameters"]["projectId"];
+        conversationId: components["parameters"]["conversationId"];
+        stageId: components["parameters"]["stageId"];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["SubBranchCreateInput"];
+      };
+    };
+    responses: {
+      /** @description Created */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SubBranchView"];
+        };
+      };
+      default: components["responses"]["WorkspaceError"];
+    };
+  };
+  deleteSubBranch: {
+    parameters: {
+      query?: never;
+      header: {
+        "Idempotency-Key": components["parameters"]["idempotencyKey"];
+      };
+      path: {
+        projectId: components["parameters"]["projectId"];
+        conversationId: components["parameters"]["conversationId"];
+        branchId: components["parameters"]["branchId"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Deleted */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      default: components["responses"]["WorkspaceError"];
+    };
+  };
+  updateSubBranch: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        projectId: components["parameters"]["projectId"];
+        conversationId: components["parameters"]["conversationId"];
+        branchId: components["parameters"]["branchId"];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ConversationPatchInput"];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SubBranchView"];
+        };
+      };
+      default: components["responses"]["WorkspaceError"];
+    };
+  };
+  listSubBranchTurns: {
+    parameters: {
+      query?: {
+        afterSequence?: number;
+        limit?: number;
+      };
+      header?: never;
+      path: {
+        projectId: components["parameters"]["projectId"];
+        conversationId: components["parameters"]["conversationId"];
+        branchId: components["parameters"]["branchId"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["BranchTurnPage"];
+        };
+      };
+      default: components["responses"]["WorkspaceError"];
+    };
+  };
+  deleteBranchTurn: {
+    parameters: {
+      query?: never;
+      header: {
+        "Idempotency-Key": components["parameters"]["idempotencyKey"];
+      };
+      path: {
+        projectId: components["parameters"]["projectId"];
+        conversationId: components["parameters"]["conversationId"];
+        branchId: components["parameters"]["branchId"];
+        turnId: components["parameters"]["turnId"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Deleted */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      default: components["responses"]["WorkspaceError"];
+    };
+  };
+  previewRetroactiveBranch: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        projectId: components["parameters"]["projectId"];
+        conversationId: components["parameters"]["conversationId"];
+        stageId: components["parameters"]["stageId"];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["RetroactivePreviewInput"];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["RetroactiveSelection"];
+        };
+      };
+      default: components["responses"]["WorkspaceError"];
+    };
+  };
+  applyRetroactiveBranch: {
+    parameters: {
+      query?: never;
+      header: {
+        "Idempotency-Key": components["parameters"]["idempotencyKey"];
+      };
+      path: {
+        projectId: components["parameters"]["projectId"];
+        conversationId: components["parameters"]["conversationId"];
+        stageId: components["parameters"]["stageId"];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["RetroactiveSelection"];
+      };
+    };
+    responses: {
+      /** @description Created */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SubBranchView"];
+        };
+      };
+      default: components["responses"]["WorkspaceError"];
+    };
+  };
+  mergeBranchSelection: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        projectId: components["parameters"]["projectId"];
+        conversationId: components["parameters"]["conversationId"];
+        branchId: components["parameters"]["branchId"];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["TurnSelectionInput"];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SelectionResult"];
+        };
+      };
+      default: components["responses"]["WorkspaceError"];
+    };
+  };
+  condenseBranch: {
+    parameters: {
+      query?: never;
+      header: {
+        "Idempotency-Key": components["parameters"]["idempotencyKey"];
+      };
+      path: {
+        projectId: components["parameters"]["projectId"];
+        conversationId: components["parameters"]["conversationId"];
+        branchId: components["parameters"]["branchId"];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CondenseInput"];
+      };
+    };
+    responses: {
+      /** @description Accepted */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["WorkspaceJobAccepted"];
+        };
+      };
+      default: components["responses"]["WorkspaceError"];
+    };
+  };
+  getCondenseDraft: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        projectId: components["parameters"]["projectId"];
+        conversationId: components["parameters"]["conversationId"];
+        branchId: components["parameters"]["branchId"];
+        jobId: components["parameters"]["jobId"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["WorkspaceJobView"];
+        };
+      };
+      default: components["responses"]["WorkspaceError"];
+    };
+  };
+  confirmCondenseDraft: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        projectId: components["parameters"]["projectId"];
+        conversationId: components["parameters"]["conversationId"];
+        branchId: components["parameters"]["branchId"];
+        jobId: components["parameters"]["jobId"];
+      };
+      cookie?: never;
+    };
+    requestBody?: {
+      content: {
+        "application/json": components["schemas"]["CondenseConfirmInput"];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["KnowledgeItemResult"];
+        };
+      };
+      default: components["responses"]["WorkspaceError"];
+    };
+  };
+  readWorkspaceJob: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        projectId: components["parameters"]["projectId"];
+        conversationId: components["parameters"]["conversationId"];
+        jobId: components["parameters"]["jobId"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["WorkspaceJobView"];
+        };
+      };
+      default: components["responses"]["WorkspaceError"];
+    };
+  };
+  createChapter: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        projectId: components["parameters"]["projectId"];
+        conversationId: components["parameters"]["conversationId"];
+        stageId: components["parameters"]["stageId"];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ChapterCreateInput"];
+      };
+    };
+    responses: {
+      /** @description Created */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ChapterView"];
+        };
+      };
+      default: components["responses"]["WorkspaceError"];
+    };
+  };
+  editChapter: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        projectId: components["parameters"]["projectId"];
+        conversationId: components["parameters"]["conversationId"];
+        stageId: components["parameters"]["stageId"];
+        chapterId: components["parameters"]["chapterId"];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ChapterEditInput"];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ChapterView"];
+        };
+      };
+      default: components["responses"]["WorkspaceError"];
+    };
+  };
+  detectChapterTopics: {
+    parameters: {
+      query?: never;
+      header: {
+        "Idempotency-Key": components["parameters"]["idempotencyKey"];
+      };
+      path: {
+        projectId: components["parameters"]["projectId"];
+        conversationId: components["parameters"]["conversationId"];
+        stageId: components["parameters"]["stageId"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Accepted */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["WorkspaceJobAccepted"];
+        };
+      };
+      default: components["responses"]["WorkspaceError"];
+    };
+  };
+  generateChapterSummary: {
+    parameters: {
+      query?: never;
+      header: {
+        "Idempotency-Key": components["parameters"]["idempotencyKey"];
+      };
+      path: {
+        projectId: components["parameters"]["projectId"];
+        conversationId: components["parameters"]["conversationId"];
+        stageId: components["parameters"]["stageId"];
+        chapterId: components["parameters"]["chapterId"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Accepted */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["WorkspaceJobAccepted"];
+        };
+      };
+      default: components["responses"]["WorkspaceError"];
+    };
+  };
+  approveChapterSummary: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        projectId: components["parameters"]["projectId"];
+        conversationId: components["parameters"]["conversationId"];
+        stageId: components["parameters"]["stageId"];
+        chapterId: components["parameters"]["chapterId"];
+        summaryId: components["parameters"]["summaryId"];
+      };
+      cookie?: never;
+    };
+    requestBody?: {
+      content: {
+        "application/json": components["schemas"]["ChapterSummaryApproval"];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ChapterSummaryView"];
+        };
+      };
+      default: components["responses"]["WorkspaceError"];
     };
   };
   createExport: {

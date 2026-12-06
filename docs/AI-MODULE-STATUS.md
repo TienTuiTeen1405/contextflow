@@ -2,11 +2,14 @@
 
 > **Dành cho thành viên & AI Agent:** Đọc file này trước khi quét `ai-service/`, `poc/`, hoặc `core-backend/.../{context,knowledge,retrieval}` để nắm nhanh các thành phần đã hoàn thành, interface/endpoint có thể gọi ngay, và các điểm chờ tích hợp.
 
-**Cập nhật lần cuối:** 03/12/2026 (nhánh `feature/m3-context-search-dualpane` — hoàn thành Nhánh 3/3 Mốc 3: Context Box, Command Palette Search, `@Main` Candidates & Dual-Pane)
+**Cập nhật lần cuối:** 06/12/2026 — hoàn thành rà soát Mốc 2 (Sub-Branch, Quote, Chapters & Rollover)
 
 ---
 
 ## 1. Tổng quan tiến độ
+
+### A0. Mốc 2 — Sub-Branch, Quote, Chapters & Rollover: **DONE**
+Core backend đã có Sub-Branch CRUD/chat, phân trang Turn theo cursor, Condense với bước xác nhận người dùng, Rollover/Archive, Quote validation (SHA-256 + locator) và `@Main` reference, cùng Chapter CRUD, phát hiện chủ đề và sinh/tóm tắt Chapter qua AI Job. Condense sau xác nhận được đưa vào `knowledge_items` và `embedding_outbox` để xử lý embedding, sau đó truy vấn qua Hybrid Retrieval.
 
 ### A. 6 hạng mục mảng AI Service & AI Memory Engine
 
@@ -88,7 +91,7 @@
 
 ### B. Mốc 2–4 & Chuẩn bị Staging/Production
 
-1. **Mốc 2 (Sub-Branch, Quote & Chapters):** Sub-Branch CRUD/Chat, validate Quote (`SHA-256` + `locator`) & `@Main`, Retroactive Branching, Chapters & Chapter Summaries (`AI Job`), Rollover & Macro-Fork.
+1. **Mốc 2 (Sub-Branch, Quote & Chapters):** **DONE** (Sub-Branch CRUD/Chat, validate Quote `SHA-256` + `locator` & `@Main`, Retroactive Branching, Chapters & Chapter Summaries qua AI Job, Rollover & Macro-Fork).
 2. **Mốc 3 (SoT, KB Management & Search):** **DONE** toàn bộ Backend 3/3 nhánh (**Nhánh 1/3** `sot/` + `SourceOfTruthPort`; **Nhánh 2/3** `GET/DELETE knowledge-items`, `Promote Quote`, `linkStatus` trong Hybrid RAG; **Nhánh 3/3** `GET /context-box`, `GET /search`, `GET .../main-reference-candidates`, `GET .../sources/{sourceKind}/{sourceId}`). Sẵn sàng ghép Web Mốc 3 trên `web/src/lib/api/generated/public.ts`.
 3. **Mốc 4 (Deletion, Export, Admin & Security Hardening):** Deletion Sessions (`Main Stage`, `Conversation`, `Project` cleanup), Export (`Markdown`/`JSON`), Admin Portal (`ADM-01..07`, kết nối `EmbeddingCredentialProvider` đọc Platform Key từ DB), Auth thật (JWT + Google OAuth) và siết chặt cơ chế chặn profile `local-demo` (`#04`) theo hướng fail-closed trước khi deploy staging/prod.
 
@@ -108,3 +111,22 @@ cd core-backend && ./mvnw.cmd -B verify
 # Kiểm tra hợp đồng Core <-> AI
 npm run contracts:check
 ```
+
+### Live smoke
+
+`CondenseLiveSmokeTest` gọi `POST /internal/v1/ai/generate` qua `GenerateAiClient` cho cả hai mode Condense. Testcontainers chạy image của `ai-service` ở mode MOCK trên cổng tạm. Test kiểm tra HTTP 200 và bản tóm tắt trả về sau khi FastAPI xác thực payload. Cần Docker và JDK 21.
+
+Từ root repo, chạy bằng PowerShell:
+
+```powershell
+docker build -t contextflow-ai-service:live-smoke ./ai-service
+cd core-backend
+$env:AI_SERVICE_MOCK = "true"
+.\mvnw.cmd -Dtest=CondenseLiveSmokeTest test
+```
+
+Khi chạy `verify`, Maven cũng chạy live smoke nếu `AI_SERVICE_MOCK=true`. Bỏ biến này để trở về chế độ mặc định.
+
+Với cùng image và biến môi trường, chạy `.\mvnw.cmd -Dtest=ChapterTopicLiveSmokeTest test` từ `core-backend` để kiểm tra phát hiện chủ đề Chapter. Test gửi `POST .../stages/{stageId}/chapters/detect-topics`, nhận HTTP 202, chạy worker với PostgreSQL và ai-service MOCK, rồi đọc job để kiểm tra đề xuất Chapter khớp với số thứ tự của các Turn trên Main.
+
+Lệnh trên cũng chạy kiểm thử sinh tóm tắt Chapter. Để chạy riêng test này, dùng `.\mvnw.cmd "-Dtest=ChapterTopicLiveSmokeTest#generatesAndPersistsDraftForSelectedChapter" test`. Test gửi `POST .../chapters/{chapterId}/summaries/generate`, kiểm tra job chỉ dùng Turn thuộc Chapter đã chọn và đối chiếu `summaryId`, nội dung cùng phiên bản nguồn với bản `DRAFT` trong PostgreSQL.

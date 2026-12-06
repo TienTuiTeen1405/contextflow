@@ -480,7 +480,7 @@ public class ChatBackgroundWorker {
                 }
             }
 
-            knowledgeIngestionService.ingestCommittedMainTurn(
+            knowledgeIngestionService.ingestIfStillOnMain(
                     TurnIngestionRequest.builder()
                             .projectId(req.getProjectId())
                             .conversationId(req.getConversationId())
