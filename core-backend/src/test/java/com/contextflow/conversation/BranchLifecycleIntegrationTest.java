@@ -152,6 +152,67 @@ class BranchLifecycleIntegrationTest {
     }
 
     @Test
+    void branchTurnCursorPages() throws Exception {
+        UUID anchor = turn(null, 1, "anchor");
+        UUID branch =
+                id(
+                        postJson(
+                                        stages + "/sub-branches",
+                                        Map.of("anchorTurnId", anchor, "title", "Paged"),
+                                        null)
+                                .andExpect(status().isCreated()));
+        for (int sequence = 1; sequence <= 5; sequence++) turn(branch, sequence, "turn " + sequence);
+
+        mvc.perform(get(base + "/sub-branches/" + branch + "/turns").param("limit", "2"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[*].sequenceNo").value(org.hamcrest.Matchers.contains(1, 2)))
+                .andExpect(jsonPath("$.nextAfterSequence").value(2))
+                .andExpect(jsonPath("$.hasMore").value(true));
+        mvc.perform(
+                        get(base + "/sub-branches/" + branch + "/turns")
+                                .param("afterSequence", "2")
+                                .param("limit", "2"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[*].sequenceNo").value(org.hamcrest.Matchers.contains(3, 4)))
+                .andExpect(jsonPath("$.nextAfterSequence").value(4))
+                .andExpect(jsonPath("$.hasMore").value(true));
+        mvc.perform(
+                        get(base + "/sub-branches/" + branch + "/turns")
+                                .param("afterSequence", "4")
+                                .param("limit", "2"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[*].sequenceNo").value(org.hamcrest.Matchers.contains(5)))
+                .andExpect(jsonPath("$.nextAfterSequence").value(5))
+                .andExpect(jsonPath("$.hasMore").value(false));
+
+    }
+
+    @Test
+    void branchTurnsAreIsolatedAcrossProjects() throws Exception {
+        UUID anchor = turn(null, 1, "anchor");
+        UUID branch =
+                id(
+                        postJson(
+                                        stages + "/sub-branches",
+                                        Map.of("anchorTurnId", anchor, "title", "Project A"),
+                                        null)
+                                .andExpect(status().isCreated()));
+UUID otherProject = Pg16TestFixtures.insertProject(jdbc, LocalDemoIdentity.USER_ID, "Other scope", "ACTIVE");
+        UUID otherConversation = Pg16TestFixtures.insertConversation(jdbc, otherProject, "Other scope");
+        UUID otherStage = Pg16TestFixtures.insertMainStage(jdbc, otherProject, otherConversation, 1, "Main");
+        UUID otherAnchor = Pg16TestFixtures.insertTurn(jdbc, LocalDemoIdentity.USER_ID, otherProject,
+                otherConversation, otherStage, null, 1, "anchor", "answer");
+        UUID otherBranch = Pg16TestFixtures.insertSubBranch(jdbc, otherProject, otherConversation,
+                otherStage, otherAnchor, "Foreign");
+        mvc.perform(get("/api/v1/projects/" + otherProject + "/conversations/" + conversation
+                        + "/sub-branches/" + branch + "/turns"))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/projects/" + project + "/conversations/" + conversation
+                        + "/sub-branches/" + otherBranch + "/turns"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
     void rolloverAndArchiveRejectDeletingScopes() throws Exception {
         UUID anchor = turn(null, 1, "anchor");
         UUID branch =
