@@ -66,15 +66,16 @@ public class ExportServiceImpl implements ExportService {
         Optional<OperationReceiptRecord> replay =
                 receipts.findReplay(userId, SCOPE_CREATE, key, payloadHash);
         if (replay.isPresent()) {
-            return get(exportId(replay.get()));
+            return replayJob(exportId(replay.get()));
         }
 
         ExportJob job = newJob(userId, request);
         UUID registeredId = register(job, key, payloadHash);
         if (registeredId.equals(job.getId())) {
             generate(job);
+            return get(registeredId);
         }
-        return get(registeredId);
+        return replayJob(registeredId);
     }
 
     @Override
@@ -190,17 +191,34 @@ public class ExportServiceImpl implements ExportService {
 
     /** A Project that started deleting meanwhile must not get a newly published file. */
     private void publish(ExportJob job, long fileSizeBytes) {
-        transactionTemplate.executeWithoutResult(status -> {
-            if (job.getProjectId() != null) {
-                projects.requireAccessibleForUpdate(job.getProjectId());
-            }
-            Instant completedAt = now();
-            jobs.complete(
-                    job.getId(),
-                    fileSizeBytes,
-                    completedAt,
-                    completedAt.plus(properties.getFileTtl()));
-        });
+        Boolean published =
+                transactionTemplate.execute(status -> {
+                    if (job.getProjectId() != null) {
+                        projects.requireAccessibleForUpdate(job.getProjectId());
+                    }
+                    Instant completedAt = now();
+                    return jobs.complete(
+                                    job.getId(),
+                                    fileSizeBytes,
+                                    completedAt,
+                                    completedAt.plus(properties.getFileTtl()))
+                            > 0;
+                });
+        if (!Boolean.TRUE.equals(published)) {
+            storage.delete(job.getStorageObjectKey());
+        }
+    }
+
+    private ExportJobResponse replayJob(UUID exportId) {
+        ExportJob job = requireOwnedJob(exportId);
+        if (job.getStatus() == ExportStatus.FAILED
+                && job.getConversationId() != null
+                && readRepository
+                        .findConversation(job.getProjectId(), job.getConversationId())
+                        .isEmpty()) {
+            throw ApiProblem.missing();
+        }
+        return mapper.toResponse(job, currentStatus(job), fileName(job));
     }
 
     private void discard(ExportJob job) {

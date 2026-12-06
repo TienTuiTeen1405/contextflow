@@ -72,7 +72,15 @@ public class ExportFileStorage {
     }
 
     private Path resolve(String key) {
-        return properties.getStorageDirectory().resolve(key);
+        if (key == null || key.isBlank()) {
+            throw new IllegalArgumentException("Export storage key must not be blank.");
+        }
+        Path base = properties.getStorageDirectory().toAbsolutePath().normalize();
+        Path resolved = base.resolve(key).normalize();
+        if (!resolved.startsWith(base) || !base.equals(resolved.getParent())) {
+            throw new IllegalArgumentException("Export storage key escapes storage directory.");
+        }
+        return resolved;
     }
 
     /** The default folder sits under the shared temp directory, so only Core may read it. */

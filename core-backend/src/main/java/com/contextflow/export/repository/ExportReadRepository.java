@@ -116,7 +116,9 @@ public class ExportReadRepository {
                        ch.start_sequence_no, ch.end_sequence_no, cs.summary_text
                 FROM contextflow.chapters ch
                 LEFT JOIN contextflow.chapter_summaries cs
-                  ON cs.chapter_id = ch.id
+                  ON cs.project_id = ch.project_id
+                 AND cs.chapter_id = ch.id
+                 AND cs.source_revision_snapshot = ch.source_revision
                  AND cs.approval_status IN ('USER_APPROVED', 'USER_EDITED')
                 WHERE ch.project_id = ? AND ch.conversation_id = ?
                 ORDER BY ch.display_order, ch.id
