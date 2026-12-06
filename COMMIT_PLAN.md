@@ -25,7 +25,7 @@ Trạng thái: [ ] = chưa, [x] = xong, [~] = đang làm dở
 - [ ] C13 — ChapterLayoutRepository: thêm project_id vào preceding/areAdjacent
 - [ ] C14 — GenerationJobRepository: nhãn User:/Assistant:
 - [ ] C15 — BranchTurnRepository: nhãn User:/Assistant:
-- [ ] C16 — Cập nhật AI-MODULE-STATUS.md
+- [x] C16 — Cập nhật AI-MODULE-STATUS.md
 
 ## P2 — TEST_GAP
 - [ ] C17 — IT: condense/{jobId}/confirm → embedding_outbox → Hybrid Retrieval
@@ -34,3 +34,4 @@ Trạng thái: [ ] = chưa, [x] = xong, [~] = đang làm dở
 - [ ] C20 — Test: cross-project isolation cho endpoint trên
 - [ ] C21 — Test: topic-detection branch trong mock_adapter.py
 - [ ] C22 — Changelog + đóng gói
+
