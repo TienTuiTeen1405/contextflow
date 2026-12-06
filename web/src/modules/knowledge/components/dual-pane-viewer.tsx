@@ -324,13 +324,13 @@ export function DualPaneViewer({
         <textarea
           ref={textareaRef}
           readOnly
-          rows={14}
+          rows={18}
           value={canonicalContent}
           onSelect={updateSelection}
           onMouseUp={updateSelection}
           onKeyUp={updateSelection}
           aria-label="Nội dung nguồn Dual-Pane"
-          className="w-full rounded-xl border border-border bg-surface p-3 font-mono text-xs leading-relaxed text-foreground focus:outline-none focus:ring-2 focus:ring-primary/30"
+          className="min-h-[320px] w-full rounded-xl border border-border bg-surface p-3 font-mono text-xs leading-relaxed text-foreground focus:outline-none focus:ring-2 focus:ring-primary/30"
         />
       </div>
     </div>

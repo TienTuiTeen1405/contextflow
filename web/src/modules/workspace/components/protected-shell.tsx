@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { FolderKanban, Settings } from "lucide-react";
 import {
   DashboardShell,
@@ -13,8 +13,20 @@ import { useWorkspaceUi } from "@/store/workspace-ui.store";
 
 export function ProtectedShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
+  const isProjectWorkspace = /^\/projects\/[^/]+$/.test(pathname);
   const sidebarCollapsed = useWorkspaceUi((state) => state.sidebarCollapsed);
+  const setSidebarCollapsed = useWorkspaceUi(
+    (state) => state.setSidebarCollapsed,
+  );
   const toggleSidebar = useWorkspaceUi((state) => state.toggleSidebar);
+  const prevIsWorkspaceRef = useRef(false);
+
+  useEffect(() => {
+    if (isProjectWorkspace && !prevIsWorkspaceRef.current) {
+      setSidebarCollapsed(true);
+    }
+    prevIsWorkspaceRef.current = isProjectWorkspace;
+  }, [isProjectWorkspace, setSidebarCollapsed]);
   const authMode = useWorkspaceUi((state) => state.authMode);
   const setCommandPaletteOpen = useWorkspaceUi(
     (state) => state.setCommandPaletteOpen,
@@ -56,6 +68,7 @@ export function ProtectedShell({ children }: { children: ReactNode }) {
       userStatus={currentUser?.status ?? null}
       userLoading={userLoading}
       userOffline={userOffline}
+      workspaceMode={isProjectWorkspace}
     >
       {children}
     </DashboardShell>

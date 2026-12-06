@@ -1,16 +1,13 @@
 "use client";
 
-import Link from "next/link";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import {
-  ArrowLeft,
-  BookOpen,
-  GitBranch,
-  Layers,
   MessageSquareText,
-  Pencil,
+  PanelLeftClose,
+  PanelLeftOpen,
+  PanelRightOpen,
   Plus,
-  SlidersHorizontal,
+  Search,
 } from "lucide-react";
 import {
   AlertBanner,
@@ -21,12 +18,6 @@ import {
 import {
   Badge,
   Button,
-  buttonVariants,
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
   Dialog,
   DialogBody,
   DialogDescription,
@@ -37,14 +28,13 @@ import {
   Select,
 } from "@/components/ui";
 import { getApiErrorMessage } from "@/lib/api/client";
-import { ROUTES } from "@/lib/routes";
-import { cn } from "@/lib/utils";
 import { useCurrentUser } from "@/modules/account";
 import {
   CommandPaletteSearch,
   WorkspaceKnowledgePanel,
 } from "@/modules/knowledge";
 import { useProject } from "@/modules/project";
+import { useWorkspaceUi } from "@/store/workspace-ui.store";
 import type {
   ConversationView,
   ProjectWritableStatus,
@@ -58,6 +48,8 @@ import {
 } from "../hooks/use-conversations";
 import { useStageTurns } from "../hooks/use-stage-turns";
 import { StageChatPanel } from "./stage-chat-panel";
+import { WorkspaceRightRail } from "./workspace-right-rail";
+import { WorkspaceSidebar } from "./workspace-sidebar";
 
 export interface ProjectWorkspaceScreenProps {
   projectId: string;
@@ -156,6 +148,22 @@ export function ProjectWorkspaceScreen({
   const { data: user, isLoading: userLoading } = useCurrentUser();
   const userId = user?.id ?? "";
 
+  const leftPanelOpen = useWorkspaceUi((state) => state.leftPanelOpen);
+  const toggleLeftPanel = useWorkspaceUi((state) => state.toggleLeftPanel);
+  const rightPanelOpen = useWorkspaceUi((state) => state.rightPanelOpen);
+  const setRightPanelOpen = useWorkspaceUi((state) => state.setRightPanelOpen);
+  const rightPanelTab = useWorkspaceUi((state) => state.rightPanelTab);
+  const toggleRightPanelTab = useWorkspaceUi(
+    (state) => state.toggleRightPanelTab,
+  );
+  const dualPaneSource = useWorkspaceUi((state) => state.dualPaneSource);
+  const commandPaletteOpen = useWorkspaceUi(
+    (state) => state.commandPaletteOpen,
+  );
+  const setCommandPaletteOpen = useWorkspaceUi(
+    (state) => state.setCommandPaletteOpen,
+  );
+
   const {
     data: project,
     isLoading: projectLoading,
@@ -177,10 +185,34 @@ export function ProjectWorkspaceScreen({
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingConversation, setEditingConversation] =
     useState<ConversationView | null>(null);
+  const [mobileLeftOpen, setMobileLeftOpen] = useState(false);
   const [pendingQuotesState, setPendingQuotesState] = useState<{
     scopeKey: string;
     items: QuoteInput[];
   }>({ scopeKey: "", items: [] });
+
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || commandPaletteOpen || dialogOpen) return;
+      if (mobileLeftOpen) {
+        setMobileLeftOpen(false);
+      } else if (
+        rightPanelOpen &&
+        typeof window !== "undefined" &&
+        window.matchMedia("(max-width: 1279px)").matches
+      ) {
+        setRightPanelOpen(false);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [
+    commandPaletteOpen,
+    dialogOpen,
+    mobileLeftOpen,
+    rightPanelOpen,
+    setRightPanelOpen,
+  ]);
 
   const conversations = conversationsPage?.items ?? [];
   const activeConversation =
@@ -219,19 +251,28 @@ export function ProjectWorkspaceScreen({
 
   if (userLoading || projectLoading || conversationsLoading) {
     return (
-      <div className="mx-auto max-w-7xl space-y-4 px-6 py-8">
-        <Skeleton className="h-12 w-72" />
-        <div className="grid gap-6 lg:grid-cols-12">
-          <Skeleton className="h-96 rounded-2xl lg:col-span-4" />
-          <Skeleton className="h-96 rounded-2xl lg:col-span-8" />
+      <div className="flex h-full min-h-0 w-full overflow-hidden bg-surface">
+        <div className="hidden w-[272px] shrink-0 space-y-3 border-r border-border p-3 lg:block">
+          <Skeleton className="h-24 w-full rounded-xl" />
+          <Skeleton className="h-12 w-full rounded-xl" />
+          <Skeleton className="h-12 w-full rounded-xl" />
         </div>
+        <div className="flex min-w-0 flex-1 flex-col p-6">
+          <Skeleton className="mx-auto h-10 w-full max-w-4xl rounded-xl" />
+          <div className="mx-auto mt-6 w-full max-w-4xl flex-1 space-y-4">
+            <Skeleton className="ml-auto h-20 w-2/3 rounded-2xl" />
+            <Skeleton className="h-32 w-full rounded-2xl" />
+          </div>
+          <Skeleton className="mx-auto h-24 w-full max-w-4xl rounded-2xl" />
+        </div>
+        <div className="hidden w-[54px] shrink-0 border-l border-border bg-background/80 sm:block" />
       </div>
     );
   }
 
   if (projectError || conversationsError) {
     return (
-      <div className="mx-auto max-w-5xl px-6 py-8">
+      <div className="mx-auto max-w-4xl px-6 py-8">
         <AlertBanner
           variant="destructive"
           title="Không thể mở không gian dự án"
@@ -241,330 +282,286 @@ export function ProjectWorkspaceScreen({
     );
   }
 
+  const openNewConversationDialog = () => {
+    setEditingConversation(null);
+    setDialogOpen(true);
+    setMobileLeftOpen(false);
+  };
+
+  const openEditConversationDialog = (conv: ConversationView) => {
+    setEditingConversation(conv);
+    setDialogOpen(true);
+    setMobileLeftOpen(false);
+  };
+
+  const handleSelectConversation = (conv: ConversationView) => {
+    setSelectedConversationId(conv.id);
+    setSelectedStageId(conv.mainStageId);
+    setMobileLeftOpen(false);
+  };
+
+  const handleSelectStage = (stageId: string) => {
+    setSelectedStageId(stageId);
+    setMobileLeftOpen(false);
+  };
+
+  const renderSidebar = (isMobile: boolean) => (
+    <WorkspaceSidebar
+      projectId={projectId}
+      project={project}
+      conversations={conversations}
+      activeConversation={activeConversation}
+      outline={outline}
+      outlineLoading={outlineLoading}
+      outlineError={outlineError}
+      activeStage={activeStage}
+      onSelectConversation={handleSelectConversation}
+      onSelectStage={handleSelectStage}
+      onNewConversation={openNewConversationDialog}
+      onEditConversation={openEditConversationDialog}
+      onCloseMobile={isMobile ? () => setMobileLeftOpen(false) : undefined}
+    />
+  );
+
+  const renderInspector = () => (
+    <WorkspaceKnowledgePanel
+      userId={userId}
+      projectId={projectId}
+      conversationId={activeConversation?.id}
+      stageTurns={stageTurnOptions}
+      onSelectStage={(convId, stageId) => {
+        if (convId) {
+          setSelectedConversationId(convId);
+        }
+        setSelectedStageId(stageId);
+      }}
+      onAttachQuote={(quote) => {
+        if (!activeConversation || !activeStage) return;
+        setPendingQuotesState((prev) => {
+          const current = prev.scopeKey === activeScopeKey ? prev.items : [];
+          return {
+            scopeKey: activeScopeKey,
+            items: [...current, quote],
+          };
+        });
+      }}
+      onClose={() => setRightPanelOpen(false)}
+    />
+  );
+
   return (
-    <div className="mx-auto max-w-[1440px] space-y-6 px-6 py-6">
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border pb-4">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2">
-            <Link
-              href={ROUTES.projects}
-              className={buttonVariants({ variant: "ghost", size: "sm" })}
+    <div className="relative flex h-full min-h-0 w-full overflow-hidden bg-surface">
+      {leftPanelOpen ? (
+        <aside
+          aria-label="Thanh hội thoại và Outline"
+          className="hidden lg:flex lg:w-[272px] lg:shrink-0 lg:flex-col border-r border-border bg-surface"
+        >
+          {renderSidebar(false)}
+        </aside>
+      ) : null}
+
+      {mobileLeftOpen ? (
+        <div className="fixed inset-0 z-40 flex lg:hidden">
+          <div
+            aria-hidden="true"
+            className="fixed inset-0 bg-slate-900/40"
+            onClick={() => setMobileLeftOpen(false)}
+          />
+          <aside
+            aria-label="Thanh hội thoại và Outline"
+            className="relative z-10 flex h-full w-[288px] max-w-[85vw] flex-col border-r border-border bg-surface shadow-xl"
+          >
+            {renderSidebar(true)}
+          </aside>
+        </div>
+      ) : null}
+
+      <section className="flex min-h-0 min-w-0 flex-1 flex-col bg-surface">
+        <header className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-border bg-surface/95 px-3 sm:px-4">
+          <div className="flex min-w-0 items-center gap-2">
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-expanded={leftPanelOpen}
+              aria-label={
+                leftPanelOpen
+                  ? "Thu gọn thanh hội thoại"
+                  : "Mở thanh hội thoại"
+              }
+              title={
+                leftPanelOpen
+                  ? "Thu gọn thanh hội thoại"
+                  : "Mở thanh hội thoại"
+              }
+              onClick={toggleLeftPanel}
+              className="hidden h-8 w-8 shrink-0 lg:inline-flex"
             >
-              <ArrowLeft size={16} />
-              Dự án
-            </Link>
-            {project ? (
-              <Badge
-                variant={project.status === "ACTIVE" ? "success" : "secondary"}
+              {leftPanelOpen ? (
+                <PanelLeftClose size={17} />
+              ) : (
+                <PanelLeftOpen size={17} />
+              )}
+            </Button>
+
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-expanded={mobileLeftOpen}
+              aria-label="Mở thanh hội thoại"
+              onClick={() => setMobileLeftOpen(true)}
+              className="h-8 w-8 shrink-0 lg:hidden"
+            >
+              <PanelLeftOpen size={17} />
+            </Button>
+
+            {!leftPanelOpen ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                aria-label="Hội thoại mới"
+                title="Hội thoại mới"
+                onClick={openNewConversationDialog}
+                className="hidden h-8 w-8 shrink-0 lg:inline-flex"
               >
-                {project.status}
+                <Plus size={15} />
+              </Button>
+            ) : null}
+
+            <span className="truncate text-sm font-semibold text-foreground">
+              {activeConversation
+                ? activeConversation.title
+                : (project?.name ?? "Main Stage")}
+            </span>
+
+            {stages.length > 1 && activeStage ? (
+              <Select
+                aria-label="Chọn Main Stage"
+                value={activeStage.id}
+                onChange={(event) => handleSelectStage(event.target.value)}
+                className="h-7 w-auto max-w-44 rounded-lg px-2 py-0 text-xs font-medium"
+              >
+                {stages.map((stage) => (
+                  <option key={stage.id} value={stage.id}>
+                    #{stage.stageOrder} · {stage.title}
+                  </option>
+                ))}
+              </Select>
+            ) : activeStage ? (
+              <Badge
+                variant={
+                  activeStage.status === "ACTIVE" ? "success" : "secondary"
+                }
+                className="shrink-0 font-mono text-[10px]"
+              >
+                Stage #{activeStage.stageOrder} · {activeStage.status}
               </Badge>
             ) : null}
           </div>
-          <h1 className="text-2xl font-semibold">
-            {project?.name ?? "Không gian dự án"}
-          </h1>
-          {project?.description ? (
-            <p className="text-sm text-muted-foreground">
-              {project.description}
-            </p>
-          ) : null}
-        </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <Link
-            href={ROUTES.projectIntelligence(projectId)}
-            className={buttonVariants({ variant: "outline", size: "sm" })}
-          >
-            <SlidersHorizontal size={16} />
-            Project Intelligence
-          </Link>
-          <Button
-            size="sm"
-            onClick={() => {
-              setEditingConversation(null);
-              setDialogOpen(true);
-            }}
-          >
-            <Plus size={16} />
-            Hội thoại mới
-          </Button>
-        </div>
-      </div>
+          <div className="flex shrink-0 items-center gap-1.5">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setCommandPaletteOpen(true)}
+              className="hidden h-8 gap-2 rounded-lg border-border/80 bg-background/60 px-2.5 text-xs font-medium text-muted-foreground hover:text-foreground md:inline-flex"
+            >
+              <Search size={13} aria-hidden="true" />
+              <span>Tìm kiếm</span>
+              <kbd className="rounded border border-border bg-surface px-1 font-mono text-[10px]">
+                Ctrl+K
+              </kbd>
+            </Button>
 
-      <div className="grid gap-6 xl:grid-cols-12">
-        <div className="space-y-4 xl:col-span-3">
-          <Card>
-            <CardHeader className="pb-3">
-              <div className="flex items-center justify-between">
-                <CardTitle>Hội thoại ({conversations.length})</CardTitle>
-              </div>
-              <CardDescription>
-                Chọn một hội thoại để xem Outline và Main Stage.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-2">
-              {conversations.length === 0 ? (
-                <EmptyState
-                  icon={<MessageSquareText size={20} />}
-                  title="Chưa có hội thoại"
-                  description="Tạo hội thoại đầu tiên để khởi tạo Main 1."
-                  action={
-                    <Button
-                      size="sm"
-                      onClick={() => {
-                        setEditingConversation(null);
-                        setDialogOpen(true);
-                      }}
-                    >
-                      <Plus size={15} />
-                      Tạo hội thoại
-                    </Button>
-                  }
-                />
-              ) : (
-                conversations.map((conv) => {
-                  const isSelected = activeConversation?.id === conv.id;
-                  return (
-                    <div
-                      key={conv.id}
-                      className={cn(
-                        "flex items-center justify-between gap-2 rounded-xl border p-3 transition-colors",
-                        isSelected
-                          ? "border-primary bg-primary/5"
-                          : "border-border hover:bg-muted/50",
-                      )}
-                    >
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setSelectedConversationId(conv.id);
-                          setSelectedStageId(conv.mainStageId);
-                        }}
-                        className="min-w-0 flex-1 cursor-pointer text-left"
-                      >
-                        <div className="truncate text-sm font-semibold">
-                          {conv.title}
-                        </div>
-                        <div className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
-                          <Badge
-                            variant={
-                              conv.status === "ACTIVE" ? "success" : "secondary"
-                            }
-                          >
-                            {conv.status}
-                          </Badge>
-                          <span>
-                            {new Date(conv.updatedAt).toLocaleDateString(
-                              "vi-VN",
-                            )}
-                          </span>
-                        </div>
-                      </button>
+            <Button
+              type="button"
+              variant={rightPanelOpen ? "secondary" : "ghost"}
+              size="icon"
+              aria-label="Mở bảng tri thức"
+              aria-expanded={rightPanelOpen}
+              onClick={() => toggleRightPanelTab(rightPanelTab)}
+              className="h-8 w-8 sm:hidden"
+            >
+              <PanelRightOpen size={17} />
+            </Button>
+          </div>
+        </header>
 
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        aria-label={`Sửa ${conv.title}`}
-                        onClick={() => {
-                          setEditingConversation(conv);
-                          setDialogOpen(true);
-                        }}
-                      >
-                        <Pencil size={14} />
-                      </Button>
-                    </div>
-                  );
-                })
-              )}
-            </CardContent>
-          </Card>
-
-          {activeConversation ? (
-            <Card>
-              <CardHeader className="pb-3">
-                <CardTitle>Conversation Outline</CardTitle>
-                <CardDescription>
-                  Cấu trúc Main Stages, Chapters và Sub-Branches.
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                {outlineLoading ? (
-                  <Skeleton className="h-28 w-full rounded-xl" />
-                ) : outlineError ? (
-                  <AlertBanner
-                    variant="destructive"
-                    description={getApiErrorMessage(outlineError)}
-                  />
-                ) : outline ? (
-                  <>
-                    <div className="space-y-2">
-                      <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                        <Layers size={14} />
-                        Main Stages ({outline.stages.length})
-                      </div>
-                      <div className="space-y-1.5">
-                        {outline.stages.map((stage) => {
-                          const isStageSelected = activeStage?.id === stage.id;
-                          return (
-                            <button
-                              key={stage.id}
-                              type="button"
-                              onClick={() => setSelectedStageId(stage.id)}
-                              className={cn(
-                                "flex w-full cursor-pointer items-center justify-between rounded-lg border px-3 py-2 text-left text-sm transition-colors",
-                                isStageSelected
-                                  ? "border-primary bg-primary/5 font-medium"
-                                  : "border-border hover:bg-muted/50",
-                              )}
-                            >
-                              <span className="truncate">
-                                #{stage.stageOrder} · {stage.title}
-                              </span>
-                              <Badge
-                                variant={
-                                  stage.status === "ACTIVE"
-                                    ? "success"
-                                    : "secondary"
-                                }
-                              >
-                                {stage.status}
-                              </Badge>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-
-                    <div className="space-y-1.5 border-t border-border pt-3">
-                      <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                        <BookOpen size={14} />
-                        Chapters ({outline.chapters.length})
-                      </div>
-                      {outline.chapters.length === 0 ? (
-                        <p className="text-xs text-muted-foreground">
-                          Chưa có chapter (sẽ có ở Mốc 2).
-                        </p>
-                      ) : (
-                        <ul className="space-y-1 text-xs">
-                          {outline.chapters.map((ch) => (
-                            <li key={ch.id} className="truncate">
-                              {ch.displayOrder}. {ch.title}
-                            </li>
-                          ))}
-                        </ul>
-                      )}
-                    </div>
-
-                    <div className="space-y-1.5 border-t border-border pt-3">
-                      <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                        <GitBranch size={14} />
-                        Sub-Branches ({outline.subBranches.length})
-                      </div>
-                      {outline.subBranches.length === 0 ? (
-                        <p className="text-xs text-muted-foreground">
-                          Chưa có nhánh phụ (sẽ có ở Mốc 2).
-                        </p>
-                      ) : (
-                        <ul className="space-y-1 text-xs">
-                          {outline.subBranches.map((sb) => (
-                            <li key={sb.id} className="truncate">
-                              {sb.title}
-                            </li>
-                          ))}
-                        </ul>
-                      )}
-                    </div>
-                  </>
-                ) : null}
-              </CardContent>
-            </Card>
-          ) : null}
-        </div>
-
-        <div className="xl:col-span-5">
-          <Card className="h-full">
-            <CardHeader>
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <CardTitle>
-                    {activeConversation
-                      ? activeConversation.title
-                      : "Main Stage"}
-                  </CardTitle>
-                  <CardDescription>
-                    {activeStage
-                      ? `Stage #${activeStage.stageOrder}: ${activeStage.title} (${activeStage.status})`
-                      : "Chọn hoặc tạo hội thoại để bắt đầu."}
-                  </CardDescription>
-                </div>
-                {activeStage ? (
-                  <Badge variant="outline" className="font-mono text-xs">
-                    {activeStage.id}
-                  </Badge>
-                ) : null}
-              </div>
-            </CardHeader>
-            <CardContent>
-              {activeConversation && activeStage ? (
-                <StageChatPanel
-                  key={`${activeConversation.id}-${activeStage.id}`}
-                  userId={userId}
-                  projectId={projectId}
-                  conversationId={activeConversation.id}
-                  stageId={activeStage.id}
-                  stageStatus={activeStage.status}
-                  pendingQuotes={pendingQuotes}
-                  onRemovePendingQuote={(quoteRefId) =>
-                    setPendingQuotesState((prev) => ({
-                      scopeKey: activeScopeKey,
-                      items:
-                        prev.scopeKey === activeScopeKey
-                          ? prev.items.filter((q) => q.quoteRefId !== quoteRefId)
-                          : [],
-                    }))
-                  }
-                  onClearPendingQuotes={() =>
-                    setPendingQuotesState({ scopeKey: activeScopeKey, items: [] })
-                  }
-                />
-              ) : (
-                <EmptyState
-                  icon={<MessageSquareText size={22} />}
-                  title="Chưa chọn hội thoại"
-                  description="Tạo hoặc chọn một hội thoại ở cột bên trái."
-                />
-              )}
-            </CardContent>
-          </Card>
-        </div>
-
-        <div className="xl:col-span-4">
-          <WorkspaceKnowledgePanel
-            userId={userId}
-            projectId={projectId}
-            conversationId={activeConversation?.id}
-            stageTurns={stageTurnOptions}
-            onSelectStage={(convId, stageId) => {
-              if (convId) {
-                setSelectedConversationId(convId);
-              }
-              setSelectedStageId(stageId);
-            }}
-            onAttachQuote={(quote) => {
-              if (!activeConversation || !activeStage) return;
-              setPendingQuotesState((prev) => {
-                const current =
-                  prev.scopeKey === activeScopeKey ? prev.items : [];
-                return {
+        <div className="min-h-0 flex-1">
+          {activeConversation && activeStage ? (
+            <StageChatPanel
+              key={`${activeConversation.id}-${activeStage.id}`}
+              userId={userId}
+              projectId={projectId}
+              conversationId={activeConversation.id}
+              stageId={activeStage.id}
+              stageStatus={activeStage.status}
+              pendingQuotes={pendingQuotes}
+              onRemovePendingQuote={(quoteRefId) =>
+                setPendingQuotesState((prev) => ({
                   scopeKey: activeScopeKey,
-                  items: [...current, quote],
-                };
-              });
-            }}
-          />
+                  items:
+                    prev.scopeKey === activeScopeKey
+                      ? prev.items.filter((q) => q.quoteRefId !== quoteRefId)
+                      : [],
+                }))
+              }
+              onClearPendingQuotes={() =>
+                setPendingQuotesState({ scopeKey: activeScopeKey, items: [] })
+              }
+            />
+          ) : (
+            <div className="flex h-full items-center justify-center p-6">
+              <EmptyState
+                icon={<MessageSquareText size={24} />}
+                title="Chưa chọn hội thoại"
+                description="Tạo hoặc chọn một hội thoại ở thanh bên trái để bắt đầu trao đổi với ContextFlow AI."
+                action={
+                  <Button type="button" onClick={openNewConversationDialog}>
+                    <Plus size={15} aria-hidden="true" />
+                    Tạo hội thoại mới
+                  </Button>
+                }
+              />
+            </div>
+          )}
         </div>
-      </div>
+      </section>
+
+      {rightPanelOpen ? (
+        <>
+          <aside
+            aria-label="Bảng tri thức và điều hướng"
+            className="hidden xl:flex xl:w-[410px] 2xl:w-[440px] xl:shrink-0 xl:flex-col border-l border-border bg-surface"
+          >
+            {renderInspector()}
+          </aside>
+
+          <div className="fixed inset-0 z-40 flex justify-end xl:hidden">
+            <div
+              aria-hidden="true"
+              className="fixed inset-0 bg-slate-900/40"
+              onClick={() => setRightPanelOpen(false)}
+            />
+            <aside
+              aria-label="Bảng tri thức và điều hướng"
+              className="relative z-10 flex h-full w-[420px] max-w-[92vw] flex-col border-l border-border bg-surface shadow-xl"
+            >
+              {renderInspector()}
+            </aside>
+          </div>
+        </>
+      ) : null}
+
+      <WorkspaceRightRail
+        activeTab={rightPanelTab}
+        isOpen={rightPanelOpen}
+        hasDualPaneSource={Boolean(dualPaneSource)}
+        onToggleTab={toggleRightPanelTab}
+      />
 
       <ConversationFormDialog
         key={`${editingConversation?.id ?? "new-conv"}-${String(dialogOpen)}`}

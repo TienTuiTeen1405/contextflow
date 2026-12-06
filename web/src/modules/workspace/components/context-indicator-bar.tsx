@@ -1,6 +1,15 @@
 "use client";
 
-import { AlertTriangle, Cpu, Layers, Shield, Sparkles } from "lucide-react";
+import { useState } from "react";
+import {
+  AlertTriangle,
+  ChevronDown,
+  ChevronUp,
+  Cpu,
+  Layers,
+  Shield,
+  Sparkles,
+} from "lucide-react";
 import { AlertBanner, Skeleton } from "@/components/feedback";
 import { Badge } from "@/components/ui";
 import { getApiErrorMessage } from "@/lib/api/client";
@@ -18,17 +27,23 @@ export function ContextIndicatorBar({
   isLoading,
   error,
 }: ContextIndicatorBarProps) {
+  const [expanded, setExpanded] = useState(false);
+
   if (isLoading) {
-    return <Skeleton className="h-16 w-full rounded-xl" />;
+    return <Skeleton className="h-9 w-full rounded-none" />;
   }
 
   if (error) {
     return (
-      <AlertBanner
-        variant="warning"
-        title="Không thể tải Context Indicator"
-        description={getApiErrorMessage(error)}
-      />
+      <div className="border-b border-border/70 bg-background/60 px-4 py-2 sm:px-6">
+        <div className="mx-auto w-full max-w-4xl">
+          <AlertBanner
+            variant="warning"
+            title="Không thể tải Context Indicator"
+            description={getApiErrorMessage(error)}
+          />
+        </div>
+      </div>
     );
   }
 
@@ -55,74 +70,95 @@ export function ContextIndicatorBar({
         : "secondary";
 
   return (
-    <div className="space-y-2.5 rounded-xl border border-border bg-muted/30 p-3 text-xs">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-1 font-medium text-foreground">
-            <Cpu size={14} className="text-primary" />
-            Ngữ cảnh ước lượng:{" "}
-            <span className="font-mono">
+    <div className="border-b border-border/70 bg-background/60 text-xs">
+      <div className="mx-auto w-full max-w-4xl px-4 py-1.5 sm:px-6">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <Cpu size={13} className="shrink-0 text-primary" aria-hidden="true" />
+            <div
+              className="h-1.5 w-16 shrink-0 overflow-hidden rounded-full bg-muted"
+              aria-hidden="true"
+            >
+              <div
+                className={cn(
+                  "h-full rounded-full transition-all duration-300 motion-reduce:transition-none",
+                  barColorClass,
+                )}
+                style={{ width: `${percent}%` }}
+              />
+            </div>
+            <span className="font-mono text-[11px] text-foreground">
               {indicator.estimatedInputTokens.toLocaleString("vi-VN")} /{" "}
-              {indicator.softCapTokens.toLocaleString("vi-VN")} tokens
-            </span>{" "}
-            <span className="text-muted-foreground">({percent}%)</span>
-          </span>
-          <Badge variant={tierVariant}>
-            <Shield size={11} />
-            Tier: {indicator.effectivePrivacyTier}
-          </Badge>
-        </div>
+              {indicator.softCapTokens.toLocaleString("vi-VN")} tokens{" "}
+              <span className="text-muted-foreground">({percent}%)</span>
+            </span>
 
-        <div className="flex flex-wrap items-center gap-1.5">
-          {indicator.overBudget ? (
-            <Badge variant="destructive">
-              <AlertTriangle size={11} />
-              Vượt ngân sách ngữ cảnh
+            <Badge variant={tierVariant} className="shrink-0">
+              <Shield size={11} aria-hidden="true" />
+              Tier: {indicator.effectivePrivacyTier}
             </Badge>
-          ) : null}
-          {indicator.rolloverSuggested ? (
-            <Badge variant="warning">Đề xuất Rollover Stage</Badge>
-          ) : null}
-          {indicator.mixedTierWarning ? (
-            <Badge variant="warning">Mixed-Tier Warning</Badge>
-          ) : null}
-          {indicator.pruningApplied ? (
-            <Badge variant="secondary">Đã tỉa ngữ cảnh</Badge>
-          ) : null}
-          {indicator.historyTruncated ? (
-            <Badge variant="secondary">Lịch sử đã rút gọn</Badge>
-          ) : null}
+
+            {indicator.overBudget ? (
+              <Badge variant="destructive" className="shrink-0">
+                <AlertTriangle size={11} aria-hidden="true" />
+                Vượt ngân sách
+              </Badge>
+            ) : null}
+            {indicator.rolloverSuggested ? (
+              <Badge variant="warning" className="shrink-0">
+                Đề xuất Rollover Stage
+              </Badge>
+            ) : null}
+            {indicator.mixedTierWarning ? (
+              <Badge variant="warning" className="shrink-0">
+                Mixed-Tier Warning
+              </Badge>
+            ) : null}
+          </div>
+
+          <button
+            type="button"
+            aria-expanded={expanded}
+            onClick={() => setExpanded((prev) => !prev)}
+            className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+          >
+            <span>Chi tiết</span>
+            {expanded ? (
+              <ChevronUp size={13} aria-hidden="true" />
+            ) : (
+              <ChevronDown size={13} aria-hidden="true" />
+            )}
+          </button>
         </div>
-      </div>
 
-      <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
-        <div
-          className={cn(
-            "h-full rounded-full transition-all duration-300",
-            barColorClass,
-          )}
-          style={{ width: `${percent}%` }}
-        />
-      </div>
-
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-muted-foreground">
-        <span className="inline-flex items-center gap-1">
-          <Layers size={12} />
-          Window: {indicator.activeWindowTurns}/{indicator.historyTurnsCount}{" "}
-          turns
-        </span>
-        <span>
-          Rules: {indicator.mandatoryRules} mandatory ·{" "}
-          {indicator.overridableRules} overridable
-        </span>
-        <span className="inline-flex items-center gap-1">
-          <Sparkles size={12} />
-          Skills: {indicator.activeSkills}
-        </span>
-        <span>
-          Personal AI: {indicator.personalIntelligenceEnabled ? "Bật" : "Tắt"} ·
-          Project AI: {indicator.projectIntelligenceEnabled ? "Bật" : "Tắt"}
-        </span>
+        {expanded ? (
+          <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-border/60 pt-2 text-[11px] text-muted-foreground">
+            <span className="inline-flex items-center gap-1">
+              <Layers size={12} aria-hidden="true" />
+              Window: {indicator.activeWindowTurns}/{indicator.historyTurnsCount}{" "}
+              turns
+            </span>
+            <span>
+              Rules: {indicator.mandatoryRules} mandatory ·{" "}
+              {indicator.overridableRules} overridable
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <Sparkles size={12} aria-hidden="true" />
+              Skills: {indicator.activeSkills}
+            </span>
+            <span>
+              Personal AI:{" "}
+              {indicator.personalIntelligenceEnabled ? "Bật" : "Tắt"} · Project
+              AI: {indicator.projectIntelligenceEnabled ? "Bật" : "Tắt"}
+            </span>
+            {indicator.pruningApplied ? (
+              <Badge variant="secondary">Đã tỉa ngữ cảnh</Badge>
+            ) : null}
+            {indicator.historyTruncated ? (
+              <Badge variant="secondary">Lịch sử đã rút gọn</Badge>
+            ) : null}
+          </div>
+        ) : null}
       </div>
     </div>
   );

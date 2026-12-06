@@ -31,6 +31,7 @@ export interface DashboardShellProps {
   userStatus: string | null;
   userLoading: boolean;
   userOffline: boolean;
+  workspaceMode?: boolean;
   children: ReactNode;
 }
 
@@ -45,6 +46,7 @@ export function DashboardShell({
   userStatus,
   userLoading,
   userOffline,
+  workspaceMode = false,
   children,
 }: DashboardShellProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -145,7 +147,12 @@ export function DashboardShell({
   );
 
   return (
-    <div className="flex min-h-screen bg-background text-foreground">
+    <div
+      className={cn(
+        "flex bg-background text-foreground",
+        workspaceMode ? "h-dvh overflow-hidden" : "min-h-screen",
+      )}
+    >
       {mobileOpen ? (
         <div
           className="fixed inset-0 z-40 bg-slate-900/40 lg:hidden"
@@ -155,7 +162,7 @@ export function DashboardShell({
 
       <aside
         className={cn(
-          "fixed inset-y-0 left-0 z-50 border-r border-border bg-surface transition-all lg:static lg:z-auto",
+          "fixed inset-y-0 left-0 z-50 border-r border-border bg-surface transition-all motion-reduce:transition-none lg:static lg:z-auto",
           sidebarCollapsed ? "lg:w-16" : "lg:w-64",
           mobileOpen
             ? "w-64 translate-x-0"
@@ -165,8 +172,18 @@ export function DashboardShell({
         {navContent}
       </aside>
 
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-4 border-b border-border bg-surface/95 px-4 backdrop-blur-xs lg:px-6">
+      <div
+        className={cn(
+          "flex min-w-0 flex-1 flex-col",
+          workspaceMode && "min-h-0 overflow-hidden",
+        )}
+      >
+        <header
+          className={cn(
+            "z-30 flex items-center justify-between gap-4 border-b border-border bg-surface/95 px-4 backdrop-blur-xs lg:px-6",
+            workspaceMode ? "h-12 shrink-0" : "sticky top-0 h-14",
+          )}
+        >
           <div className="flex items-center gap-3">
             <Button
               variant="ghost"
@@ -212,7 +229,14 @@ export function DashboardShell({
           </div>
         </header>
 
-        <main className="min-w-0 flex-1">{children}</main>
+        <main
+          className={cn(
+            "min-w-0 flex-1",
+            workspaceMode && "min-h-0 overflow-hidden",
+          )}
+        >
+          {children}
+        </main>
       </div>
     </div>
   );

@@ -11,33 +11,53 @@ export interface DualPaneSourceRef {
 
 // UI state only. History, permissions and request status belong to Core / TanStack Query.
 interface WorkspaceUiState {
+  leftPanelOpen: boolean;
+  rightPanelOpen: boolean;
   rightPanelTab: RightPanelTab;
   dualPaneOpen: boolean;
   dualPaneSource: DualPaneSourceRef | null;
   commandPaletteOpen: boolean;
   sidebarCollapsed: boolean;
   authMode: string | null;
+  setLeftPanelOpen: (open: boolean) => void;
+  toggleLeftPanel: () => void;
+  setRightPanelOpen: (open: boolean) => void;
   setRightPanelTab: (tab: RightPanelTab) => void;
+  toggleRightPanelTab: (tab: RightPanelTab) => void;
   setDualPaneOpen: (open: boolean) => void;
   openDualPane: (sourceKind: QuoteSourceKind, sourceId: string) => void;
   closeDualPane: () => void;
   setCommandPaletteOpen: (open: boolean) => void;
+  setSidebarCollapsed: (collapsed: boolean) => void;
   toggleSidebar: () => void;
   setAuthMode: (mode: string | null) => void;
   resetWorkspaceUi: () => void;
 }
 
 export const useWorkspaceUi = create<WorkspaceUiState>((set) => ({
+  leftPanelOpen: true,
+  rightPanelOpen: false,
   rightPanelTab: "context-box",
   dualPaneOpen: false,
   dualPaneSource: null,
   commandPaletteOpen: false,
   sidebarCollapsed: false,
   authMode: null,
+  setLeftPanelOpen: (leftPanelOpen) => set({ leftPanelOpen }),
+  toggleLeftPanel: () =>
+    set((state) => ({ leftPanelOpen: !state.leftPanelOpen })),
+  setRightPanelOpen: (rightPanelOpen) => set({ rightPanelOpen }),
   setRightPanelTab: (rightPanelTab) => set({ rightPanelTab }),
+  toggleRightPanelTab: (tab) =>
+    set((state) =>
+      state.rightPanelOpen && state.rightPanelTab === tab
+        ? { rightPanelOpen: false }
+        : { rightPanelOpen: true, rightPanelTab: tab },
+    ),
   setDualPaneOpen: (dualPaneOpen) => set({ dualPaneOpen }),
   openDualPane: (sourceKind, sourceId) =>
     set({
+      rightPanelOpen: true,
       dualPaneOpen: true,
       dualPaneSource: { sourceKind, sourceId },
       rightPanelTab: "dual-pane",
@@ -52,11 +72,13 @@ export const useWorkspaceUi = create<WorkspaceUiState>((set) => ({
           : state.rightPanelTab,
     })),
   setCommandPaletteOpen: (commandPaletteOpen) => set({ commandPaletteOpen }),
+  setSidebarCollapsed: (sidebarCollapsed) => set({ sidebarCollapsed }),
   toggleSidebar: () =>
     set((state) => ({ sidebarCollapsed: !state.sidebarCollapsed })),
   setAuthMode: (authMode) => set({ authMode }),
   resetWorkspaceUi: () =>
     set({
+      rightPanelOpen: false,
       rightPanelTab: "context-box",
       dualPaneOpen: false,
       dualPaneSource: null,
