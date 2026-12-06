@@ -115,6 +115,48 @@ def test_normal_stream_and_generate_include_factual_context_summary(client: Test
     assert get_mock_request_context() is None
 
 
+def test_mock_topic_detection_returns_complete_partition_of_history(client: TestClient) -> None:
+    body = load_fixture("generate-input.json")
+    body["task_type"] = "CHAPTER_TOPIC_DETECTION"
+    body["prompt"]["knowledge_and_evidence"]["history"] = [
+        {
+            "source_ref": f"turn_{ordinal}",
+            "source_type": "TURN",
+            "content": f"Decision {ordinal}",
+            "authority": "CONVERSATION_HISTORY",
+            "source_revision": "1",
+            "source_link_status": "AVAILABLE",
+        }
+        for ordinal in range(1, 4)
+    ]
+    body["response_schema"] = {
+        "type": "object",
+        "properties": {
+            "chapters": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "title": {"type": "string"},
+                        "first": {"type": "integer"},
+                        "last": {"type": "integer"},
+                    },
+                    "required": ["title", "first", "last"],
+                },
+            }
+        },
+        "required": ["chapters"],
+    }
+
+    response = client.post("/internal/v1/ai/generate", json=body, headers=HEADERS)
+
+    assert response.status_code == 200, response.text
+    result = response.json()
+    assert result["parsed_json"]["chapters"] == [
+        {"title": "Discussion", "first": 1, "last": 3}
+    ]
+
+
 @pytest.mark.parametrize("via", ["keyword", "header", "credential"])
 def test_invalid_key_emits_undispatched_provider_failed_on_streams(
     client: TestClient, via: str
