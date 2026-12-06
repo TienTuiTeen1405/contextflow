@@ -1,18 +1,32 @@
 package com.contextflow.ai.client;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.contextflow.ai.service.WorkspaceGenerationWorker;
+import com.contextflow.context.dto.KnowledgeRetrievalRequest;
+import com.contextflow.context.dto.RetrievalStatus;
+import com.contextflow.context.port.KnowledgeRetrievalPort;
 import com.contextflow.credential.crypto.EnvelopeCryptoService;
 import com.contextflow.identity.demo.LocalDemoIdentity;
+import com.contextflow.knowledge.dto.EmbeddingBatchRequest;
+import com.contextflow.knowledge.dto.EmbeddingBatchResponse;
+import com.contextflow.knowledge.port.EmbeddingClient;
+import com.contextflow.knowledge.port.EmbeddingCredentialProvider;
+import com.contextflow.knowledge.worker.EmbeddingOutboxWorker;
 import com.contextflow.support.Pg16TestFixtures;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.security.GeneralSecurityException;
 import java.util.Base64;
+import java.util.Collections;
+import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.junit.jupiter.api.BeforeAll;
@@ -29,6 +43,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.TestConstructor;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.PostgreSQLContainer;
@@ -36,7 +51,6 @@ import org.testcontainers.containers.wait.strategy.Wait;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.utility.DockerImageName;
-
 @Tag("live-smoke")
 @EnabledIfEnvironmentVariable(named = "AI_SERVICE_MOCK", matches = "true")
 @SpringBootTest(
@@ -84,6 +98,10 @@ class ChapterTopicLiveSmokeTest {
     private final ObjectMapper json;
     private final JdbcTemplate jdbc;
     private final WorkspaceGenerationWorker worker;
+    private final EmbeddingOutboxWorker outboxWorker;
+    private final KnowledgeRetrievalPort retrieval;
+    @MockitoBean private EmbeddingClient embeddingClient;
+    @MockitoBean private EmbeddingCredentialProvider embeddingCredentialProvider;
     private UUID stage;
     private UUID lastTurn;
     private String base;
@@ -197,5 +215,104 @@ class ChapterTopicLiveSmokeTest {
                 .containsEntry("summary_text", draft)
                 .containsEntry(
                         "source_revision_snapshot", chapter.required("sourceRevision").asLong());
+    }
+
+    @Test
+    void confirmedCondenseFlowsThroughEmbeddingOutboxIntoHybridRetrieval() throws Exception {
+        var user = LocalDemoIdentity.USER_ID;
+        var project = Pg16TestFixtures.insertProject(jdbc, user, "Condense smoke", "ACTIVE");
+        var conversation = Pg16TestFixtures.insertConversation(jdbc, project, "Review");
+        var sourceStage = Pg16TestFixtures.insertMainStage(jdbc, project, conversation, 1, "Main");
+        var anchor =
+                Pg16TestFixtures.insertTurn(
+                        jdbc, user, project, conversation, sourceStage, null, 1,
+                        "We need a database", "PostgreSQL was selected.");
+        var workspaceBase = "/api/v1/projects/" + project + "/conversations/" + conversation;
+        var branchResponse =
+                mvc.perform(
+                                post(workspaceBase + "/stages/" + sourceStage + "/sub-branches")
+                                        .contentType(MediaType.APPLICATION_JSON)
+                                        .content(
+                                                json.writeValueAsBytes(
+                                                        java.util.Map.of(
+                                                                "anchorTurnId", anchor,
+                                                                "title", "Database decision"))))
+                        .andExpect(status().isCreated())
+                        .andReturn();
+        var branch =
+                UUID.fromString(
+                        json.readTree(branchResponse.getResponse().getContentAsByteArray())
+                                .path("id")
+                                .asText());
+        var branchTurn =
+                Pg16TestFixtures.insertTurn(
+                        jdbc, user, project, conversation, sourceStage, branch, 1,
+                        "Which database?", "PostgreSQL.");
+        jdbc.update(
+                "INSERT INTO contextflow.index_generations(id,project_id,embedding_model,output_dimensionality,status) VALUES (?,?,'mock',1536,'ACTIVE')",
+                UUID.randomUUID(), project);
+
+        var accepted =
+                mvc.perform(
+                                post(workspaceBase + "/sub-branches/" + branch + "/condense")
+                                        .header("Idempotency-Key", UUID.randomUUID().toString())
+                                        .contentType(MediaType.APPLICATION_JSON)
+                                        .content(
+                                                json.writeValueAsBytes(
+                                                        java.util.Map.of(
+                                                                "mode", "CHERRY_PICK",
+                                                                "turnIds", List.of(branchTurn)))))
+                        .andExpect(status().isAccepted())
+                        .andReturn();
+        var job =
+                UUID.fromString(
+                        json.readTree(accepted.getResponse().getContentAsByteArray())
+                                .path("jobId")
+                                .asText());
+        assertThat(worker.runNext()).isTrue();
+        mvc.perform(get(workspaceBase + "/sub-branches/" + branch + "/condense/" + job))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("REVIEW_REQUIRED"))
+                .andExpect(jsonPath("$.taskType").value("SUB_BRANCH_CHERRY_PICK_CONDENSE"));
+
+        when(embeddingCredentialProvider.resolvePlatformCredential(any()))
+                .thenReturn(Optional.of("mock-platform-key"));
+        when(embeddingClient.embedBatch(any(EmbeddingBatchRequest.class), anyString()))
+                .thenReturn(
+                        EmbeddingBatchResponse.builder()
+                                .dispatched(true)
+                                .vectors(List.of(Collections.nCopies(1536, 0.015625)))
+                                .build());
+        mvc.perform(
+                        post(workspaceBase + "/sub-branches/" + branch + "/condense/" + job + "/confirm")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(
+                                        json.writeValueAsBytes(
+                                                java.util.Map.of(
+                                                        "content",
+                                                        "PostgreSQL was selected for relational storage."))))
+                .andExpect(status().isOk());
+        UUID item =
+                jdbc.queryForObject(
+                        "SELECT id FROM contextflow.knowledge_items WHERE project_id=? AND source_branch_id=? AND item_type='CONDENSED_CONTEXT_NOTE' AND is_active",
+                        UUID.class,
+                        project,
+                        branch);
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT status FROM contextflow.embedding_outbox WHERE knowledge_item_id=?",
+                                String.class,
+                                item))
+                .isEqualTo("PENDING");
+        assertThat(outboxWorker.processNextBatch().getCompletedCount()).isPositive();
+        var result =
+                retrieval.retrieve(
+                        KnowledgeRetrievalRequest.builder()
+                                .projectId(project)
+                                .queryText("PostgreSQL relational storage decision")
+                                .maxCandidates(10)
+                                .build());
+        assertThat(result.getRetrievalStatus()).isEqualTo(RetrievalStatus.COMPLETE);
+        assertThat(result.getItems()).anyMatch(hit -> item.equals(hit.getKnowledgeItemId()));
     }
 }
