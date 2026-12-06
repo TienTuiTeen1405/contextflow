@@ -330,8 +330,10 @@ public class ConversationServiceImpl implements ConversationService {
             boolean rollover) {
         scope.requireConversation(projectId, conversationId, true);
         MainStage parent = scope.stage(projectId, conversationId, stageId, !rollover);
-        if (rollover && lockSourceOnRollover) {
+        if (rollover) {
             chatMutationGuard.requireRouteIdle(projectId, stageId, null);
+        }
+        if (rollover && lockSourceOnRollover) {
             parent.setStatus(MainStageStatus.LOCKED_READONLY);
         }
         int order =

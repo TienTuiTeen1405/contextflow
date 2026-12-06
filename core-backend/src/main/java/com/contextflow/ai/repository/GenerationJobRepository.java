@@ -108,10 +108,10 @@ public class GenerationJobRepository {
         String sql =
                 """
                 SELECT t.id,t.sequence_no,t.source_revision,
-                       concat_ws(E'\\n\\n', (SELECT string_agg(CASE WHEN b->>'type'='TEXT' THEN b->>'text' ELSE q.snapshot_text END,
+                       concat_ws(E'\\n\\n', concat('User: ', (SELECT string_agg(CASE WHEN b->>'type'='TEXT' THEN b->>'text' ELSE q.snapshot_text END,
                        E'\\n' ORDER BY ord) FROM jsonb_array_elements(t.user_content_blocks) WITH ORDINALITY AS parts(b,ord)
                        LEFT JOIN contextflow.turn_quote_references q ON q.turn_id=t.id AND q.project_id=t.project_id
-                        AND q.id::text=coalesce(b->>'quoteRefId',b->>'quote_ref_id')), t.assistant_text) AS content
+                        AND q.id::text=coalesce(b->>'quoteRefId',b->>'quote_ref_id'))), concat('Assistant: ', t.assistant_text)) AS content
                 FROM contextflow.turns t WHERE t.project_id=? AND t.conversation_id=? AND t.main_stage_id=?
                     AND t.sub_branch_id IS NOT DISTINCT FROM CAST(? AS uuid)
                 """;

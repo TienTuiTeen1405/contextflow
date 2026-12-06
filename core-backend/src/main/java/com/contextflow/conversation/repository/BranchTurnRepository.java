@@ -85,12 +85,12 @@ public class BranchTurnRepository {
     public String transcript(UUID project, UUID turn, boolean excludePrivateQuotes) {
         return jdbc.queryForObject(
                 """
-                SELECT concat_ws(E'\\n\\n', (SELECT string_agg(CASE WHEN block->>'type'='TEXT' THEN block->>'text'
+                SELECT concat_ws(E'\\n\\n', concat('User: ', (SELECT string_agg(CASE WHEN block->>'type'='TEXT' THEN block->>'text'
                          ELSE q.snapshot_text END, E'\\n' ORDER BY ord)
                        FROM jsonb_array_elements(t.user_content_blocks) WITH ORDINALITY AS parts(block,ord)
                        LEFT JOIN contextflow.turn_quote_references q ON q.turn_id=t.id AND q.project_id=t.project_id
-                         AND q.id::text=coalesce(block->>'quoteRefId',block->>'quote_ref_id') AND (NOT ? OR NOT q.exclude_from_auto_kb)),
-                       t.assistant_text)
+                         AND q.id::text=coalesce(block->>'quoteRefId',block->>'quote_ref_id') AND (NOT ? OR NOT q.exclude_from_auto_kb))),
+                       concat('Assistant: ', t.assistant_text))
                 FROM contextflow.turns t WHERE t.project_id=? AND t.id=?
                 """,
                 String.class,

@@ -153,6 +153,29 @@ class BranchLifecycleIntegrationTest {
     }
 
     @Test
+    void rolloverChecksActiveChatWithSourceLockingDisabled() throws Exception {
+        var request = UUID.randomUUID();
+        var worker = UUID.randomUUID();
+        jdbc.update(
+                """
+                INSERT INTO contextflow.ai_requests(id,user_id,project_id,conversation_id,main_stage_id,
+                    route_kind,route_id,epoch_id,idempotency_key,payload_hash,correlation_id,status,
+                    queued_input,worker_token,lease_expires_at)
+                VALUES (?, ?, ?, ?, ?, 'MAIN', ?, ?, ?, ?, ?, 'IN_PROGRESS', '{}'::jsonb, ?, now()+interval '1 minute')
+                """,
+                request, LocalDemoIdentity.USER_ID, project, conversation, stage, stage, epoch,
+                "active-rollover-" + request, new byte[32], UUID.randomUUID(), worker);
+
+        postJson(stages + "/rollover", Map.of(), null).andExpect(status().isConflict());
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT status FROM contextflow.main_stages WHERE id=?",
+                                String.class,
+                                stage))
+                .isEqualTo("ACTIVE");
+    }
+
+    @Test
     void branchTurnCursorPages() throws Exception {
         UUID anchor = turn(null, 1, "anchor");
         UUID branch =

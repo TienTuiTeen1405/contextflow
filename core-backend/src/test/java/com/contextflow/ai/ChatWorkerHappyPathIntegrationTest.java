@@ -505,7 +505,7 @@ class ChatWorkerHappyPathIntegrationTest {
                         Long.class,
                         turn));
         jdbc.update(
-                "INSERT INTO contextflow.platform_settings(setting_key,setting_value) VALUES ('max_input_tokens_soft_cap','200') ON CONFLICT(setting_key) DO UPDATE SET setting_value=excluded.setting_value");
+                "INSERT INTO contextflow.platform_settings(setting_key,setting_value) VALUES ('max_input_tokens_soft_cap','200'::jsonb) ON CONFLICT(setting_key) DO UPDATE SET setting_value=excluded.setting_value");
         try {
             mvc.perform(
                             post("/api/v1/ai/chat-requests")

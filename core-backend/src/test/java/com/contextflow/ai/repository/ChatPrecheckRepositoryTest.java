@@ -190,4 +190,34 @@ class ChatPrecheckRepositoryTest {
                 .isEqualTo(
                         "Question\nFirst reply\nCompare\nSaved excerpt\nwith the first reply\nSecond reply");
     }
+
+    @Test
+    void mainTurnReferenceIncludesOrderedUserBlocksAndQuoteSnapshot() {
+        var user = UUID.randomUUID();
+        Pg16TestFixtures.ensureUser(jdbc, user, "turn-ref@example.test", "Turn reader");
+        var project = Pg16TestFixtures.insertProject(jdbc, user, "References", "ACTIVE");
+        var conv = Pg16TestFixtures.insertConversation(jdbc, project, "Review");
+        var stage = Pg16TestFixtures.insertMainStage(jdbc, project, conv, 1, "Design");
+        var turn =
+                Pg16TestFixtures.insertTurn(
+                        jdbc, user, project, conv, stage, null, 1,
+                        "Original question", "Original answer");
+        var tombstone =
+                Pg16TestFixtures.insertTombstone(
+                        jdbc, project, "TURN", UUID.randomUUID(), "Deleted");
+        var quote =
+                Pg16TestFixtures.insertTurnQuoteReference(
+                        jdbc, project, conv, turn,
+                        "MAIN_TURN", UUID.randomUUID(), "Saved excerpt", false, "UNAVAILABLE", tombstone);
+        jdbc.update(
+                "UPDATE contextflow.turns SET user_content_blocks=?::jsonb WHERE id=?",
+                "[{\"type\":\"TEXT\",\"text\":\"Revised prompt\"},{\"type\":\"QUOTE_REF\",\"quoteRefId\":\"%s\"}]"
+                        .formatted(quote),
+                turn);
+
+        var ref = repository.findMainTurnRef(project, conv, stage, turn).orElseThrow();
+        assertThat(ref.getSnapshotText())
+                .isEqualTo("User: Revised prompt\nSaved excerpt\nAssistant: Original answer");
+    }
+
 }

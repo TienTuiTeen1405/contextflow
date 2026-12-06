@@ -35,22 +35,24 @@ public class ChapterLayoutRepository {
                         start));
     }
 
-    public Long preceding(UUID stage, long splitAt) {
+    public Long preceding(UUID project, UUID stage, long splitAt) {
         return jdbc.queryForObject(
-                "SELECT max(sequence_no) FROM contextflow.turns WHERE main_stage_id=? AND sub_branch_id IS NULL AND sequence_no<?",
+                "SELECT max(sequence_no) FROM contextflow.turns WHERE project_id=? AND main_stage_id=? AND sub_branch_id IS NULL AND sequence_no<?",
                 Long.class,
+                project,
                 stage,
                 splitAt);
     }
 
-    public boolean areAdjacent(UUID stage, long leftEnd, long rightStart) {
+    public boolean areAdjacent(UUID project, UUID stage, long leftEnd, long rightStart) {
         return Boolean.TRUE.equals(
                 jdbc.queryForObject(
                         """
-                        SELECT NOT EXISTS(SELECT 1 FROM contextflow.turns WHERE main_stage_id=?
+                        SELECT NOT EXISTS(SELECT 1 FROM contextflow.turns WHERE project_id=? AND main_stage_id=?
                                           AND sub_branch_id IS NULL AND sequence_no>? AND sequence_no<?)
                         """,
                         Boolean.class,
+                        project,
                         stage,
                         leftEnd,
                         rightStart));

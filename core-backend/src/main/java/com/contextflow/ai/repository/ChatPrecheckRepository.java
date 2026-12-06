@@ -22,7 +22,7 @@ import org.springframework.stereotype.Repository;
 public class ChatPrecheckRepository {
     private static final String MAIN_REFERENCE_TURNS_SQL =
             """
-            SELECT concat_ws(E'\\n', (
+            SELECT concat_ws(E'\\n', concat('User: ', (
                 SELECT string_agg(CASE b.block->>'type'
                     WHEN 'TEXT' THEN b.block->>'text'
                     WHEN 'QUOTE_REF' THEN q.snapshot_text
@@ -32,7 +32,7 @@ public class ChatPrecheckRepository {
                 LEFT JOIN contextflow.turn_quote_references q
                     ON q.project_id = t.project_id AND q.turn_id = t.id
                     AND q.id::text = coalesce(b.block->>'quoteRefId', b.block->>'quote_ref_id')
-            ), t.assistant_text) AS turn_text
+            )), concat('Assistant: ', t.assistant_text)) AS turn_text
             FROM contextflow.turns t
             WHERE t.project_id = ? AND t.conversation_id = ? AND t.main_stage_id = ?
               AND t.sub_branch_id IS NULL
@@ -41,10 +41,7 @@ public class ChatPrecheckRepository {
     private final JdbcTemplate jdbcTemplate;
     private final ObjectMapper objectMapper;
 
-    /**
-     * Count the entire active epoch, including opaque provider signatures and historical quote
-     * snapshots.
-     */
+    /** Count the latest eight active turns, including opaque signatures and quote snapshots. */
     public long continuityBytes(UUID projectId, UUID epochId) {
         return jdbcTemplate.queryForObject(
                 """
@@ -52,9 +49,13 @@ public class ChatPrecheckRepository {
                     + COALESCE((SELECT sum(octet_length(b->>'text')) FROM jsonb_array_elements(t.user_content_blocks) b WHERE b->>'type'='TEXT'),0)
                     + COALESCE((SELECT sum(octet_length(q.snapshot_text)) FROM contextflow.turn_quote_references q WHERE q.turn_id=t.id),0)
                 ),0)::bigint
-                FROM contextflow.continuity_turn_entries e JOIN contextflow.turns t
+                FROM (
+                  SELECT e.*, row_number() OVER (ORDER BY e.ordinal DESC) AS active_position
+                  FROM contextflow.continuity_turn_entries e
+                  WHERE e.project_id=? AND e.epoch_id=?
+                ) e JOIN contextflow.turns t
                   ON t.project_id=e.project_id AND t.id=e.turn_id
-                WHERE e.project_id=? AND e.epoch_id=?
+                WHERE e.active_position <= 8
                 """,
                 Long.class,
                 projectId,
@@ -288,7 +289,16 @@ public class ChatPrecheckRepository {
         List<MainRefSourceData> rows =
                 jdbcTemplate.query(
                         """
-                        SELECT t.sequence_no, t.source_revision::text AS rev, t.assistant_text
+                        SELECT t.sequence_no, t.source_revision::text AS rev,
+                               (SELECT string_agg(CASE b.block->>'type'
+                                    WHEN 'TEXT' THEN b.block->>'text'
+                                    WHEN 'QUOTE_REF' THEN q.snapshot_text END, E'\\n' ORDER BY b.position)
+                                  FROM jsonb_array_elements(t.user_content_blocks)
+                                    WITH ORDINALITY AS b(block, position)
+                                  LEFT JOIN contextflow.turn_quote_references q
+                                    ON q.project_id=t.project_id AND q.turn_id=t.id
+                                   AND q.id::text=coalesce(b.block->>'quoteRefId',b.block->>'quote_ref_id')) AS user_text,
+                               t.assistant_text
                         FROM contextflow.turns t
                         JOIN contextflow.main_stages ms
                           ON ms.project_id = t.project_id
@@ -309,7 +319,13 @@ public class ChatPrecheckRepository {
                                 MainRefSourceData.builder()
                                         .displayLabel("Turn #" + rs.getLong("sequence_no"))
                                         .sourceRevision(rs.getString("rev"))
-                                        .snapshotText(rs.getString("assistant_text"))
+                                        .snapshotText(
+                                                "User: "
+                                                        + java.util.Objects.toString(
+                                                                rs.getString("user_text"), "")
+                                                        + "\nAssistant: "
+                                                        + java.util.Objects.toString(
+                                                                rs.getString("assistant_text"), ""))
                                         .build(),
                         projectId,
                         conversationId,
