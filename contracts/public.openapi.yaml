@@ -3404,6 +3404,181 @@ paths:
         default:
           $ref: "#/components/responses/WorkspaceError"
       x-implementation-status: implemented
+  /api/v1/exports:
+    post:
+      operationId: createExport
+      summary: Generate an export file of the current user's data
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 255
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ExportCreateInput"
+      responses:
+        "201":
+          description: Export job or idempotent replay
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExportJobView"
+        "400":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "401":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+      x-implementation-status: implemented
+  /api/v1/exports/{exportId}:
+    get:
+      operationId: getExport
+      summary: Get the status and file metadata of an export
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: exportId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Export job
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExportJobView"
+        "400":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "401":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+      x-implementation-status: implemented
+  /api/v1/exports/{exportId}/download:
+    get:
+      operationId: downloadExport
+      summary: Download a completed export file as an attachment
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: exportId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Export file; the media type follows exportFormat
+          headers:
+            Content-Disposition:
+              description: attachment with the file name
+              schema:
+                type: string
+          content:
+            text/markdown:
+              schema:
+                type: string
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        "400":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "401":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Safe normalized API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "410":
+          description: The exported conversation was deleted (SOURCE_DELETED)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+      x-implementation-status: implemented
 components:
   parameters:
     projectId:
@@ -6407,6 +6582,106 @@ components:
         - status
         - taskType
         - turnIds
+      additionalProperties: false
+    ExportScope:
+      type: string
+      enum:
+        - PROJECT_ARCHIVE
+        - CONVERSATION
+        - PERSONAL_INTELLIGENCE
+        - PROJECT_CONFIGURATION
+    ExportFormat:
+      type: string
+      enum:
+        - MARKDOWN
+        - JSON
+    ExportStatus:
+      type: string
+      enum:
+        - PENDING
+        - PROCESSING
+        - COMPLETED
+        - FAILED
+        - EXPIRED
+        - PURGED
+    ExportCreateInput:
+      type: object
+      description: >-
+        projectId is required for every scope except PERSONAL_INTELLIGENCE. conversationId is
+        required only for CONVERSATION. Other combinations are rejected.
+      properties:
+        exportScope:
+          $ref: "#/components/schemas/ExportScope"
+        exportFormat:
+          $ref: "#/components/schemas/ExportFormat"
+        projectId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        conversationId:
+          type:
+            - string
+            - "null"
+          format: uuid
+      required:
+        - exportScope
+        - exportFormat
+      additionalProperties: false
+    ExportJobView:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        exportScope:
+          $ref: "#/components/schemas/ExportScope"
+        exportFormat:
+          $ref: "#/components/schemas/ExportFormat"
+        status:
+          $ref: "#/components/schemas/ExportStatus"
+        projectId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        conversationId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        fileName:
+          type: string
+        fileSizeBytes:
+          type:
+            - integer
+            - "null"
+          format: int64
+        createdAt:
+          type: string
+          format: date-time
+        completedAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+        expiresAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+      required:
+        - id
+        - exportScope
+        - exportFormat
+        - status
+        - projectId
+        - conversationId
+        - fileName
+        - fileSizeBytes
+        - createdAt
+        - completedAt
+        - expiresAt
       additionalProperties: false
 x-sources:
   - pageId: "1704081"

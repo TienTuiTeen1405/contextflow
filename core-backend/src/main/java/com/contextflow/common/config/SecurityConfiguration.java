@@ -119,7 +119,9 @@ public class SecurityConfiguration {
                                         "/api/v1/projects/*/conversations/*/main-reference-candidates",
                                         "/api/v1/projects/*/sources/*/*",
                                         "/api/v1/ai/requests/*",
-                                        "/api/v1/ai/requests/*/events")
+                                        "/api/v1/ai/requests/*/events",
+                                        "/api/v1/exports/*",
+                                        "/api/v1/exports/*/download")
                                 .authenticated();
                         auth.requestMatchers(
                                         HttpMethod.POST,
@@ -135,7 +137,8 @@ public class SecurityConfiguration {
                                         "/api/v1/projects/*/sot-decisions/*/revoke",
                                         "/api/v1/projects/*/quotes/*/promote",
                                         "/api/v1/ai/chat-requests",
-                                        "/api/v1/ai/requests/*/cancel")
+                                        "/api/v1/ai/requests/*/cancel",
+                                        "/api/v1/exports")
                                 .authenticated();
                         auth.requestMatchers(
                                         HttpMethod.PUT,
