@@ -198,43 +198,50 @@ class BranchLifecycleIntegrationTest {
                                         Map.of("anchorTurnId", anchor, "title", "Project A"),
                                         null)
                                 .andExpect(status().isCreated()));
-UUID otherProject = Pg16TestFixtures.insertProject(jdbc, LocalDemoIdentity.USER_ID, "Other scope", "ACTIVE");
-        UUID otherConversation = Pg16TestFixtures.insertConversation(jdbc, otherProject, "Other scope");
-        UUID otherStage = Pg16TestFixtures.insertMainStage(jdbc, otherProject, otherConversation, 1, "Main");
-        UUID otherAnchor = Pg16TestFixtures.insertTurn(jdbc, LocalDemoIdentity.USER_ID, otherProject,
-                otherConversation, otherStage, null, 1, "anchor", "answer");
-        UUID otherBranch = Pg16TestFixtures.insertSubBranch(jdbc, otherProject, otherConversation,
-                otherStage, otherAnchor, "Foreign");
-        mvc.perform(get("/api/v1/projects/" + otherProject + "/conversations/" + conversation
-                        + "/sub-branches/" + branch + "/turns"))
+        UUID otherProject =
+                Pg16TestFixtures.insertProject(
+                        jdbc, LocalDemoIdentity.USER_ID, "Other scope", "ACTIVE");
+        UUID otherConversation =
+                Pg16TestFixtures.insertConversation(jdbc, otherProject, "Other scope");
+        UUID otherStage =
+                Pg16TestFixtures.insertMainStage(
+                        jdbc, otherProject, otherConversation, 1, "Main");
+        UUID otherAnchor =
+                Pg16TestFixtures.insertTurn(
+                        jdbc,
+                        LocalDemoIdentity.USER_ID,
+                        otherProject,
+                        otherConversation,
+                        otherStage,
+                        null,
+                        1,
+                        "anchor",
+                        "answer");
+        UUID otherBranch =
+                Pg16TestFixtures.insertSubBranch(
+                        jdbc, otherProject, otherConversation, otherStage, otherAnchor, "Foreign");
+
+        mvc.perform(
+                        get(
+                                "/api/v1/projects/"
+                                        + otherProject
+                                        + "/conversations/"
+                                        + conversation
+                                        + "/sub-branches/"
+                                        + branch
+                                        + "/turns"))
                 .andExpect(status().isNotFound());
-        mvc.perform(get("/api/v1/projects/" + project + "/conversations/" + conversation
-                        + "/sub-branches/" + otherBranch + "/turns"))
-               @Test
-    void branchTurnsAreIsolatedAcrossProjects() throws Exception {
-        UUID anchor = turn(null, 1, "anchor");
-        UUID branch =
-                id(
-                        postJson(
-                                        stages + "/sub-branches",
-                                        Map.of("anchorTurnId", anchor, "title", "Project A"),
-                                        null)
-                                .andExpect(status().isCreated()));
-UUID otherProject = Pg16TestFixtures.insertProject(jdbc, LocalDemoIdentity.USER_ID, "Other scope", "ACTIVE");
-        UUID otherConversation = Pg16TestFixtures.insertConversation(jdbc, otherProject, "Other scope");
-        UUID otherStage = Pg16TestFixtures.insertMainStage(jdbc, otherProject, otherConversation, 1, "Main");
-        UUID otherAnchor = Pg16TestFixtures.insertTurn(jdbc, LocalDemoIdentity.USER_ID, otherProject,
-                otherConversation, otherStage, null, 1, "anchor", "answer");
-        UUID otherBranch = Pg16TestFixtures.insertSubBranch(jdbc, otherProject, otherConversation,
-                otherStage, otherAnchor, "Foreign");
-        mvc.perform(get("/api/v1/projects/" + otherProject + "/conversations/" + conversation
-                        + "/sub-branches/" + branch + "/turns"))
-                .andExpect(status().isNotFound());
-        mvc.perform(get("/api/v1/projects/" + project + "/conversations/" + conversation
-                        + "/sub-branches/" + otherBranch + "/turns"))
+        mvc.perform(
+                        get(
+                                "/api/v1/projects/"
+                                        + project
+                                        + "/conversations/"
+                                        + conversation
+                                        + "/sub-branches/"
+                                        + otherBranch
+                                        + "/turns"))
                 .andExpect(status().isNotFound());
     }
-
     @Test
     void rolloverAndArchiveRejectDeletingScopes() throws Exception {
         UUID anchor = turn(null, 1, "anchor");
@@ -261,34 +268,6 @@ UUID otherProject = Pg16TestFixtures.insertProject(jdbc, LocalDemoIdentity.USER_
                 .andExpect(status().isNotFound());
     }
 
-     .andExpect(status().isNotFound());
-    }
-
-    @Test
-    void rolloverAndArchiveRejectDeletingScopes() throws Exception {
-        UUID anchor = turn(null, 1, "anchor");
-        UUID branch =
-                id(
-                        postJson(
-                                        stages + "/sub-branches",
-                                        Map.of("anchorTurnId", anchor, "title", "Deleting"),
-                                        null)
-                                .andExpect(status().isCreated()));
-        jdbc.update("UPDATE contextflow.sub_branches SET status='DELETING' WHERE id=?", branch);
-        mvc.perform(patch(base + "/sub-branches/" + branch)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"status\":\"ARCHIVED\"}"))
-                .andExpect(status().isNotFound());
-        jdbc.update("UPDATE contextflow.sub_branches SET status='ACTIVE' WHERE id=?", branch);
-        jdbc.update("UPDATE contextflow.main_stages SET status='DELETING' WHERE id=?", stage);
-        postJson(stages + "/rollover", Map.of(), null).andExpect(status().isConflict());
-        jdbc.update("UPDATE contextflow.main_stages SET status='ACTIVE' WHERE id=?", stage);
-        jdbc.update("UPDATE contextflow.conversations SET status='DELETING' WHERE id=?", conversation);
-        mvc.perform(patch(base)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"status\":\"ARCHIVED\"}"))
-                .andExpect(status().isNotFound());
-    }
     @Test
     void rollsBackAllSplitWritesWhenSecondMainEpochFails() throws Exception {
         UUID anchor = turn(null, 1, "start"), a = turn(null, 2, "quartz");
