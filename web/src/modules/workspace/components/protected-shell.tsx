@@ -28,9 +28,6 @@ export function ProtectedShell({ children }: { children: ReactNode }) {
     prevIsWorkspaceRef.current = isProjectWorkspace;
   }, [isProjectWorkspace, setSidebarCollapsed]);
   const authMode = useWorkspaceUi((state) => state.authMode);
-  const setCommandPaletteOpen = useWorkspaceUi(
-    (state) => state.setCommandPaletteOpen,
-  );
 
   const {
     data: currentUser,
@@ -62,7 +59,6 @@ export function ProtectedShell({ children }: { children: ReactNode }) {
       navItems={navItems}
       sidebarCollapsed={sidebarCollapsed}
       onToggleSidebar={toggleSidebar}
-      onOpenSearch={() => setCommandPaletteOpen(true)}
       authMode={authMode}
       userDisplayName={currentUser?.displayName ?? null}
       userStatus={currentUser?.status ?? null}

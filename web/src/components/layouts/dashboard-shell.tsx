@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import {
   Menu,
   PanelLeftClose,
@@ -25,7 +25,7 @@ export interface DashboardShellProps {
   navItems: ReadonlyArray<DashboardNavItem>;
   sidebarCollapsed: boolean;
   onToggleSidebar: () => void;
-  onOpenSearch: () => void;
+  onOpenSearch?: () => void;
   authMode: string | null;
   userDisplayName: string | null;
   userStatus: string | null;
@@ -50,17 +50,6 @@ export function DashboardShell({
   children,
 }: DashboardShellProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
-
-  useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
-        event.preventDefault();
-        onOpenSearch();
-      }
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [onOpenSearch]);
 
   const navContent = (
     <div className="flex h-full flex-col justify-between p-3">
@@ -194,20 +183,22 @@ export function DashboardShell({
             >
               <Menu size={18} />
             </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={onOpenSearch}
-              className="w-52 justify-between text-muted-foreground sm:w-72"
-            >
-              <span className="flex items-center gap-2">
-                <Search size={14} />
-                <span>Tìm kiếm dự án...</span>
-              </span>
-              <kbd className="rounded bg-muted px-1.5 py-0.5 font-mono text-[11px]">
-                Ctrl+K
-              </kbd>
-            </Button>
+            {onOpenSearch ? (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={onOpenSearch}
+                className="w-52 justify-between text-muted-foreground sm:w-72"
+              >
+                <span className="flex items-center gap-2">
+                  <Search size={14} />
+                  <span>Tìm kiếm dự án...</span>
+                </span>
+                <kbd className="rounded bg-muted px-1.5 py-0.5 font-mono text-[11px]">
+                  Ctrl+K
+                </kbd>
+              </Button>
+            ) : null}
           </div>
 
           <div className="flex items-center gap-2.5">

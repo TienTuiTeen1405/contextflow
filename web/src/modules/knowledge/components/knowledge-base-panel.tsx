@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { BookMarked, ExternalLink, Search, Trash2 } from "lucide-react";
 import {
   AlertBanner,
@@ -64,10 +64,18 @@ export function KnowledgeBasePanel({
 
   const [itemTypeFilter, setItemTypeFilter] = useState<string>("");
   const [searchQuery, setSearchQuery] = useState("");
+  const [debouncedSearchQuery, setDebouncedSearchQuery] = useState("");
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<KnowledgeItemView | null>(
     null,
   );
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearchQuery(searchQuery);
+    }, 200);
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
 
   const {
     data: listData,
@@ -77,7 +85,7 @@ export function KnowledgeBasePanel({
     itemType: itemTypeFilter
       ? (itemTypeFilter as KnowledgeItemType)
       : undefined,
-    query: searchQuery.trim() || undefined,
+    query: debouncedSearchQuery.trim() || undefined,
   });
 
   const {

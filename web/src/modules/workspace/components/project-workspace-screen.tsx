@@ -163,6 +163,7 @@ export function ProjectWorkspaceScreen({
   const setCommandPaletteOpen = useWorkspaceUi(
     (state) => state.setCommandPaletteOpen,
   );
+  const resetWorkspaceUi = useWorkspaceUi((state) => state.resetWorkspaceUi);
 
   const {
     data: project,
@@ -190,6 +191,12 @@ export function ProjectWorkspaceScreen({
     scopeKey: string;
     items: QuoteInput[];
   }>({ scopeKey: "", items: [] });
+
+  useEffect(() => {
+    return () => {
+      resetWorkspaceUi();
+    };
+  }, [projectId, resetWorkspaceUi]);
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
