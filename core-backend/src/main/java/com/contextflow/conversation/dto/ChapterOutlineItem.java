@@ -6,7 +6,7 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-/** Chapter entry of the outline. Chapters are outside M1, so the outline returns an empty list. */
+/** Chapter entry of the conversation outline. */
 @Data
 @Builder
 @NoArgsConstructor

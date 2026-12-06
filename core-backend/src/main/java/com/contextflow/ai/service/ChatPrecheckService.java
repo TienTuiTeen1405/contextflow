@@ -14,9 +14,7 @@ import com.contextflow.common.api.ErrorCode;
 import com.contextflow.common.idempotency.OperationReceiptService;
 import com.contextflow.context.budget.ContextBudgetManager;
 import com.contextflow.context.budget.LocalTokenEstimator;
-import com.contextflow.context.dto.ContentBlockDto;
 import com.contextflow.context.dto.ExplicitReferenceInputDto;
-import com.contextflow.context.repository.ActiveWindowTurnRecord;
 import com.contextflow.context.repository.ContextSourceRepository;
 import com.contextflow.context.repository.ProjectScopeRecord;
 import com.contextflow.context.repository.StageScopeRecord;
@@ -25,6 +23,7 @@ import com.contextflow.credential.service.PlannedChatPrivacy;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -33,7 +32,6 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -44,7 +42,6 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class ChatPrecheckService {
     private static final double DEFAULT_EXPLICIT_REF_CAP_RATIO = 0.30d;
-    private static final int ACTIVE_WINDOW_LIMIT = 8;
     private static final DateTimeFormatter PERIOD_FMT =
             DateTimeFormatter.ofPattern("yyyy-MM").withZone(ZoneOffset.UTC);
 
@@ -80,20 +77,13 @@ public class ChatPrecheckService {
         List<ExplicitReferenceInputDto> explicitRefs =
                 validateExplicitReferences(request, softCap, resolvedQuotes, resolvedMains);
 
-        checkNativeContinuityLimit(
-                request.getProjectId(),
-                stage.getConversationId(),
-                request.getMainStageId(),
-                request.getSubBranchId(),
-                request.getUserContentBlocks(),
-                softCap);
-
         ContinuityEpochRecord epoch =
                 continuityEpochService.ensureActiveEpoch(
                         request.getProjectId(),
                         stage.getConversationId(),
                         request.getMainStageId(),
                         request.getSubBranchId());
+        checkNativeContinuityLimit(epoch, request.getUserContentBlocks(), resolvedQuotes, softCap);
 
         return ChatPrecheckResult.builder()
                 .privacy(privacy)
@@ -121,6 +111,10 @@ public class ChatPrecheckService {
                     ErrorCode.CHAT_SCOPE_LOCKED, "Project is read-only and cannot accept chat.");
         }
 
+        if (!precheckRepository.lockConversationForChat(
+                request.getProjectId(), request.getConversationId())) {
+            throw ApiProblem.missing();
+        }
         StageScopeRecord stage =
                 contextSourceRepository
                         .findStageScope(
@@ -131,7 +125,9 @@ public class ChatPrecheckService {
                         .orElseThrow(ApiProblem::missing);
 
         if (!"ACTIVE".equals(stage.getConversationStatus())
-                || !"ACTIVE".equals(stage.getStageStatus())
+                || !("ACTIVE".equals(stage.getStageStatus())
+                        || (request.getSubBranchId() != null
+                                && "LOCKED_READONLY".equals(stage.getStageStatus())))
                 || (request.getSubBranchId() != null
                         && !"ACTIVE".equals(stage.getSubBranchStatus()))) {
             throw new ApiProblem(
@@ -375,49 +371,36 @@ public class ChatPrecheckService {
     }
 
     private void checkNativeContinuityLimit(
-            UUID projectId,
-            UUID conversationId,
-            UUID mainStageId,
-            UUID subBranchId,
+            ContinuityEpochRecord epoch,
             List<ContentBlockInput> userBlocks,
+            List<ResolvedQuoteData> resolvedQuotes,
             int softCap) {
-        List<ActiveWindowTurnRecord> activeWindow =
-                contextSourceRepository.findActiveWindowTurns(
-                        projectId, conversationId, mainStageId, subBranchId, ACTIVE_WINDOW_LIMIT);
-        if (activeWindow.isEmpty()) {
+        long bytes = precheckRepository.continuityBytes(epoch.getProjectId(), epoch.getId());
+        if (bytes <= 0) {
             return;
         }
-        int tokens = 0;
-        for (ContentBlockInput b : userBlocks) {
-            if ("TEXT".equals(b.getType())) {
-                tokens += tokenEstimator.estimateTokens(b.getText());
-            }
-        }
-        for (ActiveWindowTurnRecord turn : activeWindow) {
-            if (turn.getRawUserContentBlocks() != null) {
-                for (ContentBlockDto b : turn.getRawUserContentBlocks()) {
-                    if ("TEXT".equals(b.getType())) {
-                        tokens += tokenEstimator.estimateTokens(b.getText());
-                    }
-                }
-            }
-            if (turn.getNativeOutputSteps() != null && !turn.getNativeOutputSteps().isEmpty()) {
-                for (Map<String, Object> step : turn.getNativeOutputSteps()) {
-                    Object textVal = step.get("text");
-                    if (textVal != null) {
-                        tokens += tokenEstimator.estimateTokens(textVal.toString());
-                    }
+        long incomingBytes = 0;
+        if (userBlocks != null) {
+            for (ContentBlockInput block : userBlocks) {
+                if ("TEXT".equals(block.getType()) && block.getText() != null) {
+                    incomingBytes += block.getText().getBytes(StandardCharsets.UTF_8).length;
                 }
             }
         }
-        if (tokens > softCap) {
-            throw new ApiProblem(
-                    subBranchId == null
-                            ? ErrorCode.STAGE_CONTEXT_LIMIT
-                            : ErrorCode.BRANCH_CONTEXT_LIMIT,
-                    subBranchId == null
-                            ? "Active main stage continuity exceeds token soft cap; rollover suggested."
-                            : "Active sub-branch continuity exceeds token soft cap; start a new branch.");
+        if (resolvedQuotes != null) {
+            for (ResolvedQuoteData quote : resolvedQuotes) {
+                if (quote.getSnapshotText() != null) {
+                    incomingBytes +=
+                            quote.getSnapshotText().getBytes(StandardCharsets.UTF_8).length;
+                }
+            }
+        }
+        if (tokenEstimator.estimateTokensForBytes(bytes + incomingBytes) > softCap) {
+            if (epoch.getSubBranchId() != null) {
+                throw new ApiProblem(
+                        ErrorCode.BRANCH_CONTEXT_LIMIT, "Start a new branch from Main.");
+            }
+            throw new ApiProblem(ErrorCode.STAGE_CONTEXT_LIMIT, "Start a new Main stage.");
         }
     }
 

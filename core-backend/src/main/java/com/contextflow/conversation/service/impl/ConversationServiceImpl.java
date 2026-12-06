@@ -1,8 +1,13 @@
 package com.contextflow.conversation.service.impl;
 
+import com.contextflow.ai.service.ChatMutationGuard;
 import com.contextflow.ai.service.ContinuityEpochBootstrap;
+import com.contextflow.ai.service.ContinuityEpochService;
 import com.contextflow.common.api.ApiProblem;
 import com.contextflow.common.api.ErrorCode;
+import com.contextflow.conversation.config.ConversationProperties;
+import com.contextflow.conversation.dto.BranchCreateRequest;
+import com.contextflow.conversation.dto.BranchTurnsResponse;
 import com.contextflow.conversation.dto.ConversationCreateRequest;
 import com.contextflow.conversation.dto.ConversationOutlineResponse;
 import com.contextflow.conversation.dto.ConversationPatchRequest;
@@ -11,28 +16,36 @@ import com.contextflow.conversation.dto.ConversationStatus;
 import com.contextflow.conversation.dto.ConversationStatusFilter;
 import com.contextflow.conversation.dto.ConversationsPageResponse;
 import com.contextflow.conversation.dto.MainStageStatus;
+import com.contextflow.conversation.dto.StageCreateRequest;
 import com.contextflow.conversation.dto.StageOutlineItem;
+import com.contextflow.conversation.dto.SubBranchView;
 import com.contextflow.conversation.dto.TurnResponse;
 import com.contextflow.conversation.dto.TurnsPageResponse;
 import com.contextflow.conversation.entity.Conversation;
 import com.contextflow.conversation.entity.MainStage;
+import com.contextflow.conversation.entity.SubBranch;
 import com.contextflow.conversation.entity.Turn;
 import com.contextflow.conversation.entity.TurnMainReference;
 import com.contextflow.conversation.entity.TurnQuoteReference;
+import com.contextflow.conversation.mapper.ChapterMapper;
 import com.contextflow.conversation.mapper.ConversationMapper;
 import com.contextflow.conversation.mapper.TurnMapper;
+import com.contextflow.conversation.repository.ChapterRepository;
 import com.contextflow.conversation.repository.ConversationRepository;
 import com.contextflow.conversation.repository.MainStageRepository;
 import com.contextflow.conversation.repository.ProjectAccessRecord;
 import com.contextflow.conversation.repository.ProjectAccessRepository;
+import com.contextflow.conversation.repository.SubBranchRepository;
 import com.contextflow.conversation.repository.TurnMainReferenceRepository;
 import com.contextflow.conversation.repository.TurnQuoteReferenceRepository;
 import com.contextflow.conversation.repository.TurnRepository;
+import com.contextflow.conversation.service.ConversationScope;
 import com.contextflow.conversation.service.ConversationService;
 import com.contextflow.identity.service.CurrentUserProvider;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.EnumSet;
@@ -73,6 +86,14 @@ public class ConversationServiceImpl implements ConversationService {
     private final TurnQuoteReferenceRepository turnQuoteReferenceRepository;
     private final TurnMainReferenceRepository turnMainReferenceRepository;
     private final ContinuityEpochBootstrap continuityEpochBootstrap;
+    private final ChatMutationGuard chatMutationGuard;
+    private final ContinuityEpochService epochs;
+    private final ConversationScope scope;
+    private final SubBranchRepository branches;
+    private final ChapterRepository chapterRepository;
+    private final ChapterMapper chapterMapper;
+    private final ConversationProperties conversationProperties;
+
     private final ConversationMapper conversationMapper;
     private final TurnMapper turnMapper;
 
@@ -158,10 +179,24 @@ public class ConversationServiceImpl implements ConversationService {
                         .findByIdAndProjectIdForUpdate(conversationId, projectId)
                         .filter(found -> found.getStatus() != ConversationStatus.DELETING)
                         .orElseThrow(ApiProblem::missing);
-        if (conversation.getStatus() != ConversationStatus.ACTIVE) {
-            throw ApiProblem.invalid("Only ACTIVE conversations can be renamed.");
+        if (request.getTitle() == null && request.getStatus() == null) {
+            throw ApiProblem.invalid("Provide a title or status.");
         }
-        conversation.setTitle(request.getTitle());
+        if (conversation.getStatus() != ConversationStatus.ACTIVE
+                && !(conversation.getStatus() == ConversationStatus.ARCHIVED
+                        && request.getStatus() == ConversationStatusFilter.ACTIVE
+                        && request.getTitle() == null)) {
+            throw ApiProblem.invalid("This conversation is read-only.");
+        }
+        if (request.getStatus() == ConversationStatusFilter.ARCHIVED) {
+            chatMutationGuard.requireConversationIdle(conversationId);
+        }
+        if (request.getTitle() != null) {
+            conversation.setTitle(request.getTitle());
+        }
+        if (request.getStatus() != null) {
+            conversation.setStatus(request.getStatus().toConversationStatus());
+        }
         conversation.setUpdatedAt(now());
 
         UUID mainStageId =
@@ -234,12 +269,21 @@ public class ConversationServiceImpl implements ConversationService {
                         .stream()
                         .map(conversationMapper::toStageOutlineItem)
                         .toList();
-        // Chapters and Sub-Branches are delivered after M1; the outline keeps their slots empty.
         return ConversationOutlineResponse.builder()
                 .conversationId(conversation.getId())
                 .stages(stages)
-                .chapters(List.of())
-                .subBranches(List.of())
+                .chapters(
+                        chapterRepository.forOutline(projectId, conversationId).stream()
+                                .map(chapterMapper::toOutline)
+                                .toList())
+                .subBranches(
+                        branches
+                                .findByProjectIdAndConversationIdOrderByCreatedAtAscIdAsc(
+                                        projectId, conversationId)
+                                .stream()
+                                .filter(b -> b.getStatus() != ConversationStatus.DELETING)
+                                .map(conversationMapper::toOutlineItem)
+                                .toList())
                 .build();
     }
 
@@ -256,6 +300,9 @@ public class ConversationServiceImpl implements ConversationService {
                         .orElseThrow(ApiProblem::missing);
         if (project.isDeleting()) {
             throw new ApiProblem(ErrorCode.PROJECT_DELETING, "Project is being deleted.");
+        }
+        if (forWrite && !"ACTIVE".equals(project.getStatus())) {
+            throw new ApiProblem(ErrorCode.CHAT_SCOPE_LOCKED, "Project is read-only.");
         }
     }
 
@@ -274,6 +321,137 @@ public class ConversationServiceImpl implements ConversationService {
                         .orElseThrow(ApiProblem::missing);
         requireVisibleConversation(projectId, stage.getConversationId());
         return stage;
+    }
+
+    @Override
+    @Transactional
+    public StageOutlineItem createStage(
+            UUID projectId,
+            UUID conversationId,
+            UUID stageId,
+            StageCreateRequest request,
+            boolean rollover) {
+        scope.requireConversation(projectId, conversationId, true);
+        MainStage parent = scope.stage(projectId, conversationId, stageId, !rollover);
+        if (rollover) {
+            chatMutationGuard.requireRouteIdle(projectId, stageId, null);
+        }
+        if (rollover && conversationProperties.isLockSourceOnRollover()) {
+            parent.setStatus(MainStageStatus.LOCKED_READONLY);
+        }
+        int order =
+                mainStageRepository
+                                .findFirstByProjectIdAndConversationIdOrderByStageOrderDesc(
+                                        projectId, conversationId)
+                                .orElseThrow(ApiProblem::missing)
+                                .getStageOrder()
+                        + 1;
+        UUID[] ancestors =
+                Arrays.copyOf(
+                        parent.getAncestorStageIds(), parent.getAncestorStageIds().length + 1);
+        ancestors[ancestors.length - 1] = stageId;
+        MainStage next =
+                mainStageRepository.saveAndFlush(
+                        MainStage.builder()
+                                .id(UUID.randomUUID())
+                                .projectId(projectId)
+                                .conversationId(conversationId)
+                                .parentStageId(stageId)
+                                .ancestorStageIds(ancestors)
+                                .stageOrder(order)
+                                .status(MainStageStatus.ACTIVE)
+                                .title(
+                                        request != null && request.getTitle() != null
+                                                ? request.getTitle()
+                                                : "Main " + order)
+                                .createdAt(now())
+                                .build());
+        continuityEpochBootstrap.initializeForMainStage(projectId, conversationId, next.getId());
+        return conversationMapper.toStageOutlineItem(next);
+    }
+
+    @Override
+    @Transactional
+    public SubBranchView createBranch(
+            UUID projectId, UUID conversationId, UUID stageId, BranchCreateRequest request) {
+        scope.requireConversation(projectId, conversationId, true);
+        scope.stage(projectId, conversationId, stageId, false);
+        scope.mainAnchor(projectId, conversationId, stageId, request.getAnchorTurnId());
+        SubBranch branch =
+                branches.saveAndFlush(
+                        SubBranch.builder()
+                                .id(UUID.randomUUID())
+                                .projectId(projectId)
+                                .conversationId(conversationId)
+                                .mainStageId(stageId)
+                                .anchorTurnId(request.getAnchorTurnId())
+                                .title(request.getTitle())
+                                .status(ConversationStatus.ACTIVE)
+                                .createdAt(now())
+                                .build());
+        epochs.ensureActiveEpoch(projectId, conversationId, stageId, branch.getId());
+        return conversationMapper.toView(branch);
+    }
+
+    @Override
+    @Transactional
+    public SubBranchView patchBranch(
+            UUID projectId, UUID conversationId, UUID branchId, ConversationPatchRequest request) {
+        scope.requireConversation(projectId, conversationId, true);
+        SubBranch branch = scope.branch(projectId, conversationId, branchId, false);
+        if (request.getTitle() == null && request.getStatus() == null)
+            throw ApiProblem.invalid("Provide title or status.");
+        if (branch.getStatus() != ConversationStatus.ACTIVE
+                && !(branch.getStatus() == ConversationStatus.ARCHIVED
+                        && request.getStatus() == ConversationStatusFilter.ACTIVE
+                        && request.getTitle() == null)) throw ConversationScope.locked();
+        if (request.getStatus() == ConversationStatusFilter.ARCHIVED)
+            chatMutationGuard.requireRouteIdle(projectId, branch.getMainStageId(), branchId);
+        if (request.getTitle() != null) branch.setTitle(request.getTitle());
+        if (request.getStatus() != null)
+            branch.setStatus(request.getStatus().toConversationStatus());
+        return conversationMapper.toView(branch);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public BranchTurnsResponse branchTurns(
+            UUID projectId, UUID conversationId, UUID branchId, long afterSequence, int limit) {
+        scope.requireConversation(projectId, conversationId, false);
+        SubBranch branch = scope.branch(projectId, conversationId, branchId, false);
+        Turn anchor =
+                scope.mainAnchor(
+                        projectId,
+                        conversationId,
+                        branch.getMainStageId(),
+                        branch.getAnchorTurnId());
+        List<Turn> turns =
+                turnRepository
+                        .findByProjectIdAndSubBranchIdAndSequenceNoGreaterThanOrderBySequenceNoAsc(
+                                projectId, branchId, afterSequence, PageRequest.ofSize(limit + 1));
+        boolean more = turns.size() > limit;
+        List<Turn> page = more ? turns.subList(0, limit) : turns;
+        BranchTurnsResponse result = new BranchTurnsResponse();
+        result.setAnchor(toTurnResponses(projectId, conversationId, List.of(anchor)).getFirst());
+        result.setItems(toTurnResponses(projectId, conversationId, page));
+        result.setNextAfterSequence(
+                page.isEmpty() ? afterSequence : page.getLast().getSequenceNo());
+        result.setHasMore(more);
+        return result;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public TurnsPageResponse listConversationStageTurns(
+            UUID projectId,
+            UUID conversationId,
+            UUID stageId,
+            Long afterSequence,
+            Long beforeSequence,
+            int limit) {
+        scope.requireConversation(projectId, conversationId, false);
+        scope.stage(projectId, conversationId, stageId, true);
+        return listMainStageTurns(projectId, stageId, afterSequence, beforeSequence, limit);
     }
 
     private Map<UUID, UUID> findCurrentMainStageIds(
@@ -307,12 +485,19 @@ public class ConversationServiceImpl implements ConversationService {
                                 projectId, conversationId, turnIds)
                         .stream()
                         .collect(Collectors.groupingBy(TurnMainReference::getTurnId));
+        Map<UUID, Long> branchCounts =
+                branches.countByAnchor(projectId, conversationId, turnIds).stream()
+                        .collect(
+                                Collectors.toMap(
+                                        SubBranchRepository.AnchorCount::getAnchor,
+                                        SubBranchRepository.AnchorCount::getTotal));
         return turns.stream()
                 .map(turn ->
                         turnMapper.toResponse(
                                 turn,
                                 quotesByTurn.getOrDefault(turn.getId(), List.of()),
-                                mainReferencesByTurn.getOrDefault(turn.getId(), List.of())))
+                                mainReferencesByTurn.getOrDefault(turn.getId(), List.of()),
+                                branchCounts.getOrDefault(turn.getId(), 0L)))
                 .toList();
     }
 
