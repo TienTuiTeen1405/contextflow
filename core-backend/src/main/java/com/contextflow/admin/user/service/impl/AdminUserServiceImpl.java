@@ -4,10 +4,10 @@ import com.contextflow.admin.security.AdminAccessGuard;
 import com.contextflow.admin.user.dto.AdminUserPatchRequest;
 import com.contextflow.admin.user.dto.AdminUserResponse;
 import com.contextflow.admin.user.dto.AdminUsersPageResponse;
-import com.contextflow.admin.user.repository.AdminUserCommandRepository;
 import com.contextflow.admin.user.repository.AdminUserRepository;
 import com.contextflow.admin.user.service.AdminUserService;
 import com.contextflow.common.api.ApiProblem;
+import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -22,7 +22,6 @@ public class AdminUserServiceImpl implements AdminUserService {
 
     private final AdminAccessGuard adminAccessGuard;
     private final AdminUserRepository adminUserRepository;
-    private final AdminUserCommandRepository adminUserCommandRepository;
 
     @Override
     public AdminUsersPageResponse list(
@@ -50,7 +49,7 @@ public class AdminUserServiceImpl implements AdminUserService {
     @Override
     @Transactional
     public AdminUserResponse patch(UUID userId, AdminUserPatchRequest request) {
-        adminAccessGuard.requireAdmin();
+        UUID actorId = adminAccessGuard.requireAdmin();
 
         if (userId == null || request == null) {
             throw ApiProblem.invalid("User ID and patch request are required.");
@@ -59,16 +58,31 @@ public class AdminUserServiceImpl implements AdminUserService {
         String role = request.getRole();
         String status = request.getStatus();
 
+        if (role == null && status == null) {
+            throw ApiProblem.invalid("Provide role or status.");
+        }
+
         validateRoleFilter(role);
         validateStatusFilter(status);
 
-        int updated = adminUserCommandRepository.update(userId, role, status);
+        boolean losesAdminAccess = "USER".equals(role) || "DISABLED".equals(status);
+        if (losesAdminAccess && actorId.equals(userId)) {
+            throw ApiProblem.invalid("Admins cannot disable or demote their own account.");
+        }
+        if (losesAdminAccess) {
+            List<UUID> activeAdmins = adminUserRepository.lockActiveAdminIds();
+            if (activeAdmins.size() <= 1 && activeAdmins.contains(userId)) {
+                throw ApiProblem.invalid("Cannot disable or demote the last active admin.");
+            }
+        }
+
+        int updated = adminUserRepository.update(userId, role, status);
 
         if (updated == 0) {
             throw ApiProblem.missing();
         }
 
-        return adminUserCommandRepository.findById(userId).orElseThrow(() -> ApiProblem.missing());
+        return adminUserRepository.findById(userId).orElseThrow(ApiProblem::missing);
     }
 
     private void validateRoleFilter(String role) {

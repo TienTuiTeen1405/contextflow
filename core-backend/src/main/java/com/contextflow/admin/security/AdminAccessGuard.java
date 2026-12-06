@@ -19,13 +19,25 @@ public class AdminAccessGuard {
     public UUID requireAdmin() {
         UUID userId = currentUserProvider.getCurrentUserId();
 
-        String role =
+        String[] roleAndStatus =
                 jdbcTemplate.query(
-                        "SELECT role FROM contextflow.users WHERE id = ?",
-                        resultSet -> resultSet.next() ? resultSet.getString("role") : null,
+                        "SELECT role, status FROM contextflow.users WHERE id = ?",
+                        resultSet ->
+                                resultSet.next()
+                                        ? new String[] {
+                                            resultSet.getString("role"),
+                                            resultSet.getString("status")
+                                        }
+                                        : null,
                         userId);
 
-        if (!"ADMIN".equals(role)) {
+        if (roleAndStatus == null) {
+            throw new ApiProblem(ErrorCode.FORBIDDEN, "Admin access is required.");
+        }
+        if ("DISABLED".equals(roleAndStatus[1])) {
+            throw new ApiProblem(ErrorCode.ACCOUNT_DISABLED, "User account is disabled.");
+        }
+        if (!"ADMIN".equals(roleAndStatus[0])) {
             throw new ApiProblem(ErrorCode.FORBIDDEN, "Admin access is required.");
         }
 
