@@ -29,7 +29,7 @@ Trạng thái: [ ] = chưa, [x] = xong, [~] = đang làm dở
 
 ## P2 — TEST_GAP
 - [x] C17 — IT: condense/{jobId}/confirm → embedding_outbox → Hybrid Retrieval
-- [ ] C18 — Test: Rollover/Archive với scope DELETING
+- [x] C18 — Test: Rollover/Archive với scope DELETING
 - [ ] C19 — Test: cursor pagination GET .../sub-branches/{branchId}/turns
 - [ ] C20 — Test: cross-project isolation cho endpoint trên
 - [ ] C21 — Test: topic-detection branch trong mock_adapter.py
