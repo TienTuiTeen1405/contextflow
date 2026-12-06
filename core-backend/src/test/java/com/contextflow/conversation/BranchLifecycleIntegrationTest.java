@@ -162,11 +162,14 @@ class BranchLifecycleIntegrationTest {
                                         Map.of("anchorTurnId", anchor, "title", "Paged"),
                                         null)
                                 .andExpect(status().isCreated()));
-        for (int sequence = 1; sequence <= 5; sequence++) turn(branch, sequence, "turn " + sequence);
+        for (int sequence = 1; sequence <= 5; sequence++)
+            turn(branch, sequence, "turn " + sequence);
 
         mvc.perform(get(base + "/sub-branches/" + branch + "/turns").param("limit", "2"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.items[*].sequenceNo").value(org.hamcrest.Matchers.contains(1, 2)))
+                .andExpect(
+                        jsonPath("$.items[*].sequenceNo")
+                                .value(org.hamcrest.Matchers.contains(1, 2)))
                 .andExpect(jsonPath("$.nextAfterSequence").value(2))
                 .andExpect(jsonPath("$.hasMore").value(true));
         mvc.perform(
@@ -174,7 +177,9 @@ class BranchLifecycleIntegrationTest {
                                 .param("afterSequence", "2")
                                 .param("limit", "2"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.items[*].sequenceNo").value(org.hamcrest.Matchers.contains(3, 4)))
+                .andExpect(
+                        jsonPath("$.items[*].sequenceNo")
+                                .value(org.hamcrest.Matchers.contains(3, 4)))
                 .andExpect(jsonPath("$.nextAfterSequence").value(4))
                 .andExpect(jsonPath("$.hasMore").value(true));
         mvc.perform(
@@ -182,10 +187,10 @@ class BranchLifecycleIntegrationTest {
                                 .param("afterSequence", "4")
                                 .param("limit", "2"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.items[*].sequenceNo").value(org.hamcrest.Matchers.contains(5)))
+                .andExpect(
+                        jsonPath("$.items[*].sequenceNo").value(org.hamcrest.Matchers.contains(5)))
                 .andExpect(jsonPath("$.nextAfterSequence").value(5))
                 .andExpect(jsonPath("$.hasMore").value(false));
-
     }
 
     @Test
@@ -204,8 +209,7 @@ class BranchLifecycleIntegrationTest {
         UUID otherConversation =
                 Pg16TestFixtures.insertConversation(jdbc, otherProject, "Other scope");
         UUID otherStage =
-                Pg16TestFixtures.insertMainStage(
-                        jdbc, otherProject, otherConversation, 1, "Main");
+                Pg16TestFixtures.insertMainStage(jdbc, otherProject, otherConversation, 1, "Main");
         UUID otherAnchor =
                 Pg16TestFixtures.insertTurn(
                         jdbc,
@@ -242,6 +246,7 @@ class BranchLifecycleIntegrationTest {
                                         + "/turns"))
                 .andExpect(status().isNotFound());
     }
+
     @Test
     void rolloverAndArchiveRejectDeletingScopes() throws Exception {
         UUID anchor = turn(null, 1, "anchor");
@@ -253,18 +258,21 @@ class BranchLifecycleIntegrationTest {
                                         null)
                                 .andExpect(status().isCreated()));
         jdbc.update("UPDATE contextflow.sub_branches SET status='DELETING' WHERE id=?", branch);
-        mvc.perform(patch(base + "/sub-branches/" + branch)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"status\":\"ARCHIVED\"}"))
+        mvc.perform(
+                        patch(base + "/sub-branches/" + branch)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"status\":\"ARCHIVED\"}"))
                 .andExpect(status().isNotFound());
         jdbc.update("UPDATE contextflow.sub_branches SET status='ACTIVE' WHERE id=?", branch);
         jdbc.update("UPDATE contextflow.main_stages SET status='DELETING' WHERE id=?", stage);
         postJson(stages + "/rollover", Map.of(), null).andExpect(status().isConflict());
         jdbc.update("UPDATE contextflow.main_stages SET status='ACTIVE' WHERE id=?", stage);
-        jdbc.update("UPDATE contextflow.conversations SET status='DELETING' WHERE id=?", conversation);
-        mvc.perform(patch(base)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"status\":\"ARCHIVED\"}"))
+        jdbc.update(
+                "UPDATE contextflow.conversations SET status='DELETING' WHERE id=?", conversation);
+        mvc.perform(
+                        patch(base)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"status\":\"ARCHIVED\"}"))
                 .andExpect(status().isNotFound());
     }
 

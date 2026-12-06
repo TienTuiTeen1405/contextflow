@@ -51,6 +51,7 @@ import org.testcontainers.containers.wait.strategy.Wait;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.utility.DockerImageName;
+
 @Tag("live-smoke")
 @EnabledIfEnvironmentVariable(named = "AI_SERVICE_MOCK", matches = "true")
 @SpringBootTest(
@@ -225,8 +226,15 @@ class ChapterTopicLiveSmokeTest {
         var sourceStage = Pg16TestFixtures.insertMainStage(jdbc, project, conversation, 1, "Main");
         var anchor =
                 Pg16TestFixtures.insertTurn(
-                        jdbc, user, project, conversation, sourceStage, null, 1,
-                        "We need a database", "PostgreSQL was selected.");
+                        jdbc,
+                        user,
+                        project,
+                        conversation,
+                        sourceStage,
+                        null,
+                        1,
+                        "We need a database",
+                        "PostgreSQL was selected.");
         var workspaceBase = "/api/v1/projects/" + project + "/conversations/" + conversation;
         var branchResponse =
                 mvc.perform(
@@ -235,8 +243,10 @@ class ChapterTopicLiveSmokeTest {
                                         .content(
                                                 json.writeValueAsBytes(
                                                         java.util.Map.of(
-                                                                "anchorTurnId", anchor,
-                                                                "title", "Database decision"))))
+                                                                "anchorTurnId",
+                                                                anchor,
+                                                                "title",
+                                                                "Database decision"))))
                         .andExpect(status().isCreated())
                         .andReturn();
         var branch =
@@ -246,11 +256,19 @@ class ChapterTopicLiveSmokeTest {
                                 .asText());
         var branchTurn =
                 Pg16TestFixtures.insertTurn(
-                        jdbc, user, project, conversation, sourceStage, branch, 1,
-                        "Which database?", "PostgreSQL.");
+                        jdbc,
+                        user,
+                        project,
+                        conversation,
+                        sourceStage,
+                        branch,
+                        1,
+                        "Which database?",
+                        "PostgreSQL.");
         jdbc.update(
                 "INSERT INTO contextflow.index_generations(id,project_id,embedding_model,output_dimensionality,status) VALUES (?,?,'mock',1536,'ACTIVE')",
-                UUID.randomUUID(), project);
+                UUID.randomUUID(),
+                project);
 
         var accepted =
                 mvc.perform(
@@ -260,8 +278,10 @@ class ChapterTopicLiveSmokeTest {
                                         .content(
                                                 json.writeValueAsBytes(
                                                         java.util.Map.of(
-                                                                "mode", "CHERRY_PICK",
-                                                                "turnIds", List.of(branchTurn)))))
+                                                                "mode",
+                                                                "CHERRY_PICK",
+                                                                "turnIds",
+                                                                List.of(branchTurn)))))
                         .andExpect(status().isAccepted())
                         .andReturn();
         var job =
@@ -284,7 +304,12 @@ class ChapterTopicLiveSmokeTest {
                                 .vectors(List.of(Collections.nCopies(1536, 0.015625)))
                                 .build());
         mvc.perform(
-                        post(workspaceBase + "/sub-branches/" + branch + "/condense/" + job + "/confirm")
+                        post(workspaceBase
+                                        + "/sub-branches/"
+                                        + branch
+                                        + "/condense/"
+                                        + job
+                                        + "/confirm")
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(
                                         json.writeValueAsBytes(
