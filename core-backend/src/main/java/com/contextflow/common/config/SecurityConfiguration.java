@@ -64,6 +64,41 @@ public class SecurityConfiguration {
                     if (localDemo) {
                         auth.requestMatchers(
                                         HttpMethod.GET,
+                                        "/api/v1/projects/*/conversations/*/sub-branches/*/turns",
+                                        "/api/v1/projects/*/conversations/*/stages/*/turns",
+                                        "/api/v1/projects/*/conversations/*/jobs/*",
+                                        "/api/v1/projects/*/conversations/*/sub-branches/*/condense/*")
+                                .authenticated();
+                        auth.requestMatchers(
+                                        HttpMethod.POST,
+                                        "/api/v1/projects/*/conversations/*/stages/*/rollover",
+                                        "/api/v1/projects/*/conversations/*/stages/*/macro-fork",
+                                        "/api/v1/projects/*/conversations/*/stages/*/sub-branches",
+                                        "/api/v1/projects/*/conversations/*/stages/*/retroactive-branch/preview",
+                                        "/api/v1/projects/*/conversations/*/stages/*/retroactive-branch",
+                                        "/api/v1/projects/*/conversations/*/sub-branches/*/merge-selection",
+                                        "/api/v1/projects/*/conversations/*/sub-branches/*/condense",
+                                        "/api/v1/projects/*/conversations/*/sub-branches/*/condense/*/confirm",
+                                        "/api/v1/projects/*/conversations/*/stages/*/chapters",
+                                        "/api/v1/projects/*/conversations/*/stages/*/chapters/detect-topics",
+                                        "/api/v1/projects/*/conversations/*/stages/*/chapters/*/summaries/generate")
+                                .authenticated();
+                        auth.requestMatchers(
+                                        HttpMethod.PUT,
+                                        "/api/v1/projects/*/conversations/*/stages/*/chapters/*/summaries/*/approve")
+                                .authenticated();
+                        auth.requestMatchers(
+                                        HttpMethod.PATCH,
+                                        "/api/v1/projects/*/conversations/*/sub-branches/*",
+                                        "/api/v1/projects/*/conversations/*/stages/*/chapters/*")
+                                .authenticated();
+                        auth.requestMatchers(
+                                        HttpMethod.DELETE,
+                                        "/api/v1/projects/*/conversations/*/sub-branches/*",
+                                        "/api/v1/projects/*/conversations/*/sub-branches/*/turns/*")
+                                .authenticated();
+                        auth.requestMatchers(
+                                        HttpMethod.GET,
                                         "/api/v1/me",
                                         "/api/v1/me/personal-intelligence",
                                         "/api/v1/me/credential",
