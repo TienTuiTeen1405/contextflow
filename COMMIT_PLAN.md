@@ -33,4 +33,4 @@ Trạng thái: [ ] = chưa, [x] = xong, [~] = đang làm dở
 - [x] C19 — Test: cursor pagination GET .../sub-branches/{branchId}/turns
 - [x] C20 — Test: cross-project isolation cho endpoint trên
 - [x] C21 — Test: topic-detection branch trong mock_adapter.py
-- [ ] C22 — Changelog + đóng gói
+- [x] C22 — Changelog + đóng gói
