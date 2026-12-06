@@ -164,6 +164,9 @@ public class SecurityConfiguration {
                                         "/api/v1/projects/*/knowledge-items/*")
                                 .authenticated();
                     }
+                    if (!localDemo) {
+                        auth.requestMatchers("/api/v1/admin/**").authenticated();
+                    }
                     auth.anyRequest().denyAll();
                 })
                 .exceptionHandling(errors ->
