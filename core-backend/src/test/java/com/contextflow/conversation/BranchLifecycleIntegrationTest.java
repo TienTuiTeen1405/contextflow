@@ -163,8 +163,17 @@ class BranchLifecycleIntegrationTest {
                     queued_input,worker_token,lease_expires_at)
                 VALUES (?, ?, ?, ?, ?, 'MAIN', ?, ?, ?, ?, ?, 'IN_PROGRESS', '{}'::jsonb, ?, now()+interval '1 minute')
                 """,
-                request, LocalDemoIdentity.USER_ID, project, conversation, stage, stage, epoch,
-                "active-rollover-" + request, new byte[32], UUID.randomUUID(), worker);
+                request,
+                LocalDemoIdentity.USER_ID,
+                project,
+                conversation,
+                stage,
+                stage,
+                epoch,
+                "active-rollover-" + request,
+                new byte[32],
+                UUID.randomUUID(),
+                worker);
 
         postJson(stages + "/rollover", Map.of(), null).andExpect(status().isConflict());
         assertThat(

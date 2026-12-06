@@ -111,7 +111,8 @@ public class ChapterServiceImpl implements ChapterService {
             throw ApiProblem.invalid("Only non-empty adjacent chapters can be merged.");
         Chapter first = current.getStartSequenceNo() < other.getStartSequenceNo() ? current : other;
         Chapter second = first == current ? other : current;
-        if (!layout.areAdjacent(project, stage, first.getEndSequenceNo(), second.getStartSequenceNo()))
+        if (!layout.areAdjacent(
+                project, stage, first.getEndSequenceNo(), second.getStartSequenceNo()))
             throw ApiProblem.invalid("Selected chapters must be adjacent in the Main timeline.");
         long start = first.getStartSequenceNo(), end = second.getEndSequenceNo();
         layout.markMerged(project, otherId);

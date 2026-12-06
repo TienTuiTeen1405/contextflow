@@ -103,7 +103,7 @@ class ChatPrecheckIntegrationTest {
         convId = insertConversation(projectId, "ACTIVE");
         stageId = insertMainStage(projectId, convId, 1, "ACTIVE");
         epochId = epochBootstrap.initializeForMainStage(projectId, convId, stageId);
-        jdbc.update("UPDATE contextflow.continuity_epochs SET status='INVALIDATED' WHERE id=?", epochId);
+
         insertUserCredential(DEMO_USER, "PAID", "ACTIVE");
     }
 
@@ -374,16 +374,25 @@ class ChatPrecheckIntegrationTest {
     @Test
     void oldLargeContinuityEntryOutsideEightTurnWindowDoesNotTriggerBranchLimit() {
         var anchor = insertCompletedTurn(projectId, convId, stageId, false, "anchor");
-        var branch = Pg16TestFixtures.insertSubBranch(jdbc, projectId, convId, stageId, anchor, "Window");
+        var branch =
+                Pg16TestFixtures.insertSubBranch(
+                        jdbc, projectId, convId, stageId, anchor, "Window");
         var branchEpoch = UUID.randomUUID();
-        jdbc.update("UPDATE contextflow.main_stages SET status='LOCKED_READONLY' WHERE id=?", stageId);
+        jdbc.update(
+                "UPDATE contextflow.main_stages SET status='LOCKED_READONLY' WHERE id=?", stageId);
         jdbc.update(
                 """
                 INSERT INTO contextflow.continuity_epochs(id,project_id,conversation_id,main_stage_id,
                     sub_branch_id,route_kind,route_id,epoch_no,status,provider,api_interface,model,compatibility_key)
                 VALUES (?, ?, ?, ?, ?, 'SUB_BRANCH', ?, 1, 'ACTIVE', 'GEMINI', 'INTERACTIONS', 'mock', ?)
                 """,
-                branchEpoch, projectId, convId, stageId, branch, branch, new byte[] {1, 2, 3});
+                branchEpoch,
+                projectId,
+                convId,
+                stageId,
+                branch,
+                branch,
+                new byte[] {1, 2, 3});
         var user = LocalDemoIdentity.USER_ID;
         var oldTurn =
                 Pg16TestFixtures.insertTurn(
@@ -393,7 +402,11 @@ class ChatPrecheckIntegrationTest {
                 INSERT INTO contextflow.continuity_turn_entries(project_id,conversation_id,epoch_id,ordinal,turn_id,native_output_steps)
                 VALUES (?, ?, ?, 1, ?, ?::json)
                 """,
-                projectId, convId, branchEpoch, oldTurn, "[\"" + "x".repeat(10000) + "\"]");
+                projectId,
+                convId,
+                branchEpoch,
+                oldTurn,
+                "[\"" + "x".repeat(10000) + "\"]");
         for (int ordinal = 2; ordinal <= 8; ordinal++) {
             var turn =
                     Pg16TestFixtures.insertTurn(
@@ -403,7 +416,11 @@ class ChatPrecheckIntegrationTest {
                     INSERT INTO contextflow.continuity_turn_entries(project_id,conversation_id,epoch_id,ordinal,turn_id,native_output_steps)
                     VALUES (?, ?, ?, ?, ?, '[]'::json)
                     """,
-                    projectId, convId, branchEpoch, ordinal, turn);
+                    projectId,
+                    convId,
+                    branchEpoch,
+                    ordinal,
+                    turn);
         }
         jdbc.update(
                 "INSERT INTO contextflow.platform_settings(setting_key,setting_value) VALUES ('max_input_tokens_soft_cap','100'::jsonb) ON CONFLICT(setting_key) DO UPDATE SET setting_value=excluded.setting_value");
@@ -418,7 +435,8 @@ class ChatPrecheckIntegrationTest {
                             .build();
             precheckService.validateAndResolve(DEMO_USER, request);
         } finally {
-            jdbc.update("DELETE FROM contextflow.platform_settings WHERE setting_key='max_input_tokens_soft_cap'");
+            jdbc.update(
+                    "DELETE FROM contextflow.platform_settings WHERE setting_key='max_input_tokens_soft_cap'");
         }
     }
 

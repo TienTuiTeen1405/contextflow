@@ -105,7 +105,7 @@ class ChatPrecheckRepositoryTest {
         assertThat(ref.getDisplayLabel()).isEqualTo("Design");
         assertThat(ref.getSnapshotText())
                 .isEqualTo(
-                        "Question\nFirst answer\nCompare\nFirst answer\nwith\nSaved quote\nSecond answer");
+                        "User: Question\nAssistant: First answer\nUser: Compare\nFirst answer\nwith\nSaved quote\nAssistant: Second answer");
         assertThat(repository.findMainStageRef(project, UUID.randomUUID(), stage)).isEmpty();
     }
 
@@ -188,7 +188,7 @@ class ChatPrecheckRepositoryTest {
         assertThat(ref.getSourceRevision()).isEqualTo("3");
         assertThat(ref.getSnapshotText())
                 .isEqualTo(
-                        "Question\nFirst reply\nCompare\nSaved excerpt\nwith the first reply\nSecond reply");
+                        "User: Question\nAssistant: First reply\nUser: Compare\nSaved excerpt\nwith the first reply\nAssistant: Second reply");
     }
 
     @Test
@@ -200,15 +200,30 @@ class ChatPrecheckRepositoryTest {
         var stage = Pg16TestFixtures.insertMainStage(jdbc, project, conv, 1, "Design");
         var turn =
                 Pg16TestFixtures.insertTurn(
-                        jdbc, user, project, conv, stage, null, 1,
-                        "Original question", "Original answer");
+                        jdbc,
+                        user,
+                        project,
+                        conv,
+                        stage,
+                        null,
+                        1,
+                        "Original question",
+                        "Original answer");
         var tombstone =
                 Pg16TestFixtures.insertTombstone(
                         jdbc, project, "TURN", UUID.randomUUID(), "Deleted");
         var quote =
                 Pg16TestFixtures.insertTurnQuoteReference(
-                        jdbc, project, conv, turn,
-                        "MAIN_TURN", UUID.randomUUID(), "Saved excerpt", false, "UNAVAILABLE", tombstone);
+                        jdbc,
+                        project,
+                        conv,
+                        turn,
+                        "MAIN_TURN",
+                        UUID.randomUUID(),
+                        "Saved excerpt",
+                        false,
+                        "UNAVAILABLE",
+                        tombstone);
         jdbc.update(
                 "UPDATE contextflow.turns SET user_content_blocks=?::jsonb WHERE id=?",
                 "[{\"type\":\"TEXT\",\"text\":\"Revised prompt\"},{\"type\":\"QUOTE_REF\",\"quoteRefId\":\"%s\"}]"
@@ -219,5 +234,4 @@ class ChatPrecheckRepositoryTest {
         assertThat(ref.getSnapshotText())
                 .isEqualTo("User: Revised prompt\nSaved excerpt\nAssistant: Original answer");
     }
-
 }

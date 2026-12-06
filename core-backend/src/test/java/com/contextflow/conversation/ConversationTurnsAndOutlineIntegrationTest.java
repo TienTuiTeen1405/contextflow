@@ -70,6 +70,7 @@ class ConversationTurnsAndOutlineIntegrationTest {
 
     private final MockMvc mockMvc;
     private final JdbcTemplate jdbcTemplate;
+
     @MockitoSpyBean
     private com.contextflow.conversation.service.impl.ConversationServiceImpl conversationService;
 
