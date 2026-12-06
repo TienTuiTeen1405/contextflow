@@ -9,7 +9,7 @@ Trạng thái: [ ] = chưa, [x] = xong, [~] = đang làm dở
 
 ## P1 — @Main reference completeness
 - [x] C05 — findStageRef: thêm user_content_blocks + Quote snapshot
-- [ ] C06 — findChapterRef: thêm user_content_blocks + Quote snapshot
+- [x] C06 — findChapterRef: thêm user_content_blocks + Quote snapshot
 - [ ] C07 — findMainTurnRef: thêm user_content_blocks + Quote snapshot
 - [ ] C08 — Test: @Main reference completeness
 
