@@ -152,9 +152,7 @@ def test_mock_topic_detection_returns_complete_partition_of_history(client: Test
 
     assert response.status_code == 200, response.text
     result = response.json()
-    assert result["parsed_json"]["chapters"] == [
-        {"title": "Discussion", "first": 1, "last": 3}
-    ]
+    assert result["parsed_json"]["chapters"] == [{"title": "Discussion", "first": 1, "last": 3}]
 
 
 @pytest.mark.parametrize("via", ["keyword", "header", "credential"])
