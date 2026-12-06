@@ -2,6 +2,7 @@ package com.contextflow.export.storage;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.contextflow.export.config.ExportProperties;
@@ -64,6 +65,20 @@ class ExportFileStorageTest {
         assertTrue(storage.find(newExport).isPresent());
         try (var files = Files.list(folder)) {
             assertEquals(2, files.count());
+        }
+    }
+
+    @Test
+    void rejectsKeysOutsideStorageDirectory() {
+        String absoluteOutside = temp.resolve("outside.json").toAbsolutePath().toString();
+        for (String badKey :
+                new String[] {
+                    null, "", "   ", "../escape.json", "sub/file.json", absoluteOutside
+                }) {
+            assertThrows(IllegalArgumentException.class, () -> storage.find(badKey));
+            assertThrows(
+                    IllegalArgumentException.class, () -> storage.write(badKey, new byte[] {1}));
+            assertThrows(IllegalArgumentException.class, () -> storage.delete(badKey));
         }
     }
 }

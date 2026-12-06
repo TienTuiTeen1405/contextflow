@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.contextflow.export.service.ExportDocumentAssembler;
 import com.contextflow.export.storage.ExportFileStorage;
 import com.contextflow.export.worker.ExportCleanupWorker;
 import com.contextflow.support.Pg16TestFixtures;
@@ -21,6 +22,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
@@ -31,6 +33,7 @@ class ExportLifecycleIntegrationTest extends ExportIntegrationTestSupport {
     private final ExportCleanupWorker cleanup;
 
     @MockitoSpyBean private ExportFileStorage storage;
+    @MockitoSpyBean private ExportDocumentAssembler assembler;
 
     ExportLifecycleIntegrationTest(
             MockMvc mvc, JdbcTemplate jdbc, ObjectMapper json, ExportCleanupWorker cleanup) {
@@ -134,6 +137,64 @@ class ExportLifecycleIntegrationTest extends ExportIntegrationTestSupport {
                 createRequest("CONVERSATION", "JSON", projectId, conversation),
                 404,
                 "RESOURCE_NOT_FOUND");
+    }
+
+    @Test
+    void replayingKeyAfterConversationDeletedMidFlightStillReturnsNotFound() throws Exception {
+        UUID conversation = Pg16TestFixtures.insertConversation(jdbc, projectId, "Xóa giữa chừng");
+        doAnswer(
+                        invocation -> {
+                            CompletableFuture.runAsync(() ->
+                                            jdbc.update(
+                                                    "UPDATE contextflow.conversations SET status = 'DELETING' WHERE id = ?",
+                                                    conversation))
+                                    .join();
+                            return invocation.callRealMethod();
+                        })
+                .when(assembler)
+                .assemble(any(), any(), any());
+
+        String key = UUID.randomUUID().toString();
+        expectError(
+                createRequest(key, "CONVERSATION", "JSON", projectId, conversation),
+                404,
+                "RESOURCE_NOT_FOUND");
+        assertEquals(List.of("FAILED"), statuses());
+        assertEquals(
+                0,
+                jdbc.queryForObject(
+                        "SELECT count(storage_object_key) FROM contextflow.export_jobs",
+                        Integer.class));
+
+        expectError(
+                createRequest(key, "CONVERSATION", "JSON", projectId, conversation),
+                404,
+                "RESOURCE_NOT_FOUND");
+        assertEquals(1, countJobs());
+    }
+
+    @Test
+    void orphanFileIsDeletedWhenJobWasClosedBeforePublish() throws Exception {
+        doAnswer(
+                        invocation -> {
+                            invocation.callRealMethod();
+                            jdbc.update(
+                                    "UPDATE contextflow.export_jobs SET status = 'FAILED', storage_object_key = NULL");
+                            return null;
+                        })
+                .when(storage)
+                .write(any(), any());
+
+        String response =
+                mvc.perform(createRequest("PERSONAL_INTELLIGENCE", "JSON", null, null))
+                        .andExpect(status().isCreated())
+                        .andExpect(jsonPath("$.status").value("FAILED"))
+                        .andReturn()
+                        .getResponse()
+                        .getContentAsString();
+
+        String exportId = json.readTree(response).get("id").asText();
+        assertFalse(Files.exists(file(exportId, "json")));
     }
 
     private void expectStatus(String exportId, String expected) throws Exception {

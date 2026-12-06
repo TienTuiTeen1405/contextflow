@@ -189,6 +189,67 @@ class ExportContentIntegrationTest extends ExportIntegrationTestSupport {
     }
 
     @Test
+    void conversationExportsCurrentApprovedSummaryAndOmitsStaleOnes() throws Exception {
+        UUID staleChapter =
+                Pg16TestFixtures.insertChapter(
+                        jdbc, projectId, conversationId, stageId, 1, "Chương cũ", 1L, 1L);
+        Pg16TestFixtures.insertChapterSummary(
+                jdbc,
+                projectId,
+                conversationId,
+                stageId,
+                staleChapter,
+                1,
+                HIDDEN,
+                "USER_APPROVED",
+                DEMO_USER);
+        jdbc.update(
+                "UPDATE contextflow.chapters SET source_revision = 2 WHERE id = ?", staleChapter);
+
+        UUID secondStage =
+                Pg16TestFixtures.insertMainStage(jdbc, projectId, conversationId, 2, "Main 2");
+        turn(secondStage, null, 1, "Tiếp theo?", "Viết kiểm thử.");
+        UUID currentChapter =
+                Pg16TestFixtures.insertChapter(
+                        jdbc,
+                        projectId,
+                        conversationId,
+                        secondStage,
+                        1,
+                        "Chương hiện hành",
+                        1L,
+                        1L);
+        UUID currentSummary =
+                Pg16TestFixtures.insertChapterSummary(
+                        jdbc,
+                        projectId,
+                        conversationId,
+                        secondStage,
+                        currentChapter,
+                        1,
+                        "Tóm tắt chương hiện hành",
+                        "USER_APPROVED",
+                        DEMO_USER);
+        jdbc.update(
+                "UPDATE contextflow.chapters SET source_revision = 2 WHERE id = ?", currentChapter);
+        jdbc.update(
+                "UPDATE contextflow.chapter_summaries SET source_revision_snapshot = 2 WHERE id = ?",
+                currentSummary);
+
+        String raw = exportContent("CONVERSATION", "JSON", projectId, conversationId);
+        assertNothingHidden(raw);
+        JsonNode stages = json.readTree(raw).get("stages");
+        assertTrue(stages.get(0).at("/chapters/0/approvedSummary").isNull());
+        assertEquals(
+                "Tóm tắt chương hiện hành",
+                stages.get(1).at("/chapters/0/approvedSummary").asText());
+
+        String markdown = exportContent("CONVERSATION", "MARKDOWN", projectId, conversationId);
+        assertNothingHidden(markdown);
+        assertTrue(markdown.contains("Tóm tắt chương hiện hành"));
+    }
+
+    @Test
     void personalIntelligenceAndProjectConfigurationExportInBothFormats() throws Exception {
         jdbc.update(
                 """
