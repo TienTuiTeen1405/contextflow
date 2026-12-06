@@ -2,11 +2,14 @@
 
 > **Dành cho thành viên & AI Agent:** Đọc file này trước khi quét `ai-service/`, `poc/`, hoặc `core-backend/.../{context,knowledge,retrieval}` để nắm nhanh các thành phần đã hoàn thành, interface/endpoint có thể gọi ngay, và các điểm chờ tích hợp.
 
-**Cập nhật lần cuối:** 03/12/2026 (nhánh `feature/m3-context-search-dualpane` — hoàn thành Nhánh 3/3 Mốc 3: Context Box, Command Palette Search, `@Main` Candidates & Dual-Pane)
+**Cập nhật lần cuối:** 06/12/2026 — hoàn thành rà soát Mốc 2 (Sub-Branch, Quote, Chapters & Rollover)
 
 ---
 
 ## 1. Tổng quan tiến độ
+
+### A0. Mốc 2 — Sub-Branch, Quote, Chapters & Rollover: **DONE**
+Core backend đã có Sub-Branch CRUD/chat, phân trang Turn theo cursor, Condense với bước xác nhận người dùng, Rollover/Archive, Quote validation (SHA-256 + locator) và `@Main` reference, cùng Chapter CRUD, phát hiện chủ đề và sinh/tóm tắt Chapter qua AI Job. Condense sau xác nhận được đưa vào `knowledge_items` và `embedding_outbox` để xử lý embedding, sau đó truy vấn qua Hybrid Retrieval.
 
 ### A. 6 hạng mục mảng AI Service & AI Memory Engine
 
