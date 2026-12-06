@@ -38,13 +38,11 @@ public class AdminUserRepository {
             parameters.add(status);
         }
 
-        String fromAndWhere =
-                " FROM contextflow.users u" + where;
+        String fromAndWhere = " FROM contextflow.users u" + where;
 
-        Long total = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*)" + fromAndWhere,
-                Long.class,
-                parameters.toArray());
+        Long total =
+                jdbcTemplate.queryForObject(
+                        "SELECT COUNT(*)" + fromAndWhere, Long.class, parameters.toArray());
 
         String sql =
                 """
@@ -101,9 +99,6 @@ public class AdminUserRepository {
                         },
                         queryParameters.toArray());
 
-        return new PageImpl<>(
-                users,
-                pageable,
-                total == null ? 0 : total);
+        return new PageImpl<>(users, pageable, total == null ? 0 : total);
     }
 }

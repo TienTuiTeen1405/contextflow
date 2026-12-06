@@ -7,8 +7,7 @@ import java.util.UUID;
 
 public interface AdminUserService {
 
-    AdminUsersPageResponse list(
-            int page, int size, String email, String role, String status);
+    AdminUsersPageResponse list(int page, int size, String email, String role, String status);
 
     AdminUserResponse patch(UUID userId, AdminUserPatchRequest request);
 }

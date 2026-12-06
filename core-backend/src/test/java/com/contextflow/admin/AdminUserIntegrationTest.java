@@ -1,7 +1,5 @@
-
 package com.contextflow.admin;
 
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -27,8 +25,7 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.utility.DockerImageName;
 
-@SpringBootTest(
-        properties = "CF_LOCAL_ENV_IMPORT=optional:classpath:/test-no-local-env.properties")
+@SpringBootTest(properties = "CF_LOCAL_ENV_IMPORT=optional:classpath:/test-no-local-env.properties")
 @AutoConfigureMockMvc
 @Testcontainers
 class AdminUserIntegrationTest {
@@ -66,122 +63,112 @@ class AdminUserIntegrationTest {
 
     @AfterEach
     void cleanUsers() {
-        jdbcTemplate.update(
-                "DELETE FROM contextflow.users WHERE id IN (?, ?)",
-                userId,
-                adminId);
+        jdbcTemplate.update("DELETE FROM contextflow.users WHERE id IN (?, ?)", userId, adminId);
     }
 
+    @Test
+    void adminCanSearchUsersByEmail() throws Exception {
+        mvc.perform(
+                        get("/api/v1/admin/users")
+                                .param("email", "admin-test-admin@example.com")
+                                .with(authentication(authenticationFor(adminId, "ROLE_ADMIN"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].email").value("admin-test-admin@example.com"));
+    }
 
-@Test
-void adminCanSearchUsersByEmail() throws Exception {
-    mvc.perform(
-                    get("/api/v1/admin/users")
-                            .param("email", "admin-test-admin@example.com")
-                            .with(authentication(authenticationFor(adminId, "ROLE_ADMIN"))))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.items.length()").value(1))
-            .andExpect(jsonPath("$.items[0].email")
-                    .value("admin-test-admin@example.com"));
-}
+    @Test
+    void adminCanFilterUsersByRoleAndStatus() throws Exception {
+        mvc.perform(
+                        get("/api/v1/admin/users")
+                                .param("role", "ADMIN")
+                                .param("status", "ACTIVE")
+                                .with(authentication(authenticationFor(adminId, "ROLE_ADMIN"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].role").value("ADMIN"))
+                .andExpect(jsonPath("$.items[0].status").value("ACTIVE"));
+    }
 
-@Test
-void adminCanFilterUsersByRoleAndStatus() throws Exception {
-    mvc.perform(
-                    get("/api/v1/admin/users")
-                            .param("role", "ADMIN")
-                            .param("status", "ACTIVE")
-                            .with(authentication(authenticationFor(adminId, "ROLE_ADMIN"))))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.items.length()").value(1))
-            .andExpect(jsonPath("$.items[0].role").value("ADMIN"))
-            .andExpect(jsonPath("$.items[0].status").value("ACTIVE"));
-}
+    @Test
+    void adminCanPaginateUsers() throws Exception {
+        mvc.perform(
+                        get("/api/v1/admin/users")
+                                .param("page", "0")
+                                .param("size", "1")
+                                .with(authentication(authenticationFor(adminId, "ROLE_ADMIN"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.size").value(1))
+                .andExpect(jsonPath("$.totalElements").value(2))
+                .andExpect(jsonPath("$.totalPages").value(2))
+                .andExpect(jsonPath("$.hasNext").value(true));
+    }
 
-@Test
-void adminCanPaginateUsers() throws Exception {
-    mvc.perform(
-                    get("/api/v1/admin/users")
-                            .param("page", "0")
-                            .param("size", "1")
-                            .with(authentication(authenticationFor(adminId, "ROLE_ADMIN"))))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.items.length()").value(1))
-            .andExpect(jsonPath("$.size").value(1))
-            .andExpect(jsonPath("$.totalElements").value(2))
-            .andExpect(jsonPath("$.totalPages").value(2))
-            .andExpect(jsonPath("$.hasNext").value(true));
-}
+    @Test
+    void adminCanChangeUserRole() throws Exception {
+        mvc.perform(
+                        org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch(
+                                        "/api/v1/admin/users/{userId}", userId)
+                                .with(authentication(authenticationFor(adminId, "ROLE_ADMIN")))
+                                .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                                .content("{\"role\":\"ADMIN\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.role").value("ADMIN"));
+    }
 
-@Test
-void adminCanChangeUserRole() throws Exception {
-    mvc.perform(
-                    org.springframework.test.web.servlet.request.MockMvcRequestBuilders
-                            .patch("/api/v1/admin/users/{userId}", userId)
-                            .with(authentication(authenticationFor(adminId, "ROLE_ADMIN")))
-                            .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
-                            .content("{\"role\":\"ADMIN\"}"))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.role").value("ADMIN"));
-}
+    @Test
+    void adminCanDisableUserAccount() throws Exception {
+        mvc.perform(
+                        org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch(
+                                        "/api/v1/admin/users/{userId}", userId)
+                                .with(authentication(authenticationFor(adminId, "ROLE_ADMIN")))
+                                .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                                .content("{\"status\":\"DISABLED\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("DISABLED"));
+    }
 
-@Test
-void adminCanDisableUserAccount() throws Exception {
-    mvc.perform(
-                    org.springframework.test.web.servlet.request.MockMvcRequestBuilders
-                            .patch("/api/v1/admin/users/{userId}", userId)
-                            .with(authentication(authenticationFor(adminId, "ROLE_ADMIN")))
-                            .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
-                            .content("{\"status\":\"DISABLED\"}"))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.status").value("DISABLED"));
-}
+    @Test
+    void emptyPatchRequestIsRejected() throws Exception {
+        mvc.perform(
+                        org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch(
+                                        "/api/v1/admin/users/{userId}", userId)
+                                .with(authentication(authenticationFor(adminId, "ROLE_ADMIN")))
+                                .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                                .content("{}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"));
+    }
 
-@Test
-void emptyPatchRequestIsRejected() throws Exception {
-    mvc.perform(
-                    org.springframework.test.web.servlet.request.MockMvcRequestBuilders
-                            .patch("/api/v1/admin/users/{userId}", userId)
-                            .with(authentication(authenticationFor(adminId, "ROLE_ADMIN")))
-                            .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
-                            .content("{}"))
-            .andExpect(status().isBadRequest())
-            .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"));
-}
+    @Test
+    void invalidRoleIsRejected() throws Exception {
+        mvc.perform(
+                        org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch(
+                                        "/api/v1/admin/users/{userId}", userId)
+                                .with(authentication(authenticationFor(adminId, "ROLE_ADMIN")))
+                                .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                                .content("{\"role\":\"SUPER_ADMIN\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"));
+    }
 
-@Test
-void invalidRoleIsRejected() throws Exception {
-    mvc.perform(
-                    org.springframework.test.web.servlet.request.MockMvcRequestBuilders
-                            .patch("/api/v1/admin/users/{userId}", userId)
-                            .with(authentication(authenticationFor(adminId, "ROLE_ADMIN")))
-                            .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
-                            .content("{\"role\":\"SUPER_ADMIN\"}"))
-            .andExpect(status().isBadRequest())
-            .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"));
-}
+    @Test
+    void patchingUnknownUserReturns404() throws Exception {
+        mvc.perform(
+                        org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch(
+                                        "/api/v1/admin/users/{userId}", UUID.randomUUID())
+                                .with(authentication(authenticationFor(adminId, "ROLE_ADMIN")))
+                                .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                                .content("{\"status\":\"DISABLED\"}"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error.code").value("RESOURCE_NOT_FOUND"));
+    }
 
-@Test
-void patchingUnknownUserReturns404() throws Exception {
-    mvc.perform(
-                    org.springframework.test.web.servlet.request.MockMvcRequestBuilders
-                            .patch(
-                                    "/api/v1/admin/users/{userId}",
-                                    UUID.randomUUID())
-                            .with(authentication(authenticationFor(adminId, "ROLE_ADMIN")))
-                            .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
-                            .content("{\"status\":\"DISABLED\"}"))
-            .andExpect(status().isNotFound())
-            .andExpect(jsonPath("$.error.code").value("RESOURCE_NOT_FOUND"));
-}
-
-private UsernamePasswordAuthenticationToken authenticationFor(
-        UUID userId, String authority) {
-    return UsernamePasswordAuthenticationToken.authenticated(
-            new TestUserIdentity(userId),
-            null,
-            List.of(new SimpleGrantedAuthority(authority)));
-}
+    private UsernamePasswordAuthenticationToken authenticationFor(UUID userId, String authority) {
+        return UsernamePasswordAuthenticationToken.authenticated(
+                new TestUserIdentity(userId), null, List.of(new SimpleGrantedAuthority(authority)));
+    }
 
     @Test
     void unauthenticatedRequestReturns401() throws Exception {
@@ -199,8 +186,7 @@ private UsernamePasswordAuthenticationToken authenticationFor(
 
     @Test
     void adminWithUserAuthorityCanAccessAdminEndpoint() throws Exception {
-        performAs(adminId, "ROLE_USER")
-                .andExpect(status().isOk());
+        performAs(adminId, "ROLE_USER").andExpect(status().isOk());
     }
 
     @Test
@@ -212,8 +198,7 @@ private UsernamePasswordAuthenticationToken authenticationFor(
 
     @Test
     void adminWithAdminAuthorityCanAccessAdminEndpoint() throws Exception {
-        performAs(adminId, "ROLE_ADMIN")
-                .andExpect(status().isOk());
+        performAs(adminId, "ROLE_ADMIN").andExpect(status().isOk());
     }
 
     private org.springframework.test.web.servlet.ResultActions performAs(
@@ -225,9 +210,7 @@ private UsernamePasswordAuthenticationToken authenticationFor(
                         null,
                         List.of(new SimpleGrantedAuthority(authority)));
 
-        return mvc.perform(
-                get("/api/v1/admin/users")
-                        .with(authentication(auth)));
+        return mvc.perform(get("/api/v1/admin/users").with(authentication(auth)));
     }
 
     private void insertUser(UUID id, String email, String role, String displayName) {

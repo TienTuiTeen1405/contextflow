@@ -39,8 +39,7 @@ public class AdminUserController {
 
     @PatchMapping("/{userId}")
     public AdminUserResponse patch(
-            @PathVariable UUID userId,
-            @Valid @RequestBody AdminUserPatchRequest request) {
+            @PathVariable UUID userId, @Valid @RequestBody AdminUserPatchRequest request) {
 
         return adminUserService.patch(userId, request);
     }

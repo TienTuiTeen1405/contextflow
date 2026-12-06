@@ -42,8 +42,7 @@ public class AdminUserServiceImpl implements AdminUserService {
         validateStatusFilter(status);
 
         Page<AdminUserResponse> result =
-                adminUserRepository.search(
-                        email, role, status, PageRequest.of(page, size));
+                adminUserRepository.search(email, role, status, PageRequest.of(page, size));
 
         return new AdminUsersPageResponse(result);
     }
@@ -69,9 +68,7 @@ public class AdminUserServiceImpl implements AdminUserService {
             throw ApiProblem.missing();
         }
 
-        return adminUserCommandRepository
-                .findById(userId)
-                .orElseThrow(() -> ApiProblem.missing());
+        return adminUserCommandRepository.findById(userId).orElseThrow(() -> ApiProblem.missing());
     }
 
     private void validateRoleFilter(String role) {
@@ -81,9 +78,7 @@ public class AdminUserServiceImpl implements AdminUserService {
     }
 
     private void validateStatusFilter(String status) {
-        if (status != null
-                && !status.equals("ACTIVE")
-                && !status.equals("DISABLED")) {
+        if (status != null && !status.equals("ACTIVE") && !status.equals("DISABLED")) {
             throw ApiProblem.invalid("Status must be ACTIVE or DISABLED.");
         }
     }
