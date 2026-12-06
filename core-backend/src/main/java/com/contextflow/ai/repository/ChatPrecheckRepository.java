@@ -20,6 +20,24 @@ import org.springframework.stereotype.Repository;
 @Repository
 @RequiredArgsConstructor
 public class ChatPrecheckRepository {
+    private static final String MAIN_REFERENCE_TURNS_SQL =
+            """
+            SELECT concat_ws(E'\\n', (
+                SELECT string_agg(CASE b.block->>'type'
+                    WHEN 'TEXT' THEN b.block->>'text'
+                    WHEN 'QUOTE_REF' THEN q.snapshot_text
+                END, E'\\n' ORDER BY b.position)
+                FROM jsonb_array_elements(t.user_content_blocks)
+                    WITH ORDINALITY AS b(block, position)
+                LEFT JOIN contextflow.turn_quote_references q
+                    ON q.project_id = t.project_id AND q.turn_id = t.id
+                    AND q.id::text = coalesce(b.block->>'quoteRefId', b.block->>'quote_ref_id')
+            ), t.assistant_text) AS turn_text
+            FROM contextflow.turns t
+            WHERE t.project_id = ? AND t.conversation_id = ? AND t.main_stage_id = ?
+              AND t.sub_branch_id IS NULL
+            """;
+
     private final JdbcTemplate jdbcTemplate;
     private final ObjectMapper objectMapper;
 
@@ -209,23 +227,7 @@ public class ChatPrecheckRepository {
                 String.join(
                         "\n",
                         jdbcTemplate.query(
-                                """
-                                SELECT concat_ws(E'\\n', (
-                                    SELECT string_agg(CASE b.block->>'type'
-                                        WHEN 'TEXT' THEN b.block->>'text'
-                                        WHEN 'QUOTE_REF' THEN q.snapshot_text
-                                    END, E'\\n' ORDER BY b.position)
-                                    FROM jsonb_array_elements(t.user_content_blocks)
-                                        WITH ORDINALITY AS b(block, position)
-                                    LEFT JOIN contextflow.turn_quote_references q
-                                        ON q.project_id = t.project_id AND q.turn_id = t.id
-                                        AND q.id::text = coalesce(b.block->>'quoteRefId', b.block->>'quote_ref_id')
-                                ), t.assistant_text) AS turn_text
-                                FROM contextflow.turns t
-                                WHERE t.project_id = ? AND t.conversation_id = ? AND t.main_stage_id = ?
-                                  AND t.sub_branch_id IS NULL
-                                ORDER BY t.sequence_no ASC
-                                """,
+                                MAIN_REFERENCE_TURNS_SQL + "ORDER BY t.sequence_no ASC",
                                 (rs, idx) -> rs.getString("turn_text"),
                                 projectId,
                                 conversationId,
@@ -270,14 +272,9 @@ public class ChatPrecheckRepository {
                 String.join(
                         "\n",
                         jdbcTemplate.query(
-                                """
-                                SELECT assistant_text
-                                FROM contextflow.turns
-                                WHERE project_id = ? AND conversation_id = ? AND main_stage_id = ?
-                                  AND chapter_id = ? AND sub_branch_id IS NULL
-                                ORDER BY sequence_no ASC
-                                """,
-                                (rs, idx) -> rs.getString("assistant_text"),
+                                MAIN_REFERENCE_TURNS_SQL
+                                        + "AND t.chapter_id = ? ORDER BY t.sequence_no ASC",
+                                (rs, idx) -> rs.getString("turn_text"),
                                 projectId,
                                 conversationId,
                                 stageId,
