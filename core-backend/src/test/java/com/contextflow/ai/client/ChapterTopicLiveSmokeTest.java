@@ -33,8 +33,8 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
@@ -63,6 +63,7 @@ import org.testcontainers.utility.DockerImageName;
 @AutoConfigureMockMvc
 @ActiveProfiles("local-demo")
 @Testcontainers
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @TestConstructor(autowireMode = TestConstructor.AutowireMode.ALL)
 @RequiredArgsConstructor
 class ChapterTopicLiveSmokeTest {
@@ -98,6 +99,7 @@ class ChapterTopicLiveSmokeTest {
     private final MockMvc mvc;
     private final ObjectMapper json;
     private final JdbcTemplate jdbc;
+    private final EnvelopeCryptoService crypto;
     private final WorkspaceGenerationWorker worker;
     private final EmbeddingOutboxWorker outboxWorker;
     private final KnowledgeRetrievalPort retrieval;
@@ -108,9 +110,7 @@ class ChapterTopicLiveSmokeTest {
     private String base;
 
     @BeforeAll
-    static void installPlatformCredential(
-            @Autowired JdbcTemplate jdbc, @Autowired EnvelopeCryptoService crypto)
-            throws GeneralSecurityException {
+    void installPlatformCredential() throws GeneralSecurityException {
         var credential = UUID.randomUUID();
         var sealed = crypto.encrypt(null, credential, "mock-platform-key");
         jdbc.update(

@@ -11,6 +11,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.contextflow.conversation.service.impl.ConversationServiceImpl;
 import com.contextflow.identity.demo.LocalDemoIdentity;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -71,8 +72,7 @@ class ConversationTurnsAndOutlineIntegrationTest {
     private final MockMvc mockMvc;
     private final JdbcTemplate jdbcTemplate;
 
-    @MockitoSpyBean
-    private com.contextflow.conversation.service.impl.ConversationServiceImpl conversationService;
+    @MockitoSpyBean private ConversationServiceImpl conversationService;
 
     @AfterEach
     void cleanup() {

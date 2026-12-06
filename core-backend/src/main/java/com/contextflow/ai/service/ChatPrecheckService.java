@@ -23,6 +23,7 @@ import com.contextflow.credential.service.PlannedChatPrivacy;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -82,7 +83,7 @@ public class ChatPrecheckService {
                         stage.getConversationId(),
                         request.getMainStageId(),
                         request.getSubBranchId());
-        checkNativeContinuityLimit(epoch, softCap);
+        checkNativeContinuityLimit(epoch, request.getUserContentBlocks(), resolvedQuotes, softCap);
 
         return ChatPrecheckResult.builder()
                 .privacy(privacy)
@@ -369,9 +370,32 @@ public class ChatPrecheckService {
         };
     }
 
-    private void checkNativeContinuityLimit(ContinuityEpochRecord epoch, int softCap) {
+    private void checkNativeContinuityLimit(
+            ContinuityEpochRecord epoch,
+            List<ContentBlockInput> userBlocks,
+            List<ResolvedQuoteData> resolvedQuotes,
+            int softCap) {
         long bytes = precheckRepository.continuityBytes(epoch.getProjectId(), epoch.getId());
-        if (tokenEstimator.estimateTokensForBytes(bytes) > softCap) {
+        if (bytes <= 0) {
+            return;
+        }
+        long incomingBytes = 0;
+        if (userBlocks != null) {
+            for (ContentBlockInput block : userBlocks) {
+                if ("TEXT".equals(block.getType()) && block.getText() != null) {
+                    incomingBytes += block.getText().getBytes(StandardCharsets.UTF_8).length;
+                }
+            }
+        }
+        if (resolvedQuotes != null) {
+            for (ResolvedQuoteData quote : resolvedQuotes) {
+                if (quote.getSnapshotText() != null) {
+                    incomingBytes +=
+                            quote.getSnapshotText().getBytes(StandardCharsets.UTF_8).length;
+                }
+            }
+        }
+        if (tokenEstimator.estimateTokensForBytes(bytes + incomingBytes) > softCap) {
             if (epoch.getSubBranchId() != null) {
                 throw new ApiProblem(
                         ErrorCode.BRANCH_CONTEXT_LIMIT, "Start a new branch from Main.");

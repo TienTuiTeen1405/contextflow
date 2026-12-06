@@ -2,6 +2,7 @@ package com.contextflow.ai.client;
 
 import com.contextflow.ai.repository.GenerateSourceTurn;
 import com.contextflow.ai.repository.GenerationJob;
+import com.contextflow.ai.service.GenerationTask;
 import com.contextflow.common.api.ApiProblem;
 import com.contextflow.common.api.ErrorCode;
 import com.contextflow.common.config.AiServiceProperties;
@@ -40,8 +41,7 @@ public class GenerateAiClient {
         if (token.isBlank())
             throw new ApiProblem(ErrorCode.PROVIDER_UNAVAILABLE, "AI service is not configured.");
         String model = job.getPayload().path("model").asText();
-        boolean topics =
-                job.getTask() == com.contextflow.ai.service.GenerationTask.CHAPTER_TOPIC_DETECTION;
+        boolean topics = job.getTask() == GenerationTask.CHAPTER_TOPIC_DETECTION;
         String instruction =
                 topics
                         ? "Propose a complete partition into consecutive chapters. Return each title and the first and last input ordinal (1-based)."

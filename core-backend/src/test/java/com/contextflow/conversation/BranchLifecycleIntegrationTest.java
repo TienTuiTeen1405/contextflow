@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.contextflow.ai.service.ContinuityEpochBootstrap;
 import com.contextflow.context.repository.ContextSourceRepository;
+import com.contextflow.conversation.config.ConversationProperties;
 import com.contextflow.identity.demo.LocalDemoIdentity;
 import com.contextflow.knowledge.dto.TurnIngestionRequest;
 import com.contextflow.knowledge.service.KnowledgeIngestionService;
@@ -63,6 +64,7 @@ class BranchLifecycleIntegrationTest {
     private final HybridRetrievalRepository retrieval;
     private final KnowledgeIngestionService ingestion;
     private final ContextSourceRepository context;
+    private final ConversationProperties conversationProperties;
     private UUID project, conversation, stage, epoch, generation;
     private String base, stages;
 
@@ -175,7 +177,12 @@ class BranchLifecycleIntegrationTest {
                 UUID.randomUUID(),
                 worker);
 
-        postJson(stages + "/rollover", Map.of(), null).andExpect(status().isConflict());
+        conversationProperties.setLockSourceOnRollover(false);
+        try {
+            postJson(stages + "/rollover", Map.of(), null).andExpect(status().isConflict());
+        } finally {
+            conversationProperties.setLockSourceOnRollover(true);
+        }
         assertThat(
                         jdbc.queryForObject(
                                 "SELECT status FROM contextflow.main_stages WHERE id=?",

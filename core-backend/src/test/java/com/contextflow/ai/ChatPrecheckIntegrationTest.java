@@ -372,6 +372,36 @@ class ChatPrecheckIntegrationTest {
     }
 
     @Test
+    void throwsStageContextLimitWhenIncomingMessagePushesContinuityOverSoftCap() {
+        UUID turnId = insertCompletedTurn(projectId, convId, stageId, false, "Short reply");
+        jdbc.update(
+                """
+                INSERT INTO contextflow.continuity_turn_entries (project_id, conversation_id, epoch_id, ordinal, turn_id, native_output_steps)
+                VALUES (?, ?, ?, 1, ?, '[{"type":"model_output","text":"ok"}]'::json)
+                """,
+                projectId,
+                convId,
+                epochId,
+                turnId);
+        jdbc.update(
+                """
+                INSERT INTO contextflow.platform_settings (setting_key, setting_value)
+                VALUES ('max_input_tokens_soft_cap', '40'::jsonb)
+                ON CONFLICT (setting_key) DO UPDATE SET setting_value = excluded.setting_value
+                """);
+        try {
+            ChatCreateRequest req =
+                    simpleRequest(projectId, convId, stageId, "Incoming message ".repeat(25));
+            assertProblem(
+                    ErrorCode.STAGE_CONTEXT_LIMIT,
+                    () -> precheckService.validateAndResolve(DEMO_USER, req));
+        } finally {
+            jdbc.update(
+                    "DELETE FROM contextflow.platform_settings WHERE setting_key = 'max_input_tokens_soft_cap'");
+        }
+    }
+
+    @Test
     void oldLargeContinuityEntryOutsideEightTurnWindowDoesNotTriggerBranchLimit() {
         var anchor = insertCompletedTurn(projectId, convId, stageId, false, "anchor");
         var branch =

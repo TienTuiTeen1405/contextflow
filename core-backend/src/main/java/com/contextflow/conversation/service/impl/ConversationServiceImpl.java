@@ -5,7 +5,9 @@ import com.contextflow.ai.service.ContinuityEpochBootstrap;
 import com.contextflow.ai.service.ContinuityEpochService;
 import com.contextflow.common.api.ApiProblem;
 import com.contextflow.common.api.ErrorCode;
-import com.contextflow.conversation.dto.*;
+import com.contextflow.conversation.config.ConversationProperties;
+import com.contextflow.conversation.dto.BranchCreateRequest;
+import com.contextflow.conversation.dto.BranchTurnsResponse;
 import com.contextflow.conversation.dto.ConversationCreateRequest;
 import com.contextflow.conversation.dto.ConversationOutlineResponse;
 import com.contextflow.conversation.dto.ConversationPatchRequest;
@@ -14,7 +16,9 @@ import com.contextflow.conversation.dto.ConversationStatus;
 import com.contextflow.conversation.dto.ConversationStatusFilter;
 import com.contextflow.conversation.dto.ConversationsPageResponse;
 import com.contextflow.conversation.dto.MainStageStatus;
+import com.contextflow.conversation.dto.StageCreateRequest;
 import com.contextflow.conversation.dto.StageOutlineItem;
+import com.contextflow.conversation.dto.SubBranchView;
 import com.contextflow.conversation.dto.TurnResponse;
 import com.contextflow.conversation.dto.TurnsPageResponse;
 import com.contextflow.conversation.entity.Conversation;
@@ -23,8 +27,10 @@ import com.contextflow.conversation.entity.SubBranch;
 import com.contextflow.conversation.entity.Turn;
 import com.contextflow.conversation.entity.TurnMainReference;
 import com.contextflow.conversation.entity.TurnQuoteReference;
+import com.contextflow.conversation.mapper.ChapterMapper;
 import com.contextflow.conversation.mapper.ConversationMapper;
 import com.contextflow.conversation.mapper.TurnMapper;
+import com.contextflow.conversation.repository.ChapterRepository;
 import com.contextflow.conversation.repository.ConversationRepository;
 import com.contextflow.conversation.repository.MainStageRepository;
 import com.contextflow.conversation.repository.ProjectAccessRecord;
@@ -49,7 +55,6 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -85,11 +90,9 @@ public class ConversationServiceImpl implements ConversationService {
     private final ContinuityEpochService epochs;
     private final ConversationScope scope;
     private final SubBranchRepository branches;
-    private final com.contextflow.conversation.repository.ChapterRepository chapterRepository;
-    private final com.contextflow.conversation.mapper.ChapterMapper chapterMapper;
-
-    @Value("${contextflow.conversation.lock-source-on-rollover:true}")
-    private boolean lockSourceOnRollover;
+    private final ChapterRepository chapterRepository;
+    private final ChapterMapper chapterMapper;
+    private final ConversationProperties conversationProperties;
 
     private final ConversationMapper conversationMapper;
     private final TurnMapper turnMapper;
@@ -333,7 +336,7 @@ public class ConversationServiceImpl implements ConversationService {
         if (rollover) {
             chatMutationGuard.requireRouteIdle(projectId, stageId, null);
         }
-        if (rollover && lockSourceOnRollover) {
+        if (rollover && conversationProperties.isLockSourceOnRollover()) {
             parent.setStatus(MainStageStatus.LOCKED_READONLY);
         }
         int order =
