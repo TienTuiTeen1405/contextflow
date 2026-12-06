@@ -573,57 +573,6 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/api/v1/exports": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /** Generate an export file of the current user's data */
-    post: operations["createExport"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/api/v1/exports/{exportId}": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /** Get the status and file metadata of an export */
-    get: operations["getExport"];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/api/v1/exports/{exportId}/download": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /** Download a completed export file as an attachment */
-    get: operations["downloadExport"];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
   "/api/v1/projects/{projectId}/conversations/{conversationId}/stages/{stageId}/turns": {
     parameters: {
       query?: never;
@@ -948,6 +897,57 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/exports": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Generate an export file of the current user's data */
+    post: operations["createExport"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/exports/{exportId}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get the status and file metadata of an export */
+    get: operations["getExport"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/exports/{exportId}/download": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Download a completed export file as an attachment */
+    get: operations["downloadExport"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1179,6 +1179,7 @@ export interface components {
       sourceRevision: number;
       userContentBlocks: components["schemas"]["ContentBlock"][];
       quotes: components["schemas"]["QuoteSaved"][];
+      subBranchCount: number;
       mainReferences: components["schemas"]["MainReference"][];
       assistantText: string;
       /** Format: date-time */
@@ -1950,54 +1951,6 @@ export interface components {
       /** Format: date-time */
       updatedAt: string;
     };
-    /** @enum {string} */
-    ExportScope:
-      | "PROJECT_ARCHIVE"
-      | "CONVERSATION"
-      | "PERSONAL_INTELLIGENCE"
-      | "PROJECT_CONFIGURATION";
-    /** @enum {string} */
-    ExportFormat: "MARKDOWN" | "JSON";
-    /** @enum {string} */
-    ExportStatus:
-      | "PENDING"
-      | "PROCESSING"
-      | "COMPLETED"
-      | "FAILED"
-      | "EXPIRED"
-      | "PURGED";
-    /** @description projectId is required for every scope except PERSONAL_INTELLIGENCE. conversationId is required only for CONVERSATION. Other combinations are rejected. */
-    ExportCreateInput: {
-      exportScope: components["schemas"]["ExportScope"];
-      exportFormat: components["schemas"]["ExportFormat"];
-      /** Format: uuid */
-      projectId?: string | null;
-      /** Format: uuid */
-      conversationId?: string | null;
-    };
-    ExportJobView: {
-      /** Format: uuid */
-      id: string;
-      exportScope: components["schemas"]["ExportScope"];
-      exportFormat: components["schemas"]["ExportFormat"];
-      status: components["schemas"]["ExportStatus"];
-      /** Format: uuid */
-      projectId: string | null;
-      /** Format: uuid */
-      conversationId: string | null;
-      fileName: string;
-      /** Format: int64 */
-      fileSizeBytes: number | null;
-      /** Format: date-time */
-      createdAt: string;
-      /** Format: date-time */
-      completedAt: string | null;
-      /** Format: date-time */
-      expiresAt: string | null;
-    };
-  };
-  responses: never;
-  parameters: never;
     StageCreateInput: {
       title?: string;
     };
@@ -2133,6 +2086,51 @@ export interface components {
       summaryId?: string | null;
       knowledgeItemId?: string | null;
       errorCode?: string | null;
+    };
+    /** @enum {string} */
+    ExportScope:
+      | "PROJECT_ARCHIVE"
+      | "CONVERSATION"
+      | "PERSONAL_INTELLIGENCE"
+      | "PROJECT_CONFIGURATION";
+    /** @enum {string} */
+    ExportFormat: "MARKDOWN" | "JSON";
+    /** @enum {string} */
+    ExportStatus:
+      | "PENDING"
+      | "PROCESSING"
+      | "COMPLETED"
+      | "FAILED"
+      | "EXPIRED"
+      | "PURGED";
+    /** @description projectId is required for every scope except PERSONAL_INTELLIGENCE. conversationId is required only for CONVERSATION. Other combinations are rejected. */
+    ExportCreateInput: {
+      exportScope: components["schemas"]["ExportScope"];
+      exportFormat: components["schemas"]["ExportFormat"];
+      /** Format: uuid */
+      projectId?: string | null;
+      /** Format: uuid */
+      conversationId?: string | null;
+    };
+    ExportJobView: {
+      /** Format: uuid */
+      id: string;
+      exportScope: components["schemas"]["ExportScope"];
+      exportFormat: components["schemas"]["ExportFormat"];
+      status: components["schemas"]["ExportStatus"];
+      /** Format: uuid */
+      projectId: string | null;
+      /** Format: uuid */
+      conversationId: string | null;
+      fileName: string;
+      /** Format: int64 */
+      fileSizeBytes: number | null;
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: date-time */
+      completedAt: string | null;
+      /** Format: date-time */
+      expiresAt: string | null;
     };
   };
   responses: {
@@ -5761,225 +5759,6 @@ export interface operations {
       };
     };
   };
-  createExport: {
-    parameters: {
-      query?: never;
-      header: {
-        "Idempotency-Key": string;
-      };
-      path?: never;
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["ExportCreateInput"];
-      };
-    };
-    responses: {
-      /** @description Export job or idempotent replay */
-      201: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["ExportJobView"];
-        };
-      };
-      /** @description Safe normalized API error */
-      400: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["ErrorEnvelope"];
-        };
-      };
-      /** @description Safe normalized API error */
-      401: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["ErrorEnvelope"];
-        };
-      };
-      /** @description Safe normalized API error */
-      403: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["ErrorEnvelope"];
-        };
-      };
-      /** @description Safe normalized API error */
-      404: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["ErrorEnvelope"];
-        };
-      };
-      /** @description Safe normalized API error */
-      409: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["ErrorEnvelope"];
-        };
-      };
-    };
-  };
-  getExport: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        exportId: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Export job */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["ExportJobView"];
-        };
-      };
-      /** @description Safe normalized API error */
-      400: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["ErrorEnvelope"];
-        };
-      };
-      /** @description Safe normalized API error */
-      401: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["ErrorEnvelope"];
-        };
-      };
-      /** @description Safe normalized API error */
-      403: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["ErrorEnvelope"];
-        };
-      };
-      /** @description Safe normalized API error */
-      404: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["ErrorEnvelope"];
-        };
-      };
-      /** @description Safe normalized API error */
-      409: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["ErrorEnvelope"];
-        };
-      };
-    };
-  };
-  downloadExport: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        exportId: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Export file; the media type follows exportFormat */
-      200: {
-        headers: {
-          /** @description attachment with the file name */
-          "Content-Disposition"?: string;
-          [name: string]: unknown;
-        };
-        content: {
-          "text/markdown": string;
-          "application/json": {
-            [key: string]: unknown;
-          };
-        };
-      };
-      /** @description Safe normalized API error */
-      400: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["ErrorEnvelope"];
-        };
-      };
-      /** @description Safe normalized API error */
-      401: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["ErrorEnvelope"];
-        };
-      };
-      /** @description Safe normalized API error */
-      403: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["ErrorEnvelope"];
-        };
-      };
-      /** @description Safe normalized API error */
-      404: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["ErrorEnvelope"];
-        };
-      };
-      /** @description Safe normalized API error */
-      409: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["ErrorEnvelope"];
-        };
-      };
-      /** @description The exported conversation was deleted (SOURCE_DELETED) */
-      410: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["ErrorEnvelope"];
-        };
-      };
-    };
-  };
   listConversationStageTurns: {
     parameters: {
       query?: {
@@ -6548,6 +6327,225 @@ export interface operations {
         };
       };
       default: components["responses"]["WorkspaceError"];
+    };
+  };
+  createExport: {
+    parameters: {
+      query?: never;
+      header: {
+        "Idempotency-Key": string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ExportCreateInput"];
+      };
+    };
+    responses: {
+      /** @description Export job or idempotent replay */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ExportJobView"];
+        };
+      };
+      /** @description Safe normalized API error */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Safe normalized API error */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Safe normalized API error */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Safe normalized API error */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Safe normalized API error */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  getExport: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        exportId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Export job */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ExportJobView"];
+        };
+      };
+      /** @description Safe normalized API error */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Safe normalized API error */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Safe normalized API error */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Safe normalized API error */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Safe normalized API error */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  downloadExport: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        exportId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Export file; the media type follows exportFormat */
+      200: {
+        headers: {
+          /** @description attachment with the file name */
+          "Content-Disposition"?: string;
+          [name: string]: unknown;
+        };
+        content: {
+          "text/markdown": string;
+          "application/json": {
+            [key: string]: unknown;
+          };
+        };
+      };
+      /** @description Safe normalized API error */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Safe normalized API error */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Safe normalized API error */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Safe normalized API error */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Safe normalized API error */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description The exported conversation was deleted (SOURCE_DELETED) */
+      410: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
     };
   };
 }
