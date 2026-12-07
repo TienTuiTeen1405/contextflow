@@ -18,6 +18,7 @@ import com.contextflow.credential.entity.AiCredential;
 import com.contextflow.credential.entity.PrivacyDisclosureAcknowledgement;
 import com.contextflow.credential.mapper.CredentialMapper;
 import com.contextflow.credential.repository.AiCredentialRepository;
+import com.contextflow.credential.repository.CredentialMutationLock;
 import com.contextflow.credential.repository.CredentialOwnerLock;
 import com.contextflow.credential.repository.PrivacyDisclosureAcknowledgementRepository;
 import com.contextflow.credential.service.PrivacyAcknowledgementResult;
@@ -41,6 +42,7 @@ public class UserCredentialServiceImpl implements UserCredentialService {
 
     private final CurrentUserProvider currentUserProvider;
     private final CredentialOwnerLock credentialOwnerLock;
+    private final CredentialMutationLock credentialMutationLock;
     private final AiCredentialRepository credentials;
     private final PrivacyDisclosureAcknowledgementRepository acknowledgements;
     private final CredentialMapper mapper;
@@ -97,35 +99,39 @@ public class UserCredentialServiceImpl implements UserCredentialService {
                     ErrorCode.USER_CREDENTIAL_UNAVAILABLE, "The API key could not be verified.");
         }
 
-        UUID credentialId = UUID.randomUUID();
-        EncryptedSecret encryptedSecret;
-        try {
-            encryptedSecret = crypto.encrypt(userId, credentialId, apiKey);
-        } catch (GeneralSecurityException ignored) {
-            throw new ApiProblem(
-                    ErrorCode.PROVIDER_UNAVAILABLE, "Credential encryption is unavailable.");
-        }
-        AiCredential next =
-                AiCredential.builder()
-                        .id(credentialId)
-                        .ownerScope(USER_SCOPE)
-                        .ownerUserId(userId)
-                        .status(CredentialStatus.ACTIVE)
-                        .maskedLabel(mask(apiKey))
-                        .encryptedSecret(encryptedSecret.getEncryptedSecret())
-                        .wrappedDek(encryptedSecret.getWrappedDek())
-                        .kekVersion(encryptedSecret.getKekVersion())
-                        .declaredTier(request.getDeclaredTier())
-                        .googleCloudProjectRef(projectRef)
-                        .verifiedAt(verified.getCheckedAt().truncatedTo(ChronoUnit.MICROS))
-                        .build();
-        return transactionTemplate.execute(status -> rotateAndSave(next));
+        return transactionTemplate.execute(status -> {
+            credentialMutationLock.lockCredentialMutations();
+            UUID credentialId = UUID.randomUUID();
+            EncryptedSecret encryptedSecret;
+            try {
+                encryptedSecret = crypto.encrypt(userId, credentialId, apiKey);
+            } catch (GeneralSecurityException ignored) {
+                throw new ApiProblem(
+                        ErrorCode.PROVIDER_UNAVAILABLE, "Credential encryption is unavailable.");
+            }
+            AiCredential next =
+                    AiCredential.builder()
+                            .id(credentialId)
+                            .ownerScope(USER_SCOPE)
+                            .ownerUserId(userId)
+                            .status(CredentialStatus.ACTIVE)
+                            .maskedLabel(mask(apiKey))
+                            .encryptedSecret(encryptedSecret.getEncryptedSecret())
+                            .wrappedDek(encryptedSecret.getWrappedDek())
+                            .kekVersion(encryptedSecret.getKekVersion())
+                            .declaredTier(request.getDeclaredTier())
+                            .googleCloudProjectRef(projectRef)
+                            .verifiedAt(verified.getCheckedAt().truncatedTo(ChronoUnit.MICROS))
+                            .build();
+            return rotateAndSave(next);
+        });
     }
 
     @Override
     @Transactional
     public void remove() {
         UUID userId = currentUserProvider.getCurrentUserId();
+        credentialMutationLock.lockCredentialMutations();
         lockActiveAccount(userId);
         activeCredential(userId)
                 .ifPresent(credential -> {
