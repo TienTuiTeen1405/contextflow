@@ -2,6 +2,7 @@ package com.contextflow.credential.repository;
 
 import com.contextflow.credential.dto.CredentialStatus;
 import com.contextflow.credential.entity.AiCredential;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -38,4 +39,15 @@ public interface AiCredentialRepository extends JpaRepository<AiCredential, UUID
             WHERE c.ownerScope = 'USER' AND c.ownerUserId = :userId
             """)
     long findLatestUserVersion(@Param("userId") UUID userId);
+
+    @Query(
+            """
+            SELECT c FROM AiCredential c
+            WHERE c.status IN (
+                com.contextflow.credential.dto.CredentialStatus.ACTIVE,
+                com.contextflow.credential.dto.CredentialStatus.ROTATED
+            )
+            ORDER BY c.id
+            """)
+    List<AiCredential> findCredentialsForKekRotation();
 }
