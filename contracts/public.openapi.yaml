@@ -3828,6 +3828,100 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
       x-implementation-status: implemented
+
+  /api/v1/admin/task-models:
+    get:
+      operationId: getAdminTaskModels
+      summary: Get task model registry
+      description: Requires ADMIN role. Returns configured primary and fallback models for all registered task types.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Task model registry
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AdminTaskModelView"
+        "401":
+          description: UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+      x-implementation-status: implemented
+
+  /api/v1/admin/task-models/{taskType}:
+    put:
+      operationId: updateAdminTaskModel
+      summary: Update task model configuration
+      description: Requires ADMIN role. Updates the primary and fallback models for a registered task type.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: taskType
+          in: path
+          required: true
+          schema:
+            type: string
+            enum:
+              - CHAT_MAIN
+              - CHAT_SUB_BRANCH
+              - MAIN_STAGE_CONDENSATION
+              - CONVERSATION_CONDENSATION
+              - SUB_BRANCH_CHERRY_PICK_CONDENSE
+              - SUB_BRANCH_CONDENSE_ALL
+              - CHAPTER_TOPIC_DETECTION
+              - CHAPTER_SUMMARY_GENERATION
+              - KB_CHUNK_EMBEDDING
+              - QUERY_EMBEDDING
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminTaskModelUpdateInput"
+      responses:
+        "200":
+          description: Task model configuration updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminTaskModelView"
+        "400":
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "401":
+          description: UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Task type not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+      x-implementation-status: implemented
+
   /api/v1/admin/encryption/rotate-kek:
     post:
       operationId: rotateAdminCredentialKek
@@ -5331,6 +5425,77 @@ components:
           format: date-time
           pattern: Z$
       additionalProperties: false
+
+    AdminTaskModelUpdateInput:
+      type: object
+      properties:
+        primaryModel:
+          type: string
+          minLength: 1
+          pattern: \S
+        fallbackModel:
+          anyOf:
+            - type: string
+            - type: "null"
+      required:
+        - primaryModel
+      additionalProperties: false
+
+    AdminTaskModelView:
+      type: object
+      properties:
+        taskType:
+          type: string
+          enum:
+            - CHAT_MAIN
+            - CHAT_SUB_BRANCH
+            - MAIN_STAGE_CONDENSATION
+            - CONVERSATION_CONDENSATION
+            - SUB_BRANCH_CHERRY_PICK_CONDENSE
+            - SUB_BRANCH_CONDENSE_ALL
+            - CHAPTER_TOPIC_DETECTION
+            - CHAPTER_SUMMARY_GENERATION
+            - KB_CHUNK_EMBEDDING
+            - QUERY_EMBEDDING
+        credentialOwnerScope:
+          type: string
+          enum:
+            - USER
+            - PLATFORM
+        apiInterface:
+          type: string
+          enum:
+            - INTERACTIONS
+            - EMBEDDINGS
+            - GENERATE_CONTENT
+        primaryModel:
+          type: string
+        fallbackModel:
+          anyOf:
+            - type: string
+            - type: "null"
+        enabled:
+          type: boolean
+        updatedByUserId:
+          anyOf:
+            - type: string
+              format: uuid
+            - type: "null"
+        updatedAt:
+          type: string
+          format: date-time
+          pattern: Z$
+      required:
+        - taskType
+        - credentialOwnerScope
+        - apiInterface
+        - primaryModel
+        - fallbackModel
+        - enabled
+        - updatedByUserId
+        - updatedAt
+      additionalProperties: false
+
     KekRotationView:
       type: object
       properties:

@@ -1030,6 +1030,66 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/admin/task-models": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get task model registry
+     * @description Requires ADMIN role. Returns configured primary and fallback models for all registered task types.
+     */
+    get: operations["getAdminTaskModels"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/admin/task-models/{taskType}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Update task model configuration
+     * @description Requires ADMIN role. Updates the primary and fallback models for a registered task type.
+     */
+    put: operations["updateAdminTaskModel"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/admin/encryption/rotate-kek": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Rewrap stored credential encryption keys
+     * @description Requires ADMIN role. Rewraps credential data encryption keys using the currently configured KEK. Encrypted credential secrets are not decrypted or re-encrypted by this operation. The operation is atomic; any failure rolls back all changes.
+     */
+    post: operations["rotateAdminCredentialKek"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1574,6 +1634,45 @@ export interface components {
       createdAt?: string;
       /** Format: date-time */
       updatedAt?: string;
+    };
+    AdminTaskModelUpdateInput: {
+      primaryModel: string;
+      fallbackModel?: string | null;
+    };
+    AdminTaskModelView: {
+      /** @enum {string} */
+      taskType:
+        | "CHAT_MAIN"
+        | "CHAT_SUB_BRANCH"
+        | "MAIN_STAGE_CONDENSATION"
+        | "CONVERSATION_CONDENSATION"
+        | "SUB_BRANCH_CHERRY_PICK_CONDENSE"
+        | "SUB_BRANCH_CONDENSE_ALL"
+        | "CHAPTER_TOPIC_DETECTION"
+        | "CHAPTER_SUMMARY_GENERATION"
+        | "KB_CHUNK_EMBEDDING"
+        | "QUERY_EMBEDDING";
+      /** @enum {string} */
+      credentialOwnerScope: "USER" | "PLATFORM";
+      /** @enum {string} */
+      apiInterface: "INTERACTIONS" | "EMBEDDINGS" | "GENERATE_CONTENT";
+      primaryModel: string;
+      fallbackModel: string | null;
+      enabled: boolean;
+      updatedByUserId: string | null;
+      /** Format: date-time */
+      updatedAt: string;
+    };
+    KekRotationView: {
+      targetKekVersion: string;
+      /** Format: int32 */
+      total: number;
+      /** Format: int32 */
+      rewrapped: number;
+      /** Format: int32 */
+      blocked: number;
+      /** Format: int32 */
+      skipped: number;
     };
     PrivacyAcknowledgementInput: {
       /** Format: uuid */
@@ -6965,6 +7064,163 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description UNAUTHENTICATED */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description FORBIDDEN */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description PROVIDER_UNAVAILABLE */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  getAdminTaskModels: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Task model registry */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminTaskModelView"][];
+        };
+      };
+      /** @description UNAUTHENTICATED */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description FORBIDDEN */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  updateAdminTaskModel: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        taskType:
+          | "CHAT_MAIN"
+          | "CHAT_SUB_BRANCH"
+          | "MAIN_STAGE_CONDENSATION"
+          | "CONVERSATION_CONDENSATION"
+          | "SUB_BRANCH_CHERRY_PICK_CONDENSE"
+          | "SUB_BRANCH_CONDENSE_ALL"
+          | "CHAPTER_TOPIC_DETECTION"
+          | "CHAPTER_SUMMARY_GENERATION"
+          | "KB_CHUNK_EMBEDDING"
+          | "QUERY_EMBEDDING";
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["AdminTaskModelUpdateInput"];
+      };
+    };
+    responses: {
+      /** @description Task model configuration updated */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminTaskModelView"];
+        };
+      };
+      /** @description VALIDATION_ERROR */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description UNAUTHENTICATED */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description FORBIDDEN */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Task type not found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  rotateAdminCredentialKek: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description KEK rotation result */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["KekRotationView"];
         };
       };
       /** @description UNAUTHENTICATED */
