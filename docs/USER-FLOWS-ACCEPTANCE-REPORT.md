@@ -3,7 +3,7 @@
 - **Nhánh kiểm thử:** `feature/user-flows-e2e-verification`
 - **Nhánh gốc (Base):** `origin/develop` (`5831c8a`)
 - **Ngày nghiệm thu:** `2026-12-08`
-- **Phạm vi kiểm thử:** Toàn bộ luồng nghiệp vụ Backend của User (`USR-01` → `USR-15`) trên `core-backend` (Spring Boot + PostgreSQL 16/pgvector qua Testcontainers) và liên thông `core-backend` ↔ `ai-service` (`CF_PROVIDER_MODE=MOCK` với `AI_SERVICE_MOCK=true`), cùng kiểm tra contract/lint/build của `ai-service`, `web/`, và `infra/compose.yaml`.
+- **Phạm vi kiểm thử:** Toàn bộ luồng nghiệp vụ Backend của User (`USR-01` → `USR-15`) trên `core-backend` (Spring Boot + PostgreSQL 16/pgvector qua Testcontainers), liên thông `core-backend` ↔ `ai-service` (`CF_PROVIDER_MODE=MOCK` với `AI_SERVICE_MOCK=true`), **và kiểm chứng toàn stack Docker (`postgres` + `ai-service` + `core-backend` + `web`) gọi Google Gemini thật (`CF_PROVIDER_MODE=GEMINI_INTERACTIONS`)** bằng 2 API key thật mã hóa trong DB, cùng kiểm tra contract/lint/build của `ai-service`, `web/`, và `infra/compose.yaml`.
 - **Ngoài phạm vi nhánh này:**
   - `USR-01` (JWT/OAuth): đã thống nhất hoãn sau MVP Demo; demo chạy bằng profile `local-demo` (`LocalDemoIdentity.USER_ID`).
   - `ADM-02` → `ADM-07`: thuộc phạm vi thành viên khác phụ trách (`ADM-02` đã được merge qua PR #49).
@@ -14,8 +14,8 @@
 
 | Hạng mục | Trạng thái | Kết luận |
 | :--- | :--- | :--- |
-| **Backend User Flows (MVP Demo — `local-demo` + PG16)** | **ĐẠT (PASS)** | **Đủ điều kiện nghiệm thu Backend MVP Demo** cho toàn bộ nhóm `USR-02` → `USR-15`. 285/285 test mặc định + 6/6 live cross-service smoke test (`AI_SERVICE_MOCK=true`) + 133/133 `ai-service` pytest đều PASS không có lỗi. |
-| **Merge toàn hệ thống vào `main` (Full-Stack)** | **CHƯA ĐẠT (CONDITIONAL / BLOCKED BY FE & LIVE GEMINI)** | Không phải do lỗi Backend User Flows, mà vì: (1) `web/` hiện **chưa có automated tests** và còn thiếu màn hình UI cho M2 Sub-Branch/Chapters, M4 Deletion/Export và Admin Portal; (2) chưa chạy kiểm chứng thực tế với `GEMINI_API_KEY` thật (`GEMINI_INTERACTIONS`); (3) chưa chạy `docker compose up` runtime smoke end-to-end trong CI. |
+| **Backend User Flows (MVP Demo — `local-demo` + PG16 + Docker Live Gemini)** | **ĐẠT (PASS)** | **Đủ điều kiện nghiệm thu Backend MVP Demo** cho toàn bộ nhóm `USR-02` → `USR-15`. 285/285 test mặc định + 6/6 live smoke (`AI_SERVICE_MOCK=true`) + 133/133 `ai-service` pytest + **full 4-container Docker stack với Google Gemini thật (`GEMINI_INTERACTIONS`)** đều PASS. |
+| **Merge toàn hệ thống vào `main` (Full-Stack)** | **CHƯA ĐẠT (CONDITIONAL / BLOCKED BY FE & ADMIN)** | Không phải do lỗi Backend User Flows (đã chạy thông suốt cả Docker + Gemini thật), mà vì: (1) `web/` hiện **chưa có automated tests** và còn thiếu màn hình UI cho M2 Sub-Branch/Chapters, M4 Deletion/Export và Admin Portal; (2) phần `ADM-03` → `ADM-07` do thành viên khác phụ trách chưa hoàn tất. |
 
 ---
 
@@ -64,6 +64,16 @@ Tất cả các lệnh dưới đây đều được chạy sau commit test cu�
    - **Hiện tượng:** Khi chạy với `AI_SERVICE_MOCK=true`, `ChapterTopicLiveSmokeTest` văng `IllegalStateException: Mapped port can only be obtained after the container is started`.
    - **Nguyên nhân:** Class dùng đồng thời `@TestInstance(PER_CLASS)` và `@Testcontainers` + `@Container static`, khiến `@DynamicPropertySource` đọc `getMappedPort(8000)` trước khi JUnit khởi động container.
    - **Khắc phục:** Bỏ `@Testcontainers` / `@Container`, khởi động tường minh `ai.start(); db.start();` trong khối `static { ... }` (nhất quán với `MvpBackendLiveSmokeTest`). Không phát sinh lỗi contract hay logic production nào khi chạy lại.
+2. **Sửa lỗi `response_format` khi gọi Gemini Interactions API thật trong `ai-service/app/providers/gemini_adapter.py`:**
+   - **Hiện tượng:** Khi chạy live với Google Gemini (`CF_PROVIDER_MODE=GEMINI_INTERACTIONS`), `POST /internal/v1/ai/generate` (cô đọng Sub-Branch) trả `502 Bad Gateway`.
+   - **Nguyên nhân:** `gemini_adapter.py` truyền JSON schema thô vào `body["response_format"]` thay vì bọc `TextResponseFormat` (`{"type": "text", "mime_type": "application/json", "schema": ...}`) theo chuẩn `google-genai 3.6.1`.
+   - **Khắc phục:** Bọc `response_schema` trong `TextResponseFormat` dict + cập nhật `test_gemini_adapter_unit.py`.
+3. **Sửa ràng buộc schema & prompt cho `CHAPTER_TOPIC_DETECTION` trong `GenerateAiClient.java` + log chẩn đoán trong `WorkspaceGenerationWorker.java`:**
+   - **Hiện tượng:** `POST /internal/v1/ai/generate` trả `200 OK` từ Gemini thật, nhưng `WorkspaceGenerationWorker` đánh `PROVIDER_UNAVAILABLE` do model trả thiếu/lệch chỉ số ordinal `1..N`.
+   - **Khắc phục:** Bổ sung `minItems: 1`, `maxItems: N`, `minimum: 1`, `maximum: N` và mô tả rõ phân hoạch liên tiếp `1..N` trong `GenerateAiClient`, kèm log chẩn đoán cấu trúc (không log prompt/secret) trong `WorkspaceGenerationWorker`.
+4. **Mở tham số môi trường trong `infra/compose.yaml` & script kiểm thử live `scripts/test-real-gemini.ps1`:**
+   - Parameterize `CF_PROVIDER_MODE`, `SPRING_PROFILES_ACTIVE`, `CF_CREDENTIAL_KEK_V1` trong `infra/compose.yaml` (mặc định vẫn là `MOCK`).
+   - Toàn stack 4 container (`contextflow-postgres-1`, `contextflow-ai-service-1`, `contextflow-core-backend-1`, `contextflow-web-1`) đều `Up (healthy)` và pass toàn bộ chuỗi kiểm thử thật với Gemini (`CHAT_MAIN`, `KB_CHUNK_EMBEDDING`, `CHAT_SUB_BRANCH`, `SUB_BRANCH_CONDENSE_ALL`, `CHAPTER_TOPIC_DETECTION`, `PROJECT_ARCHIVE` export, và `DELETE /projects/{id}`).
 
 ---
 
@@ -71,12 +81,8 @@ Tất cả các lệnh dưới đây đều được chạy sau commit test cu�
 
 1. **Frontend (`web/`) chưa có automated tests và thiếu màn hình M2/M4/Admin:**
    - `web/` hiện chỉ có `eslint`, `tsc --noEmit` và `next build` (0 unit/integration/E2E Playwright test).
-   - Các màn hình UI cho Sub-Branch/Chapter (M2), Deletion/Export (M4) và Admin Portal chưa hoàn thiện trên FE. Các luồng Backend đã được xác minh qua HTTP `MockMvc` + PG16 + `ai-service` thật.
-2. **Chưa chạy live với `GEMINI_API_KEY` thật (`CF_PROVIDER_MODE=GEMINI_INTERACTIONS`):**
-   - Máy local không có `.env` / `GEMINI_API_KEY`, nên live cross-service smoke mới xác minh với `CF_PROVIDER_MODE=MOCK` (đã kiểm chứng HTTP/SSE wire framing, multipart/JSON serialization, auth header `X-Internal-Service-Token`, và cấu trúc `parsed_json` giữa Java ↔ Python).
-3. **Chưa chạy `docker compose up` toàn stack end-to-end:**
-   - Mới chạy `docker compose -f infra/compose.yaml config -q` và Testcontainers PG16 + `contextflow-ai-service:live-smoke`.
-4. **Ghi chú tồn đọng từ nhánh khác (không thuộc phạm vi sửa của nhánh này):**
+   - Các màn hình UI cho Sub-Branch/Chapter (M2), Deletion/Export (M4) và Admin Portal chưa hoàn thiện trên FE. Các luồng Backend đã được xác minh qua HTTP `MockMvc` + PG16 + Docker full stack với Gemini thật.
+2. **Ghi chú tồn đọng từ nhánh khác (không thuộc phạm vi sửa của nhánh này):**
    - PR #49 (`ADM-02`, của thành viên khác) có dùng `record` trong `AdminTaskModelResponse` / `AdminTaskModelIntegrationTest` và `@Autowired` trong 3 file test `ADM-02` (vẫn pass compile & test).
    - `README.md` gốc có thông tin trạng thái cũ cần cập nhật trước khi release `main`.
 
@@ -85,7 +91,7 @@ Tất cả các lệnh dưới đây đều được chạy sau commit test cu�
 ## 6. Checklist Trước Khi Merge Vào `main`
 
 - [x] Toàn bộ luồng Backend User (`USR-02` → `USR-15`) pass PG16 integration tests (`285/285`) và `AI_SERVICE_MOCK=true` live smoke (`6/6`).
-- [x] `ai-service` (`133/133`), `contracts:check`, `owners:check`, `check:web`, `build:web` đều xanh.
+- [x] `ai-service` (`133/133`), `contracts:check`, `owners:check`, `check:web`, `build:web`, `test:tooling` (`7/7`) đều xanh.
+- [x] Đã chạy kiểm chứng `GEMINI_INTERACTIONS` với 2 API key thật và `docker compose up` toàn stack 4 container (`postgres` + `ai-service` + `core-backend` + `web`) đều `Up (healthy)` và PASS.
 - [ ] Thành viên phụ trách `ADM-02` → `ADM-07` hoàn thiện phần Admin còn lại.
 - [ ] Hoàn thiện UI Frontend còn thiếu (M2/M4/Admin) và bổ sung smoke test E2E FE ↔ BE.
-- [ ] Chạy kiểm chứng `GEMINI_INTERACTIONS` với `GEMINI_API_KEY` thật và `docker compose up` toàn stack.
