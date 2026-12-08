@@ -3,6 +3,7 @@ package com.contextflow.conversation.service.impl;
 import com.contextflow.ai.service.*;
 import com.contextflow.common.api.*;
 import com.contextflow.common.idempotency.*;
+import com.contextflow.context.service.ContextBoxRecorder;
 import com.contextflow.conversation.dto.*;
 import com.contextflow.conversation.entity.SubBranch;
 import com.contextflow.conversation.repository.*;
@@ -28,6 +29,7 @@ public class BranchMutationServiceImpl implements BranchMutationService {
     private final TombstoneService tombstones;
     private final WorkspaceOperation operations;
     private final OperationReceiptService hashing;
+    private final ContextBoxRecorder contextBoxRecorder;
 
     @Override
     @Transactional(readOnly = true)
@@ -166,6 +168,7 @@ public class BranchMutationServiceImpl implements BranchMutationService {
         List<UUID> items = new ArrayList<>();
         for (UUID turn : request.getTurnIds()) {
             boolean restored = turns.cameFromMain(project, turn);
+            String transcript = turns.transcript(project, turn, restored);
             items.add(
                     knowledge.saveSelection(
                             project,
@@ -173,8 +176,10 @@ public class BranchMutationServiceImpl implements BranchMutationService {
                             source.getMainStageId(),
                             branch,
                             turn,
-                            turns.transcript(project, turn, restored),
+                            transcript,
                             restored));
+            contextBoxRecorder.recordNavigationTarget(
+                    project, conversation, "TURN", turn, transcript);
         }
         MutationResult result = new MutationResult();
         result.setKnowledgeItemIds(items);
