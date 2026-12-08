@@ -1467,6 +1467,50 @@ export interface paths {
     patch: operations["patchAdminTemplate"];
     trace?: never;
   };
+  "/api/v1/admin/prompt-templates": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List AI prompt templates (Admin)
+     * @description Requires ADMIN role.
+     */
+    get: operations["listAdminPromptTemplates"];
+    put?: never;
+    /**
+     * Create a new prompt template version
+     * @description Requires ADMIN role. Auto-increments version per taskType and starts inactive.
+     */
+    post: operations["createAdminPromptTemplate"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/admin/prompt-templates/{id}/activate": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Activate a prompt template version
+     * @description Requires ADMIN role. Atomically deactivates any previously active version for the same taskType.
+     */
+    post: operations["activateAdminPromptTemplate"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2234,6 +2278,33 @@ export interface components {
       description?: string | null;
       content?: string;
       defaultEnforcementLevel?: components["schemas"]["RuleEnforcementLevel"];
+    };
+    /** @enum {string} */
+    PromptTaskType:
+      | "CHAT_MAIN"
+      | "CHAT_SUB_BRANCH"
+      | "MAIN_STAGE_CONDENSATION"
+      | "CONVERSATION_CONDENSATION"
+      | "SUB_BRANCH_CHERRY_PICK_CONDENSE"
+      | "SUB_BRANCH_CONDENSE_ALL"
+      | "CHAPTER_TOPIC_DETECTION"
+      | "CHAPTER_SUMMARY_GENERATION";
+    AdminPromptTemplateView: {
+      /** Format: uuid */
+      id: string;
+      taskType: components["schemas"]["PromptTaskType"];
+      version: number;
+      name: string;
+      templateBody: string;
+      isActive: boolean;
+      updatedByUserId?: string | null;
+      /** Format: date-time */
+      createdAt: string;
+    };
+    AdminPromptTemplateCreateInput: {
+      taskType: components["schemas"]["PromptTaskType"];
+      name: string;
+      templateBody: string;
     };
     PrivacyAcknowledgementInput: {
       /** Format: uuid */
@@ -8936,6 +9007,164 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["IntelligenceTemplateView"];
+        };
+      };
+      /** @description VALIDATION_ERROR */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description UNAUTHENTICATED */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description FORBIDDEN */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description RESOURCE_NOT_FOUND */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  listAdminPromptTemplates: {
+    parameters: {
+      query?: {
+        taskType?: components["schemas"]["PromptTaskType"];
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Prompt templates list */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminPromptTemplateView"][];
+        };
+      };
+      /** @description VALIDATION_ERROR */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description UNAUTHENTICATED */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description FORBIDDEN */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  createAdminPromptTemplate: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["AdminPromptTemplateCreateInput"];
+      };
+    };
+    responses: {
+      /** @description Prompt template version created */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminPromptTemplateView"];
+        };
+      };
+      /** @description VALIDATION_ERROR */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description UNAUTHENTICATED */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description FORBIDDEN */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  activateAdminPromptTemplate: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Prompt template version activated */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminPromptTemplateView"];
         };
       };
       /** @description VALIDATION_ERROR */
