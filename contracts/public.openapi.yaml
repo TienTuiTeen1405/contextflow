@@ -4232,21 +4232,20 @@ paths:
   /api/v1/admin/encryption/rotate-kek:
     post:
       operationId: rotateAdminCredentialKek
-      summary: Rewrap stored credential encryption keys
+      summary: Queue asynchronous credential KEK rotation
       description: >-
-        Requires ADMIN role. Rewraps credential data encryption keys using
-        the currently configured KEK. Encrypted credential secrets are not
-        decrypted or re-encrypted by this operation. The operation is atomic;
-        any failure rolls back all changes.
+        Requires ADMIN role. Queues a CREDENTIAL_KEK_ROTATION ai_jobs task (or
+        returns the currently active job idempotently) to rewrap credential
+        data encryption keys using the configured current KEK.
       security:
         - bearerAuth: []
       responses:
-        "200":
-          description: KEK rotation result
+        "202":
+          description: KEK rotation job queued or already active
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/KekRotationView"
+                $ref: "#/components/schemas/KekRotationJobView"
         "401":
           description: UNAUTHENTICATED
           content:
@@ -4261,6 +4260,411 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "503":
           description: PROVIDER_UNAVAILABLE
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+      x-implementation-status: implemented
+
+  /api/v1/admin/encryption/rotate-kek/{jobId}:
+    get:
+      operationId: getAdminCredentialKekRotationJob
+      summary: Get KEK rotation job status
+      description: Requires ADMIN role. Returns the current state and result counts of a CREDENTIAL_KEK_ROTATION job.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/jobId"
+      responses:
+        "200":
+          description: KEK rotation job status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KekRotationJobView"
+        "401":
+          description: UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: RESOURCE_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+      x-implementation-status: implemented
+
+  /api/v1/admin/settings:
+    get:
+      operationId: getAdminPlatformSettings
+      summary: List platform and context settings
+      description: Requires ADMIN role. Returns supported platform_settings keys merged with system defaults.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Platform settings
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AdminPlatformSettingView"
+        "401":
+          description: UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+      x-implementation-status: implemented
+
+  /api/v1/admin/settings/{key}:
+    put:
+      operationId: updateAdminPlatformSetting
+      summary: Update a platform setting
+      description: Requires ADMIN role. Validates and upserts one of the supported platform_settings keys.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: key
+          in: path
+          required: true
+          schema:
+            type: string
+            enum:
+              - max_input_tokens_soft_cap
+              - explicit_ref_cap_ratio
+              - embedding_worker_tpm_limit
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminPlatformSettingUpdateInput"
+      responses:
+        "200":
+          description: Platform setting updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminPlatformSettingView"
+        "400":
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "401":
+          description: UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+      x-implementation-status: implemented
+
+  /api/v1/admin/quota-limits:
+    get:
+      operationId: listAdminQuotaLimits
+      summary: List usage quota limits
+      description: Requires ADMIN role. Lists configured quota limits across GLOBAL_DEFAULT, USER, and PROJECT scopes.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: scopeType
+          in: query
+          schema:
+            $ref: "#/components/schemas/QuotaScopeType"
+        - name: scopeId
+          in: query
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Configured quota limits
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AdminQuotaLimitView"
+        "400":
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "401":
+          description: UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+      x-implementation-status: implemented
+    put:
+      operationId: upsertAdminQuotaLimit
+      summary: Upsert a usage quota limit
+      description: Requires ADMIN role. Creates or updates quota limits for GLOBAL_DEFAULT, USER, or PROJECT scope.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminQuotaLimitUpsertInput"
+      responses:
+        "200":
+          description: Quota limit saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminQuotaLimitView"
+        "400":
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "401":
+          description: UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: RESOURCE_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+      x-implementation-status: implemented
+
+  /api/v1/admin/quota-limits/{id}:
+    delete:
+      operationId: deleteAdminQuotaLimit
+      summary: Delete a usage quota limit
+      description: Requires ADMIN role. Removes a configured quota limit row by ID.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "204":
+          description: Quota limit deleted
+        "401":
+          description: UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: RESOURCE_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+      x-implementation-status: implemented
+
+  /api/v1/admin/jobs:
+    get:
+      operationId: listAdminAiJobs
+      summary: List background AI jobs
+      description: Requires ADMIN role. Lists and filters ai_jobs rows with pagination.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            format: int32
+            minimum: 0
+            default: 0
+        - name: size
+          in: query
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: status
+          in: query
+          schema:
+            type: string
+        - name: jobType
+          in: query
+          schema:
+            type: string
+        - name: projectId
+          in: query
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: AI jobs page
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminAiJobsPage"
+        "400":
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "401":
+          description: UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+      x-implementation-status: implemented
+
+  /api/v1/admin/embedding-outbox:
+    get:
+      operationId: listAdminEmbeddingOutbox
+      summary: List embedding outbox items
+      description: Requires ADMIN role. Lists and filters embedding_outbox rows with pagination.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            format: int32
+            minimum: 0
+            default: 0
+        - name: size
+          in: query
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: status
+          in: query
+          schema:
+            type: string
+        - name: projectId
+          in: query
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Embedding outbox page
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminEmbeddingOutboxPage"
+        "400":
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "401":
+          description: UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+      x-implementation-status: implemented
+
+  /api/v1/admin/embedding-outbox/resume:
+    post:
+      operationId: resumeAdminEmbeddingOutbox
+      summary: Resume blocked embedding outbox items
+      description: Requires ADMIN role. Resets CONFIGURATION_BLOCKED and HARD_QUOTA_BLOCKED outbox entries back to PENDING.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminEmbeddingOutboxResumeInput"
+      responses:
+        "200":
+          description: Blocked embedding outbox rows resumed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminEmbeddingOutboxResumeView"
+        "400":
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "401":
+          description: UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: FORBIDDEN
           content:
             application/json:
               schema:
@@ -5803,9 +6207,21 @@ components:
         - updatedAt
       additionalProperties: false
 
-    KekRotationView:
+    KekRotationJobView:
       type: object
       properties:
+        jobId:
+          type: string
+          format: uuid
+        jobType:
+          type: string
+        status:
+          type: string
+          enum:
+            - PENDING
+            - PROCESSING
+            - COMPLETED
+            - FAILED
         targetKekVersion:
           type: string
         total:
@@ -5824,12 +6240,337 @@ components:
           type: integer
           format: int32
           minimum: 0
+        errorCode:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        finishedAt:
+          type: string
+          format: date-time
       required:
-        - targetKekVersion
-        - total
-        - rewrapped
-        - blocked
-        - skipped
+        - jobId
+        - jobType
+        - status
+        - createdAt
+        - updatedAt
+      additionalProperties: false
+
+    AdminPlatformSettingUpdateInput:
+      type: object
+      properties:
+        value: {}
+        description:
+          type: string
+      required:
+        - value
+      additionalProperties: false
+
+    AdminPlatformSettingView:
+      type: object
+      properties:
+        settingKey:
+          type: string
+        settingValue: {}
+        defaultValue: {}
+        description:
+          type: string
+        configured:
+          type: boolean
+        updatedByUserId:
+          type: string
+          format: uuid
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - settingKey
+        - settingValue
+        - defaultValue
+        - configured
+      additionalProperties: false
+
+    QuotaScopeType:
+      type: string
+      enum:
+        - GLOBAL_DEFAULT
+        - USER
+        - PROJECT
+
+    AdminQuotaLimitUpsertInput:
+      type: object
+      properties:
+        scopeType:
+          $ref: "#/components/schemas/QuotaScopeType"
+        scopeId:
+          type: string
+          format: uuid
+          nullable: true
+        maxMonthlyTokens:
+          type: integer
+          format: int64
+          minimum: 0
+          nullable: true
+        maxProjectRules:
+          type: integer
+          format: int32
+          minimum: 0
+          nullable: true
+        maxProjectSkills:
+          type: integer
+          format: int32
+          minimum: 0
+          nullable: true
+        maxStorageBytes:
+          type: integer
+          format: int64
+          minimum: 0
+          nullable: true
+      required:
+        - scopeType
+      additionalProperties: false
+
+    AdminQuotaLimitView:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        scopeType:
+          $ref: "#/components/schemas/QuotaScopeType"
+        scopeId:
+          type: string
+          format: uuid
+        maxMonthlyTokens:
+          type: integer
+          format: int64
+          minimum: 0
+        maxProjectRules:
+          type: integer
+          format: int32
+          minimum: 0
+        maxProjectSkills:
+          type: integer
+          format: int32
+          minimum: 0
+        maxStorageBytes:
+          type: integer
+          format: int64
+          minimum: 0
+        updatedByUserId:
+          type: string
+          format: uuid
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - scopeType
+        - updatedAt
+      additionalProperties: false
+
+    AdminAiJobView:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        projectId:
+          type: string
+          format: uuid
+        initiatedByUserId:
+          type: string
+          format: uuid
+        correlationId:
+          type: string
+          format: uuid
+        jobType:
+          type: string
+        targetScopeType:
+          type: string
+        targetScopeId:
+          type: string
+          format: uuid
+        status:
+          type: string
+        resultPayload: {}
+        attemptNumber:
+          type: integer
+          format: int32
+        errorCode:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        finishedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - correlationId
+        - jobType
+        - status
+        - attemptNumber
+        - createdAt
+        - updatedAt
+      additionalProperties: false
+
+    AdminAiJobsPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminAiJobView"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalElements:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+        hasNext:
+          type: boolean
+      required:
+        - items
+        - page
+        - size
+        - totalElements
+        - totalPages
+        - hasNext
+      additionalProperties: false
+
+    AdminEmbeddingOutboxView:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        projectId:
+          type: string
+          format: uuid
+        knowledgeItemId:
+          type: string
+          format: uuid
+        chunkId:
+          type: string
+          format: uuid
+        indexGenerationId:
+          type: string
+          format: uuid
+        sourceRevision:
+          type: integer
+          format: int64
+        status:
+          type: string
+        errorCategory:
+          type: string
+        estimatedTokens:
+          type: integer
+          format: int32
+        attemptCount:
+          type: integer
+          format: int32
+        nextRetryAt:
+          type: string
+          format: date-time
+        lastErrorCode:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - projectId
+        - knowledgeItemId
+        - chunkId
+        - indexGenerationId
+        - sourceRevision
+        - status
+        - estimatedTokens
+        - attemptCount
+        - nextRetryAt
+        - createdAt
+        - updatedAt
+      additionalProperties: false
+
+    AdminEmbeddingOutboxPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminEmbeddingOutboxView"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalElements:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+        hasNext:
+          type: boolean
+      required:
+        - items
+        - page
+        - size
+        - totalElements
+        - totalPages
+        - hasNext
+      additionalProperties: false
+
+    AdminEmbeddingOutboxResumeInput:
+      type: object
+      properties:
+        projectId:
+          type: string
+          format: uuid
+          nullable: true
+        statuses:
+          type: array
+          items:
+            type: string
+            enum:
+              - CONFIGURATION_BLOCKED
+              - HARD_QUOTA_BLOCKED
+          nullable: true
+      additionalProperties: false
+
+    AdminEmbeddingOutboxResumeView:
+      type: object
+      properties:
+        resumedCount:
+          type: integer
+          format: int32
+        statuses:
+          type: array
+          items:
+            type: string
+        projectId:
+          type: string
+          format: uuid
+      required:
+        - resumedCount
+        - statuses
       additionalProperties: false
     PrivacyAcknowledgementInput:
       type: object

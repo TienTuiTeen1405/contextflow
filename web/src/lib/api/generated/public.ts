@@ -1224,10 +1224,174 @@ export interface paths {
     get?: never;
     put?: never;
     /**
-     * Rewrap stored credential encryption keys
-     * @description Requires ADMIN role. Rewraps credential data encryption keys using the currently configured KEK. Encrypted credential secrets are not decrypted or re-encrypted by this operation. The operation is atomic; any failure rolls back all changes.
+     * Queue asynchronous credential KEK rotation
+     * @description Requires ADMIN role. Queues a CREDENTIAL_KEK_ROTATION ai_jobs task (or returns the currently active job idempotently) to rewrap credential data encryption keys using the configured current KEK.
      */
     post: operations["rotateAdminCredentialKek"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/admin/encryption/rotate-kek/{jobId}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get KEK rotation job status
+     * @description Requires ADMIN role. Returns the current state and result counts of a CREDENTIAL_KEK_ROTATION job.
+     */
+    get: operations["getAdminCredentialKekRotationJob"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/admin/settings": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List platform and context settings
+     * @description Requires ADMIN role. Returns supported platform_settings keys merged with system defaults.
+     */
+    get: operations["getAdminPlatformSettings"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/admin/settings/{key}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Update a platform setting
+     * @description Requires ADMIN role. Validates and upserts one of the supported platform_settings keys.
+     */
+    put: operations["updateAdminPlatformSetting"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/admin/quota-limits": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List usage quota limits
+     * @description Requires ADMIN role. Lists configured quota limits across GLOBAL_DEFAULT, USER, and PROJECT scopes.
+     */
+    get: operations["listAdminQuotaLimits"];
+    /**
+     * Upsert a usage quota limit
+     * @description Requires ADMIN role. Creates or updates quota limits for GLOBAL_DEFAULT, USER, or PROJECT scope.
+     */
+    put: operations["upsertAdminQuotaLimit"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/admin/quota-limits/{id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /**
+     * Delete a usage quota limit
+     * @description Requires ADMIN role. Removes a configured quota limit row by ID.
+     */
+    delete: operations["deleteAdminQuotaLimit"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/admin/jobs": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List background AI jobs
+     * @description Requires ADMIN role. Lists and filters ai_jobs rows with pagination.
+     */
+    get: operations["listAdminAiJobs"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/admin/embedding-outbox": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List embedding outbox items
+     * @description Requires ADMIN role. Lists and filters embedding_outbox rows with pagination.
+     */
+    get: operations["listAdminEmbeddingOutbox"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/admin/embedding-outbox/resume": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Resume blocked embedding outbox items
+     * @description Requires ADMIN role. Resets CONFIGURATION_BLOCKED and HARD_QUOTA_BLOCKED outbox entries back to PENDING.
+     */
+    post: operations["resumeAdminEmbeddingOutbox"];
     delete?: never;
     options?: never;
     head?: never;
@@ -1807,16 +1971,165 @@ export interface components {
       /** Format: date-time */
       updatedAt: string;
     };
-    KekRotationView: {
-      targetKekVersion: string;
+    KekRotationJobView: {
+      /** Format: uuid */
+      jobId: string;
+      jobType: string;
+      /** @enum {string} */
+      status: "PENDING" | "PROCESSING" | "COMPLETED" | "FAILED";
+      targetKekVersion?: string;
       /** Format: int32 */
-      total: number;
+      total?: number;
       /** Format: int32 */
-      rewrapped: number;
+      rewrapped?: number;
       /** Format: int32 */
-      blocked: number;
+      blocked?: number;
       /** Format: int32 */
-      skipped: number;
+      skipped?: number;
+      errorCode?: string;
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: date-time */
+      updatedAt: string;
+      /** Format: date-time */
+      finishedAt?: string;
+    };
+    AdminPlatformSettingUpdateInput: {
+      value: unknown;
+      description?: string;
+    };
+    AdminPlatformSettingView: {
+      settingKey: string;
+      settingValue: unknown;
+      defaultValue: unknown;
+      description?: string;
+      configured: boolean;
+      /** Format: uuid */
+      updatedByUserId?: string;
+      /** Format: date-time */
+      updatedAt?: string;
+    };
+    /** @enum {string} */
+    QuotaScopeType: "GLOBAL_DEFAULT" | "USER" | "PROJECT";
+    AdminQuotaLimitUpsertInput: {
+      scopeType: components["schemas"]["QuotaScopeType"];
+      /** Format: uuid */
+      scopeId?: string | null;
+      /** Format: int64 */
+      maxMonthlyTokens?: number | null;
+      /** Format: int32 */
+      maxProjectRules?: number | null;
+      /** Format: int32 */
+      maxProjectSkills?: number | null;
+      /** Format: int64 */
+      maxStorageBytes?: number | null;
+    };
+    AdminQuotaLimitView: {
+      /** Format: uuid */
+      id: string;
+      scopeType: components["schemas"]["QuotaScopeType"];
+      /** Format: uuid */
+      scopeId?: string;
+      /** Format: int64 */
+      maxMonthlyTokens?: number;
+      /** Format: int32 */
+      maxProjectRules?: number;
+      /** Format: int32 */
+      maxProjectSkills?: number;
+      /** Format: int64 */
+      maxStorageBytes?: number;
+      /** Format: uuid */
+      updatedByUserId?: string;
+      /** Format: date-time */
+      updatedAt: string;
+    };
+    AdminAiJobView: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      projectId?: string;
+      /** Format: uuid */
+      initiatedByUserId?: string;
+      /** Format: uuid */
+      correlationId: string;
+      jobType: string;
+      targetScopeType?: string;
+      /** Format: uuid */
+      targetScopeId?: string;
+      status: string;
+      resultPayload?: unknown;
+      /** Format: int32 */
+      attemptNumber: number;
+      errorCode?: string;
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: date-time */
+      updatedAt: string;
+      /** Format: date-time */
+      finishedAt?: string;
+    };
+    AdminAiJobsPage: {
+      items: components["schemas"]["AdminAiJobView"][];
+      /** Format: int32 */
+      page: number;
+      /** Format: int32 */
+      size: number;
+      /** Format: int64 */
+      totalElements: number;
+      /** Format: int32 */
+      totalPages: number;
+      hasNext: boolean;
+    };
+    AdminEmbeddingOutboxView: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      projectId: string;
+      /** Format: uuid */
+      knowledgeItemId: string;
+      /** Format: uuid */
+      chunkId: string;
+      /** Format: uuid */
+      indexGenerationId: string;
+      /** Format: int64 */
+      sourceRevision: number;
+      status: string;
+      errorCategory?: string;
+      /** Format: int32 */
+      estimatedTokens: number;
+      /** Format: int32 */
+      attemptCount: number;
+      /** Format: date-time */
+      nextRetryAt: string;
+      lastErrorCode?: string;
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: date-time */
+      updatedAt: string;
+    };
+    AdminEmbeddingOutboxPage: {
+      items: components["schemas"]["AdminEmbeddingOutboxView"][];
+      /** Format: int32 */
+      page: number;
+      /** Format: int32 */
+      size: number;
+      /** Format: int64 */
+      totalElements: number;
+      /** Format: int32 */
+      totalPages: number;
+      hasNext: boolean;
+    };
+    AdminEmbeddingOutboxResumeInput: {
+      /** Format: uuid */
+      projectId?: string | null;
+      statuses?: ("CONFIGURATION_BLOCKED" | "HARD_QUOTA_BLOCKED")[] | null;
+    };
+    AdminEmbeddingOutboxResumeView: {
+      /** Format: int32 */
+      resumedCount: number;
+      statuses: string[];
+      /** Format: uuid */
+      projectId?: string;
     };
     PrivacyAcknowledgementInput: {
       /** Format: uuid */
@@ -7749,13 +8062,13 @@ export interface operations {
     };
     requestBody?: never;
     responses: {
-      /** @description KEK rotation result */
-      200: {
+      /** @description KEK rotation job queued or already active */
+      202: {
         headers: {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["KekRotationView"];
+          "application/json": components["schemas"]["KekRotationJobView"];
         };
       };
       /** @description UNAUTHENTICATED */
@@ -7778,6 +8091,462 @@ export interface operations {
       };
       /** @description PROVIDER_UNAVAILABLE */
       503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  getAdminCredentialKekRotationJob: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        jobId: components["parameters"]["jobId"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description KEK rotation job status */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["KekRotationJobView"];
+        };
+      };
+      /** @description UNAUTHENTICATED */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description FORBIDDEN */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description RESOURCE_NOT_FOUND */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  getAdminPlatformSettings: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Platform settings */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminPlatformSettingView"][];
+        };
+      };
+      /** @description UNAUTHENTICATED */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description FORBIDDEN */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  updateAdminPlatformSetting: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        key:
+          | "max_input_tokens_soft_cap"
+          | "explicit_ref_cap_ratio"
+          | "embedding_worker_tpm_limit";
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["AdminPlatformSettingUpdateInput"];
+      };
+    };
+    responses: {
+      /** @description Platform setting updated */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminPlatformSettingView"];
+        };
+      };
+      /** @description VALIDATION_ERROR */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description UNAUTHENTICATED */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description FORBIDDEN */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  listAdminQuotaLimits: {
+    parameters: {
+      query?: {
+        scopeType?: components["schemas"]["QuotaScopeType"];
+        scopeId?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Configured quota limits */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminQuotaLimitView"][];
+        };
+      };
+      /** @description VALIDATION_ERROR */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description UNAUTHENTICATED */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description FORBIDDEN */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  upsertAdminQuotaLimit: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["AdminQuotaLimitUpsertInput"];
+      };
+    };
+    responses: {
+      /** @description Quota limit saved */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminQuotaLimitView"];
+        };
+      };
+      /** @description VALIDATION_ERROR */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description UNAUTHENTICATED */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description FORBIDDEN */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description RESOURCE_NOT_FOUND */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  deleteAdminQuotaLimit: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Quota limit deleted */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description UNAUTHENTICATED */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description FORBIDDEN */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description RESOURCE_NOT_FOUND */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  listAdminAiJobs: {
+    parameters: {
+      query?: {
+        page?: number;
+        size?: number;
+        status?: string;
+        jobType?: string;
+        projectId?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description AI jobs page */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminAiJobsPage"];
+        };
+      };
+      /** @description VALIDATION_ERROR */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description UNAUTHENTICATED */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description FORBIDDEN */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  listAdminEmbeddingOutbox: {
+    parameters: {
+      query?: {
+        page?: number;
+        size?: number;
+        status?: string;
+        projectId?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Embedding outbox page */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminEmbeddingOutboxPage"];
+        };
+      };
+      /** @description VALIDATION_ERROR */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description UNAUTHENTICATED */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description FORBIDDEN */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  resumeAdminEmbeddingOutbox: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: {
+      content: {
+        "application/json": components["schemas"]["AdminEmbeddingOutboxResumeInput"];
+      };
+    };
+    responses: {
+      /** @description Blocked embedding outbox rows resumed */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminEmbeddingOutboxResumeView"];
+        };
+      };
+      /** @description VALIDATION_ERROR */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description UNAUTHENTICATED */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description FORBIDDEN */
+      403: {
         headers: {
           [name: string]: unknown;
         };
