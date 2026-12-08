@@ -4,6 +4,7 @@ import com.contextflow.common.api.ApiError;
 import com.contextflow.common.api.CorrelationIdFilter;
 import com.contextflow.common.api.ErrorCode;
 import com.contextflow.common.api.ErrorEnvelope;
+import com.contextflow.identity.demo.LocalDemoAdminFilter;
 import com.contextflow.identity.demo.LocalDemoUserFilter;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.DispatcherType;
@@ -29,10 +30,10 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 @Configuration
 public class SecurityConfiguration {
     @Bean
-    @Profile("!local-demo")
+    @Profile("!local-demo & !local-demo-admin")
     SecurityFilterChain securityFilterChain(HttpSecurity http, ObjectMapper mapper)
             throws Exception {
-        return buildFilterChain(http, mapper, false);
+        return buildFilterChain(http, mapper, false, true);
     }
 
     @Bean
@@ -40,11 +41,23 @@ public class SecurityConfiguration {
     SecurityFilterChain localDemoSecurityFilterChain(HttpSecurity http, ObjectMapper mapper)
             throws Exception {
         http.addFilterBefore(new LocalDemoUserFilter(), AnonymousAuthenticationFilter.class);
-        return buildFilterChain(http, mapper, true);
+        return buildFilterChain(http, mapper, true, false);
+    }
+
+    @Bean
+    @Profile("local-demo-admin")
+    SecurityFilterChain localDemoAdminSecurityFilterChain(HttpSecurity http, ObjectMapper mapper)
+            throws Exception {
+        http.addFilterBefore(new LocalDemoAdminFilter(), AnonymousAuthenticationFilter.class);
+        return buildFilterChain(http, mapper, true, true);
     }
 
     private SecurityFilterChain buildFilterChain(
-            HttpSecurity http, ObjectMapper mapper, boolean localDemo) throws Exception {
+            HttpSecurity http,
+            ObjectMapper mapper,
+            boolean localDemoRoutes,
+            boolean allowAdminRoutes)
+            throws Exception {
         return http.cors(Customizer.withDefaults())
                 .csrf(csrf -> csrf.disable())
                 .sessionManagement(
@@ -61,7 +74,7 @@ public class SecurityConfiguration {
                                     "/v3/api-docs",
                                     "/v3/api-docs/**")
                             .permitAll();
-                    if (localDemo) {
+                    if (localDemoRoutes) {
                         auth.requestMatchers(
                                         HttpMethod.GET,
                                         "/api/v1/projects/*/conversations/*/sub-branches/*/turns",
@@ -174,7 +187,7 @@ public class SecurityConfiguration {
                                         "/api/v1/projects/*/knowledge-items/*")
                                 .authenticated();
                     }
-                    if (!localDemo) {
+                    if (allowAdminRoutes) {
                         auth.requestMatchers("/api/v1/admin/**").authenticated();
                     }
                     auth.anyRequest().denyAll();
