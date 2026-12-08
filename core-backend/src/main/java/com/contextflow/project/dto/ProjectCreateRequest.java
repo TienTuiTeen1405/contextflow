@@ -3,7 +3,7 @@ package com.contextflow.project.dto;
 import com.fasterxml.jackson.annotation.JsonSetter;
 import com.fasterxml.jackson.annotation.Nulls;
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.Size;
+import jakarta.validation.constraints.NotNull;
 import java.util.List;
 import java.util.UUID;
 import lombok.Getter;
@@ -16,10 +16,8 @@ public class ProjectCreateRequest {
     private String description;
 
     @JsonSetter(nulls = Nulls.FAIL)
-    @Size(max = 0)
-    private List<UUID> ruleTemplateIds;
+    private List<@NotNull UUID> ruleTemplateIds;
 
     @JsonSetter(nulls = Nulls.FAIL)
-    @Size(max = 0)
-    private List<UUID> skillTemplateIds;
+    private List<@NotNull UUID> skillTemplateIds;
 }

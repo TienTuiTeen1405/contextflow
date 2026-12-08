@@ -1,5 +1,8 @@
 package com.contextflow.identity.service.impl;
 
+import com.contextflow.admin.template.dto.IntelligenceTemplateResponse;
+import com.contextflow.admin.template.dto.IntelligenceTemplateType;
+import com.contextflow.admin.template.repository.IntelligenceTemplateRepository;
 import com.contextflow.common.api.ApiProblem;
 import com.contextflow.identity.dto.PersonalIntelligenceResponse;
 import com.contextflow.identity.dto.PersonalIntelligenceUpdateRequest;
@@ -29,6 +32,7 @@ public class PersonalSkillServiceImpl implements PersonalSkillService {
     private final UserRepository userRepository;
     private final PersonalSkillRepository personalSkillRepository;
     private final PersonalSkillMapper personalSkillMapper;
+    private final IntelligenceTemplateRepository intelligenceTemplateRepository;
 
     @Override
     @Transactional(readOnly = true)
@@ -85,16 +89,50 @@ public class PersonalSkillServiceImpl implements PersonalSkillService {
             throw ApiProblem.invalid("Request body is required.");
         }
 
+        String resolvedName;
+        String resolvedDescription;
+        String resolvedContent;
+
         if (request.getSourceTemplateId() != null) {
-            throw ApiProblem.invalid("sourceTemplateId is out of scope.");
-        }
-
-        if (request.getName() == null || request.getName().isBlank()) {
-            throw ApiProblem.invalid("Skill name is required.");
-        }
-
-        if (request.getContent() == null || request.getContent().isBlank()) {
-            throw ApiProblem.invalid("Skill content is required.");
+            IntelligenceTemplateResponse template =
+                    intelligenceTemplateRepository
+                            .findById(request.getSourceTemplateId())
+                            .orElseThrow(() ->
+                                    ApiProblem.invalid(
+                                            "Referenced intelligence template does not"
+                                                    + " exist."));
+            if (template.getTemplateType() != IntelligenceTemplateType.PROJECT_SKILL) {
+                throw ApiProblem.invalid(
+                        "sourceTemplateId must reference a PROJECT_SKILL template.");
+            }
+            if (request.getName() != null) {
+                if (request.getName().isBlank()) {
+                    throw ApiProblem.invalid("Skill name is required.");
+                }
+                resolvedName = request.getName().trim();
+            } else {
+                resolvedName = template.getName();
+            }
+            if (request.getContent() != null) {
+                if (request.getContent().isBlank()) {
+                    throw ApiProblem.invalid("Skill content is required.");
+                }
+                resolvedContent = request.getContent();
+            } else {
+                resolvedContent = template.getContent();
+            }
+            resolvedDescription =
+                    request.hasDescription() ? request.getDescription() : template.getDescription();
+        } else {
+            if (request.getName() == null || request.getName().isBlank()) {
+                throw ApiProblem.invalid("Skill name is required.");
+            }
+            if (request.getContent() == null || request.getContent().isBlank()) {
+                throw ApiProblem.invalid("Skill content is required.");
+            }
+            resolvedName = request.getName().trim();
+            resolvedDescription = request.getDescription();
+            resolvedContent = request.getContent();
         }
 
         int priority = request.getPriority() == null ? 100 : request.getPriority();
@@ -109,9 +147,9 @@ public class PersonalSkillServiceImpl implements PersonalSkillService {
         PersonalSkill skill = new PersonalSkill();
         skill.setId(UUID.randomUUID());
         skill.setUserId(userId);
-        skill.setName(request.getName().trim());
-        skill.setDescription(request.getDescription());
-        skill.setContent(request.getContent());
+        skill.setName(resolvedName);
+        skill.setDescription(resolvedDescription);
+        skill.setContent(resolvedContent);
         skill.setPriority(priority);
         skill.setEnabled(request.getEnabled() == null || request.getEnabled());
         skill.setCreatedAt(now);

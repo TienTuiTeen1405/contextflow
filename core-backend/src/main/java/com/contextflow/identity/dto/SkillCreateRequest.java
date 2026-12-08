@@ -4,9 +4,9 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonSetter;
 import com.fasterxml.jackson.annotation.Nulls;
 import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
-import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.PositiveOrZero;
 import java.util.UUID;
+import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -16,13 +16,15 @@ import lombok.Setter;
 @NoArgsConstructor
 public class SkillCreateRequest {
 
-    @NotBlank
     @JsonSetter(nulls = Nulls.FAIL)
     private String name;
 
     private String description;
 
-    @NotBlank
+    @Getter(AccessLevel.NONE)
+    @Setter(AccessLevel.NONE)
+    private boolean descriptionPresent;
+
     @JsonSetter(nulls = Nulls.FAIL)
     private String content;
 
@@ -36,4 +38,13 @@ public class SkillCreateRequest {
     private Boolean enabled = true;
 
     private UUID sourceTemplateId;
+
+    public void setDescription(String description) {
+        this.description = description;
+        this.descriptionPresent = true;
+    }
+
+    public boolean hasDescription() {
+        return descriptionPresent;
+    }
 }
