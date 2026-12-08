@@ -16,6 +16,11 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
+  Dialog,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
   Input,
   Select,
 } from "@/components/ui";
@@ -27,6 +32,15 @@ export interface AdminUsersPanelProps {
   currentUserId: string;
 }
 
+interface PendingUserAction {
+  target: AdminUserView;
+  patch: { role?: UserRole; status?: UserStatus };
+  title: string;
+  description: string;
+  confirmLabel: string;
+  destructive?: boolean;
+}
+
 export function AdminUsersPanel({ currentUserId }: AdminUsersPanelProps) {
   const { toast } = useToast();
   const [page, setPage] = useState(0);
@@ -34,6 +48,9 @@ export function AdminUsersPanel({ currentUserId }: AdminUsersPanelProps) {
   const [emailQuery, setEmailQuery] = useState("");
   const [roleFilter, setRoleFilter] = useState<UserRole | "">("");
   const [statusFilter, setStatusFilter] = useState<UserStatus | "">("");
+  const [pendingAction, setPendingAction] = useState<PendingUserAction | null>(
+    null,
+  );
 
   const { data, isLoading, error } = useAdminUsers(currentUserId, {
     page,
@@ -45,14 +62,12 @@ export function AdminUsersPanel({ currentUserId }: AdminUsersPanelProps) {
 
   const patchMutation = usePatchAdminUser(currentUserId);
 
-  const handlePatch = (
-    target: AdminUserView,
-    patch: { role?: UserRole; status?: UserStatus },
-  ) => {
+  const executePatch = (action: PendingUserAction) => {
     patchMutation.mutate(
-      { targetUserId: target.id, input: patch },
+      { targetUserId: action.target.id, input: action.patch },
       {
         onSuccess: (updated) => {
+          setPendingAction(null);
           toast({
             title: "Đã cập nhật tài khoản",
             description: `${updated.email} (${updated.role} • ${updated.status})`,
@@ -90,7 +105,7 @@ export function AdminUsersPanel({ currentUserId }: AdminUsersPanelProps) {
             }}
             className="grid gap-3 md:grid-cols-4"
           >
-            <div className="md:col-span-2 flex gap-2">
+            <div className="flex gap-2 md:col-span-2">
               <Input
                 value={emailInput}
                 onChange={(event) => setEmailInput(event.target.value)}
@@ -151,6 +166,10 @@ export function AdminUsersPanel({ currentUserId }: AdminUsersPanelProps) {
               <div className="divide-y divide-border rounded-xl border border-border bg-surface">
                 {data.items.map((user) => {
                   const isSelf = user.id === currentUserId;
+                  const nextRole: UserRole =
+                    user.role === "ADMIN" ? "USER" : "ADMIN";
+                  const nextStatus: UserStatus =
+                    user.status === "ACTIVE" ? "DISABLED" : "ACTIVE";
                   return (
                     <div
                       key={user.id}
@@ -199,8 +218,18 @@ export function AdminUsersPanel({ currentUserId }: AdminUsersPanelProps) {
                           variant="outline"
                           disabled={isSelf || patchMutation.isPending}
                           onClick={() =>
-                            handlePatch(user, {
-                              role: user.role === "ADMIN" ? "USER" : "ADMIN",
+                            setPendingAction({
+                              target: user,
+                              patch: { role: nextRole },
+                              title:
+                                nextRole === "ADMIN"
+                                  ? "Cấp quyền ADMIN"
+                                  : "Hạ quyền xuống USER",
+                              description: `Xác nhận đổi vai trò của ${user.email} từ ${user.role} sang ${nextRole}?`,
+                              confirmLabel:
+                                nextRole === "ADMIN"
+                                  ? "Nâng lên ADMIN"
+                                  : "Hạ xuống USER",
                             })
                           }
                         >
@@ -217,11 +246,22 @@ export function AdminUsersPanel({ currentUserId }: AdminUsersPanelProps) {
                           }
                           disabled={isSelf || patchMutation.isPending}
                           onClick={() =>
-                            handlePatch(user, {
-                              status:
-                                user.status === "ACTIVE"
-                                  ? "DISABLED"
-                                  : "ACTIVE",
+                            setPendingAction({
+                              target: user,
+                              patch: { status: nextStatus },
+                              title:
+                                nextStatus === "DISABLED"
+                                  ? "Vô hiệu hóa tài khoản"
+                                  : "Kích hoạt lại tài khoản",
+                              description:
+                                nextStatus === "DISABLED"
+                                  ? `Tài khoản ${user.email} sẽ bị chặn truy cập mọi API cho đến khi được kích hoạt lại.`
+                                  : `Cho phép tài khoản ${user.email} hoạt động trở lại?`,
+                              confirmLabel:
+                                nextStatus === "DISABLED"
+                                  ? "Xác nhận vô hiệu hóa"
+                                  : "Kích hoạt lại",
+                              destructive: nextStatus === "DISABLED",
                             })
                           }
                         >
@@ -265,6 +305,40 @@ export function AdminUsersPanel({ currentUserId }: AdminUsersPanelProps) {
           )}
         </CardContent>
       </Card>
+
+      <Dialog
+        open={Boolean(pendingAction)}
+        onOpenChange={(open) => {
+          if (!open) setPendingAction(null);
+        }}
+      >
+        <DialogHeader>
+          <DialogTitle>{pendingAction?.title ?? ""}</DialogTitle>
+          <DialogDescription>
+            {pendingAction?.description ?? ""}
+          </DialogDescription>
+        </DialogHeader>
+        <DialogFooter>
+          <Button
+            variant="outline"
+            onClick={() => setPendingAction(null)}
+            disabled={patchMutation.isPending}
+          >
+            Hủy
+          </Button>
+          <Button
+            variant={pendingAction?.destructive ? "destructive" : "default"}
+            disabled={patchMutation.isPending || !pendingAction}
+            onClick={() => {
+              if (pendingAction) executePatch(pendingAction);
+            }}
+          >
+            {patchMutation.isPending
+              ? "Đang xử lý..."
+              : (pendingAction?.confirmLabel ?? "Xác nhận")}
+          </Button>
+        </DialogFooter>
+      </Dialog>
     </div>
   );
 }

@@ -28,5 +28,5 @@ export default async function AdminPage({
 }) {
   const resolved = await searchParams;
   const tab = parseTab(resolved.tab);
-  return <AdminPortalScreen key={tab} initialTab={tab} />;
+  return <AdminPortalScreen initialTab={tab} />;
 }

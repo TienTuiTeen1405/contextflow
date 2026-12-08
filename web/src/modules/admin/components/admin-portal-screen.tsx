@@ -1,8 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Activity,
   BookOpen,
@@ -42,6 +41,18 @@ export interface AdminPortalScreenProps {
   initialTab: AdminTab;
 }
 
+const VALID_TABS: ReadonlySet<AdminTab> = new Set([
+  "overview",
+  "users",
+  "credentials",
+  "models",
+  "settings",
+  "templates",
+  "prompts",
+  "jobs",
+  "quotas",
+]);
+
 const TAB_TITLES: Record<AdminTab, string> = {
   overview: "Tổng quan hệ thống",
   users: "Tài khoản & Vai trò (ADM-01)",
@@ -55,8 +66,8 @@ const TAB_TITLES: Record<AdminTab, string> = {
 };
 
 export function AdminPortalScreen({ initialTab }: AdminPortalScreenProps) {
-  const router = useRouter();
   const [tab, setTab] = useState<AdminTab>(initialTab);
+  const mainRef = useRef<HTMLElement | null>(null);
   const sidebarCollapsed = useWorkspaceUi((state) => state.sidebarCollapsed);
   const toggleSidebar = useWorkspaceUi((state) => state.toggleSidebar);
   const authMode = useWorkspaceUi((state) => state.authMode);
@@ -82,9 +93,23 @@ export function AdminPortalScreen({ initialTab }: AdminPortalScreenProps) {
     status: "HARD_QUOTA_BLOCKED",
   });
 
+  useEffect(() => {
+    const syncFromUrl = () => {
+      const param = new URLSearchParams(window.location.search).get("tab");
+      if (param && VALID_TABS.has(param as AdminTab)) {
+        setTab(param as AdminTab);
+      } else {
+        setTab("overview");
+      }
+    };
+    window.addEventListener("popstate", syncFromUrl);
+    return () => window.removeEventListener("popstate", syncFromUrl);
+  }, []);
+
   const handleTabChange = (nextTab: AdminTab) => {
     setTab(nextTab);
-    router.replace(ROUTES.admin(nextTab));
+    window.history.replaceState(null, "", ROUTES.admin(nextTab));
+    mainRef.current?.scrollTo({ top: 0 });
   };
 
   if (userLoading) {
@@ -241,6 +266,7 @@ export function AdminPortalScreen({ initialTab }: AdminPortalScreenProps) {
       adminDisplayName={currentUser.displayName}
       adminEmail={currentUser.email}
       platformKeyBadge={platformKeyBadge}
+      mainRef={mainRef}
     >
       {tab === "overview" ? (
         <AdminOverviewPanel
