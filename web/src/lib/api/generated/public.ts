@@ -1030,6 +1030,46 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/admin/settings": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get platform context settings
+     * @description Requires ADMIN role. Returns the supported platform context and embedding settings, including defaults when no database value has been persisted.
+     */
+    get: operations["getAdminSettings"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/admin/settings/{key}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Update a platform context setting
+     * @description Requires ADMIN role. Only the three supported ADM-03 setting keys can be updated.
+     */
+    put: operations["updateAdminSetting"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/admin/task-models": {
     parameters: {
       query?: never;
@@ -1634,6 +1674,21 @@ export interface components {
       createdAt?: string;
       /** Format: date-time */
       updatedAt?: string;
+    };
+    AdminSettingUpdateInput: {
+      /** @description Numeric value validated according to the setting key. */
+      value: number;
+    };
+    AdminSettingView: {
+      /** @enum {string} */
+      key:
+        | "max_input_tokens_soft_cap"
+        | "explicit_ref_cap_ratio"
+        | "embedding_worker_tpm_limit";
+      value: number;
+      description: string;
+      updatedByUserId: string | null;
+      updatedAt: string | null;
     };
     AdminTaskModelUpdateInput: {
       primaryModel: string;
@@ -7086,6 +7141,100 @@ export interface operations {
       };
       /** @description PROVIDER_UNAVAILABLE */
       503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  getAdminSettings: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Platform settings */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminSettingView"][];
+        };
+      };
+      /** @description UNAUTHENTICATED */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description FORBIDDEN */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  updateAdminSetting: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        key:
+          | "max_input_tokens_soft_cap"
+          | "explicit_ref_cap_ratio"
+          | "embedding_worker_tpm_limit";
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["AdminSettingUpdateInput"];
+      };
+    };
+    responses: {
+      /** @description Platform setting updated */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminSettingView"];
+        };
+      };
+      /** @description VALIDATION_ERROR */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description UNAUTHENTICATED */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description FORBIDDEN */
+      403: {
         headers: {
           [name: string]: unknown;
         };

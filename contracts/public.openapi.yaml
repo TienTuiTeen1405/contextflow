@@ -3829,6 +3829,86 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
       x-implementation-status: implemented
 
+  /api/v1/admin/settings:
+    get:
+      operationId: getAdminSettings
+      summary: Get platform context settings
+      description: Requires ADMIN role. Returns the supported platform context and embedding settings, including defaults when no database value has been persisted.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Platform settings
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AdminSettingView"
+        "401":
+          description: UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+      x-implementation-status: implemented
+
+  /api/v1/admin/settings/{key}:
+    put:
+      operationId: updateAdminSetting
+      summary: Update a platform context setting
+      description: Requires ADMIN role. Only the three supported ADM-03 setting keys can be updated.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: key
+          in: path
+          required: true
+          schema:
+            type: string
+            enum:
+              - max_input_tokens_soft_cap
+              - explicit_ref_cap_ratio
+              - embedding_worker_tpm_limit
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminSettingUpdateInput"
+      responses:
+        "200":
+          description: Platform setting updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminSettingView"
+        "400":
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "401":
+          description: UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+      x-implementation-status: implemented
+
   /api/v1/admin/task-models:
     get:
       operationId: getAdminTaskModels
@@ -5424,6 +5504,47 @@ components:
           type: string
           format: date-time
           pattern: Z$
+      additionalProperties: false
+
+    AdminSettingUpdateInput:
+      type: object
+      properties:
+        value:
+          type: number
+          description: Numeric value validated according to the setting key.
+      required:
+        - value
+      additionalProperties: false
+
+    AdminSettingView:
+      type: object
+      properties:
+        key:
+          type: string
+          enum:
+            - max_input_tokens_soft_cap
+            - explicit_ref_cap_ratio
+            - embedding_worker_tpm_limit
+        value:
+          type: number
+        description:
+          type: string
+        updatedByUserId:
+          anyOf:
+            - type: string
+              format: uuid
+            - type: "null"
+        updatedAt:
+          anyOf:
+            - type: string
+              format: date-time
+            - type: "null"
+      required:
+        - key
+        - value
+        - description
+        - updatedByUserId
+        - updatedAt
       additionalProperties: false
 
     AdminTaskModelUpdateInput:
