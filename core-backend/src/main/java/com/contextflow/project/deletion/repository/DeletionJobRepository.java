@@ -57,12 +57,31 @@ public class DeletionJobRepository {
             UUID stageId,
             ObjectNode payload,
             byte[] fingerprint) {
+        return insertCondensationJobWithStatus(
+                jobId, projectId, userId, stageId, "PENDING", null, payload, fingerprint);
+    }
+
+    public UUID insertCondensationJobWithStatus(
+            UUID jobId,
+            UUID projectId,
+            UUID userId,
+            UUID stageId,
+            String status,
+            String errorCode,
+            ObjectNode payload,
+            byte[] fingerprint) {
         jdbc.update(
                 """
                 INSERT INTO contextflow.ai_jobs (
                     id, project_id, initiated_by_user_id, correlation_id, job_type,
-                    target_scope_type, target_scope_id, status, result_payload, source_fingerprint
-                ) VALUES (?, ?, ?, ?, ?, 'MAIN_STAGE', ?, 'PENDING', CAST(? AS jsonb), ?)
+                    target_scope_type, target_scope_id, status, error_code,
+                    result_payload, source_fingerprint,
+                    finished_at
+                ) VALUES (
+                    ?, ?, ?, ?, ?, 'MAIN_STAGE', ?, ?, ?,
+                    CAST(? AS jsonb), ?,
+                    CASE WHEN ? IN ('COMPLETED','FAILED','CANCELLED') THEN now() ELSE NULL END
+                )
                 """,
                 jobId,
                 projectId,
@@ -70,8 +89,11 @@ public class DeletionJobRepository {
                 UUID.randomUUID(),
                 CONDENSATION_JOB_TYPE,
                 stageId,
+                status,
+                errorCode,
                 payload.toString(),
-                fingerprint);
+                fingerprint,
+                status);
         return jobId;
     }
 

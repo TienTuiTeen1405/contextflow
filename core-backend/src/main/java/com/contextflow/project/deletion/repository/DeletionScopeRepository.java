@@ -198,6 +198,22 @@ public class DeletionScopeRepository {
                 conversationId);
     }
 
+    public Optional<MainStageRow> lockMainStageById(UUID projectId, UUID stageId) {
+        return jdbc
+                .query(
+                        """
+                        SELECT id, conversation_id, stage_order, title, status, previous_status
+                        FROM contextflow.main_stages
+                        WHERE project_id = ? AND id = ?
+                        FOR UPDATE
+                        """,
+                        this::mapStage,
+                        projectId,
+                        stageId)
+                .stream()
+                .findFirst();
+    }
+
     public Optional<MainStageRow> lockMainStage(UUID projectId, UUID conversationId, UUID stageId) {
         return jdbc
                 .query(
