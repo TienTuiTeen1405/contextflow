@@ -2,6 +2,7 @@ package com.contextflow.ai;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doAnswer;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -10,6 +11,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.contextflow.ai.client.AiStreamClient;
 import com.contextflow.ai.client.AiStreamClient.AiStreamListener;
+import com.contextflow.ai.client.InternalStreamInput;
 import com.contextflow.ai.client.InternalStreamOutcome;
 import com.contextflow.ai.client.InternalStreamPayloads.InternalUsagePayload;
 import com.contextflow.ai.client.InternalStreamPayloads.ProviderDispatchedPayload;
@@ -101,7 +103,7 @@ class ExplicitReferencesChatIntegrationTest {
         jdbc.update(
                 """
                 INSERT INTO contextflow.ai_credentials (
-                    id, owner_scope, user_id, credential_version, status, masked_label,
+                    id, owner_scope, owner_user_id, credential_version, status, masked_label,
                     encrypted_secret, wrapped_dek, kek_version, declared_tier, verified_at
                 ) VALUES (?, 'USER', ?, 1, 'ACTIVE', '****-user', ?, ?, ?, 'PAID', now())
                 """,
@@ -204,29 +206,33 @@ class ExplicitReferencesChatIntegrationTest {
                         subSnap);
 
         doAnswer(
-                inv -> {
-                    AiStreamListener listener = inv.getArgument(1);
-                    listener.onDispatched(
-                            ProviderDispatchedPayload.builder()
-                                    .providerCallId(UUID.randomUUID())
-                                    .apiInterface("INTERACTIONS")
-                                    .dispatchedAt(Instant.now())
-                                    .build());
-                    listener.onDelta("Verified PostgreSQL 16 architecture.");
-                    return InternalStreamOutcome.completed(
-                            "Verified PostgreSQL 16 architecture.",
-                            "resp_explicit_1",
-                            "INTERACTIONS",
-                            List.of(),
-                            InternalUsagePayload.builder()
-                                    .inputTokens(140)
-                                    .outputTokens(40)
-                                    .totalTokens(180)
-                                    .build(),
-                            Instant.now());
-                })
+                        inv -> {
+                            InternalStreamInput input = inv.getArgument(1);
+                            AiStreamListener listener = inv.getArgument(3);
+                            String reply = "Verified PostgreSQL 16 architecture.";
+                            listener.onDispatched(
+                                    new ProviderDispatchedPayload(
+                                            input.getCorrelationId(),
+                                            input.getProviderCallId(),
+                                            Instant.now(),
+                                            "prov-exp-1"));
+                            listener.onDelta(reply);
+                            return InternalStreamOutcome.builder()
+                                    .completed(true)
+                                    .dispatched(true)
+                                    .occurredAt(Instant.now())
+                                    .completedAt(Instant.now())
+                                    .providerRequestId("prov-exp-1")
+                                    .assistantText(reply)
+                                    .nativeOutputSteps(
+                                            List.of(Map.of("role", "model", "text", reply)))
+                                    .finishReason("STOP")
+                                    .usageStatus("AVAILABLE")
+                                    .usage(new InternalUsagePayload(140L, 40L, 180L, 0L, 0L))
+                                    .build();
+                        })
                 .when(aiStreamClient)
-                .stream(any(), any());
+                .streamChat(any(), any(), anyString(), any());
 
         var chatAccepted =
                 mvc.perform(
@@ -286,7 +292,7 @@ class ExplicitReferencesChatIntegrationTest {
         assertThat(chatWorker.processSpecificAccepted(requestId)).isTrue();
 
         var statusRes =
-                mvc.perform(get("/api/v1/ai/chat-requests/{requestId}", requestId))
+                mvc.perform(get("/api/v1/ai/requests/{requestId}", requestId))
                         .andExpect(status().isOk())
                         .andExpect(jsonPath("$.status").value("COMPLETED"))
                         .andReturn();

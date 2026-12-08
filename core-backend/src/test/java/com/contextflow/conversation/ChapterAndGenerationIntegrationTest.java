@@ -204,20 +204,26 @@ class ChapterAndGenerationIntegrationTest {
         var outlineAfterSplit =
                 mvc.perform(get(workspaceBase + "/outline"))
                         .andExpect(status().isOk())
-                        .andExpect(jsonPath("$.stages[0].chapters.length()").value(2))
+                        .andExpect(jsonPath("$.chapters.length()").value(2))
                         .andReturn();
         JsonNode chaptersArr =
                 json.readTree(outlineAfterSplit.getResponse().getContentAsByteArray())
-                        .path("stages")
-                        .get(0)
                         .path("chapters");
-        assertThat(chaptersArr.get(0).path("startSequenceNo").asLong()).isEqualTo(1L);
-        assertThat(chaptersArr.get(0).path("endSequenceNo").asLong()).isEqualTo(2L);
-        assertThat(chaptersArr.get(1).path("startSequenceNo").asLong()).isEqualTo(3L);
-        assertThat(chaptersArr.get(1).path("endSequenceNo").asLong()).isEqualTo(4L);
-
         UUID chapterBId = UUID.fromString(chaptersArr.get(1).required("id").asText());
-        long revA = chaptersArr.get(0).required("sourceRevision").asLong();
+
+        var chapterARow =
+                jdbc.queryForMap(
+                        "SELECT start_sequence_no, end_sequence_no, source_revision FROM contextflow.chapters WHERE id = ?",
+                        chapterAId);
+        var chapterBRow =
+                jdbc.queryForMap(
+                        "SELECT start_sequence_no, end_sequence_no FROM contextflow.chapters WHERE id = ?",
+                        chapterBId);
+        assertThat(((Number) chapterARow.get("start_sequence_no")).longValue()).isEqualTo(1L);
+        assertThat(((Number) chapterARow.get("end_sequence_no")).longValue()).isEqualTo(2L);
+        assertThat(((Number) chapterBRow.get("start_sequence_no")).longValue()).isEqualTo(3L);
+        assertThat(((Number) chapterBRow.get("end_sequence_no")).longValue()).isEqualTo(4L);
+        long revA = ((Number) chapterARow.get("source_revision")).longValue();
 
         mvc.perform(
                         patch(chaptersBase + "/" + chapterAId)
@@ -233,9 +239,13 @@ class ChapterAndGenerationIntegrationTest {
 
         mvc.perform(get(workspaceBase + "/outline"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.stages[0].chapters.length()").value(1))
-                .andExpect(jsonPath("$.stages[0].chapters[0].startSequenceNo").value(1))
-                .andExpect(jsonPath("$.stages[0].chapters[0].endSequenceNo").value(4));
+                .andExpect(jsonPath("$.chapters.length()").value(1));
+        var mergedRow =
+                jdbc.queryForMap(
+                        "SELECT start_sequence_no, end_sequence_no FROM contextflow.chapters WHERE id = ?",
+                        chapterAId);
+        assertThat(((Number) mergedRow.get("start_sequence_no")).longValue()).isEqualTo(1L);
+        assertThat(((Number) mergedRow.get("end_sequence_no")).longValue()).isEqualTo(4L);
     }
 
     @Test
@@ -376,8 +386,7 @@ class ChapterAndGenerationIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.approvalStatus").value("USER_EDITED"))
                 .andExpect(
-                        jsonPath("$.summaryText")
-                                .value("Approved executive summary of core decisions."));
+                        jsonPath("$.text").value("Approved executive summary of core decisions."));
 
         String dbStatus =
                 jdbc.queryForObject(
@@ -388,6 +397,20 @@ class ChapterAndGenerationIntegrationTest {
 
         mvc.perform(get("/api/v1/projects/" + projectId + "/context-box"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.items[?(@.sourceId=='" + summaryId + "')]").isNotEmpty());
+                .andExpect(
+                        jsonPath(
+                                        "$.items[?(@.targetId=='"
+                                                + chapterId
+                                                + "' && @.targetKind=='CHAPTER')]")
+                                .isNotEmpty())
+                .andExpect(
+                        jsonPath(
+                                        "$.items[?(@.targetId=='"
+                                                + chapterId
+                                                + "' && @.targetKind=='CHAPTER')].summarySnippet")
+                                .value(
+                                        org.hamcrest.Matchers.hasItem(
+                                                org.hamcrest.Matchers.containsString(
+                                                        "Approved executive summary of core decisions."))));
     }
 }

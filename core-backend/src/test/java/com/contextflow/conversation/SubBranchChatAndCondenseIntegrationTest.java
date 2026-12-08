@@ -14,6 +14,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.contextflow.ai.client.AiStreamClient;
 import com.contextflow.ai.client.AiStreamClient.AiStreamListener;
 import com.contextflow.ai.client.GenerateAiClient;
+import com.contextflow.ai.client.InternalStreamInput;
 import com.contextflow.ai.client.InternalStreamOutcome;
 import com.contextflow.ai.client.InternalStreamPayloads.InternalUsagePayload;
 import com.contextflow.ai.client.InternalStreamPayloads.ProviderDispatchedPayload;
@@ -123,7 +124,7 @@ class SubBranchChatAndCondenseIntegrationTest {
         jdbc.update(
                 """
                 INSERT INTO contextflow.ai_credentials (
-                    id, owner_scope, user_id, credential_version, status, masked_label,
+                    id, owner_scope, owner_user_id, credential_version, status, masked_label,
                     encrypted_secret, wrapped_dek, kek_version, declared_tier, verified_at
                 ) VALUES (?, 'USER', ?, 1, 'ACTIVE', '****-user', ?, ?, ?, 'PAID', now())
                 """,
@@ -176,29 +177,33 @@ class SubBranchChatAndCondenseIntegrationTest {
                                 .asText());
 
         doAnswer(
-                inv -> {
-                    AiStreamListener listener = inv.getArgument(1);
-                    listener.onDispatched(
-                            ProviderDispatchedPayload.builder()
-                                    .providerCallId(UUID.randomUUID())
-                                    .apiInterface("INTERACTIONS")
-                                    .dispatchedAt(Instant.now())
-                                    .build());
-                    listener.onDelta("Exploring Redis cache tradeoff.");
-                    return InternalStreamOutcome.completed(
-                            "Exploring Redis cache tradeoff.",
-                            "resp_sb_1",
-                            "INTERACTIONS",
-                            List.of(),
-                            InternalUsagePayload.builder()
-                                    .inputTokens(120)
-                                    .outputTokens(45)
-                                    .totalTokens(165)
-                                    .build(),
-                            Instant.now());
-                })
+                        inv -> {
+                            InternalStreamInput input = inv.getArgument(1);
+                            AiStreamListener listener = inv.getArgument(3);
+                            String reply = "Exploring Redis cache tradeoff.";
+                            listener.onDispatched(
+                                    new ProviderDispatchedPayload(
+                                            input.getCorrelationId(),
+                                            input.getProviderCallId(),
+                                            Instant.now(),
+                                            "prov-sb-1"));
+                            listener.onDelta(reply);
+                            return InternalStreamOutcome.builder()
+                                    .completed(true)
+                                    .dispatched(true)
+                                    .occurredAt(Instant.now())
+                                    .completedAt(Instant.now())
+                                    .providerRequestId("prov-sb-1")
+                                    .assistantText(reply)
+                                    .nativeOutputSteps(
+                                            List.of(Map.of("role", "model", "text", reply)))
+                                    .finishReason("STOP")
+                                    .usageStatus("AVAILABLE")
+                                    .usage(new InternalUsagePayload(120L, 45L, 165L, 0L, 0L))
+                                    .build();
+                        })
                 .when(aiStreamClient)
-                .stream(any(), any());
+                .streamChat(any(), any(), anyString(), any());
 
         var chatAccepted =
                 mvc.perform(
@@ -234,7 +239,7 @@ class SubBranchChatAndCondenseIntegrationTest {
         assertThat(chatWorker.processSpecificAccepted(requestId)).isTrue();
 
         var statusRes =
-                mvc.perform(get("/api/v1/ai/chat-requests/{requestId}", requestId))
+                mvc.perform(get("/api/v1/ai/requests/{requestId}", requestId))
                         .andExpect(status().isOk())
                         .andExpect(jsonPath("$.status").value("COMPLETED"))
                         .andExpect(jsonPath("$.turnId").isNotEmpty())
