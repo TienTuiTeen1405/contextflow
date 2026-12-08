@@ -36,6 +36,7 @@ import {
   Textarea,
 } from "@/components/ui";
 import { getApiErrorMessage } from "@/lib/api/client";
+import { useIntelligenceTemplates } from "@/lib/api/use-intelligence-templates";
 import { ROUTES } from "@/lib/routes";
 import { useCurrentUser } from "@/modules/account";
 import type { ProjectView, ProjectWritableStatus } from "../api/project.api";
@@ -50,18 +51,22 @@ type StatusFilter = "ALL" | ProjectWritableStatus;
 function ProjectFormDialog({
   open,
   onOpenChange,
+  userId,
   editingProject,
   isSubmitting,
   onSubmit,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  userId: string;
   editingProject: ProjectView | null;
   isSubmitting: boolean;
   onSubmit: (values: {
     name: string;
     description: string | null;
     status: ProjectWritableStatus;
+    ruleTemplateIds: string[];
+    skillTemplateIds: string[];
   }) => void;
 }) {
   const [name, setName] = useState(editingProject?.name ?? "");
@@ -71,6 +76,21 @@ function ProjectFormDialog({
   const [status, setStatus] = useState<ProjectWritableStatus>(
     editingProject?.status === "ARCHIVED" ? "ARCHIVED" : "ACTIVE",
   );
+  const [selectedRuleIds, setSelectedRuleIds] = useState<string[]>([]);
+  const [selectedSkillIds, setSelectedSkillIds] = useState<string[]>([]);
+
+  const { data: templates } = useIntelligenceTemplates(
+    open && !editingProject && userId ? userId : undefined,
+  );
+  const ruleTemplates = (templates ?? []).filter(
+    (item) => item.templateType === "PROJECT_RULE",
+  );
+  const skillTemplates = (templates ?? []).filter(
+    (item) => item.templateType === "PROJECT_SKILL",
+  );
+
+  const toggleId = (list: string[], id: string): string[] =>
+    list.includes(id) ? list.filter((item) => item !== id) : [...list, id];
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
@@ -80,6 +100,8 @@ function ProjectFormDialog({
       name: trimmedName,
       description: description.trim() || null,
       status,
+      ruleTemplateIds: selectedRuleIds,
+      skillTemplateIds: selectedSkillIds,
     });
   };
 
@@ -128,9 +150,105 @@ function ProjectFormDialog({
               </Select>
             </label>
           ) : null}
+          {!editingProject &&
+          (ruleTemplates.length > 0 || skillTemplates.length > 0) ? (
+            <div className="space-y-3 rounded-xl border border-border bg-muted/20 p-3">
+              <p className="text-xs font-medium text-muted-foreground">
+                Áp dụng mẫu từ thư viện (Copy-on-Create — bản sao độc lập với
+                mẫu quản trị)
+              </p>
+
+              {ruleTemplates.length > 0 ? (
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between text-xs font-medium">
+                    <span>Mẫu Project Rule</span>
+                    <Badge variant="outline">
+                      Đã chọn {selectedRuleIds.length}
+                    </Badge>
+                  </div>
+                  <div className="max-h-32 space-y-1.5 overflow-y-auto pr-1">
+                    {ruleTemplates.map((tpl) => {
+                      const checked = selectedRuleIds.includes(tpl.id);
+                      return (
+                        <label
+                          key={tpl.id}
+                          className="flex cursor-pointer items-center justify-between gap-2 rounded-lg border border-border bg-surface px-2.5 py-1.5 text-xs hover:bg-muted/40"
+                        >
+                          <span className="flex min-w-0 items-center gap-2">
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={() =>
+                                setSelectedRuleIds((prev) =>
+                                  toggleId(prev, tpl.id),
+                                )
+                              }
+                            />
+                            <span className="truncate font-medium">
+                              {tpl.name}
+                            </span>
+                          </span>
+                          {tpl.defaultEnforcementLevel ? (
+                            <Badge
+                              variant={
+                                tpl.defaultEnforcementLevel === "MANDATORY"
+                                  ? "destructive"
+                                  : "secondary"
+                              }
+                            >
+                              {tpl.defaultEnforcementLevel}
+                            </Badge>
+                          ) : null}
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+              ) : null}
+
+              {skillTemplates.length > 0 ? (
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between text-xs font-medium">
+                    <span>Mẫu Project Skill</span>
+                    <Badge variant="outline">
+                      Đã chọn {selectedSkillIds.length}
+                    </Badge>
+                  </div>
+                  <div className="max-h-32 space-y-1.5 overflow-y-auto pr-1">
+                    {skillTemplates.map((tpl) => {
+                      const checked = selectedSkillIds.includes(tpl.id);
+                      return (
+                        <label
+                          key={tpl.id}
+                          className="flex cursor-pointer items-center justify-between gap-2 rounded-lg border border-border bg-surface px-2.5 py-1.5 text-xs hover:bg-muted/40"
+                        >
+                          <span className="flex min-w-0 items-center gap-2">
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={() =>
+                                setSelectedSkillIds((prev) =>
+                                  toggleId(prev, tpl.id),
+                                )
+                              }
+                            />
+                            <span className="truncate font-medium">
+                              {tpl.name}
+                            </span>
+                          </span>
+                          <Badge variant="success">SKILL</Badge>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+              ) : null}
+            </div>
+          ) : null}
         </DialogBody>
         <DialogFooter>
           <Button
+            type="button"
             variant="outline"
             onClick={() => onOpenChange(false)}
             disabled={isSubmitting}
@@ -152,8 +270,11 @@ function ProjectFormDialog({
 
 export function ProjectsScreen() {
   const { toast } = useToast();
-  const { data: user, isLoading: userLoading, error: userError } =
-    useCurrentUser();
+  const {
+    data: user,
+    isLoading: userLoading,
+    error: userError,
+  } = useCurrentUser();
   const userId = user?.id ?? "";
 
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("ALL");
@@ -326,6 +447,7 @@ export function ProjectsScreen() {
         key={`${editingProject?.id ?? "new"}-${String(dialogOpen)}`}
         open={dialogOpen}
         onOpenChange={setDialogOpen}
+        userId={userId}
         editingProject={editingProject}
         isSubmitting={createProject.isPending || patchProject.isPending}
         onSubmit={(values) => {
@@ -358,8 +480,8 @@ export function ProjectsScreen() {
               {
                 name: values.name,
                 description: values.description,
-                ruleTemplateIds: [],
-                skillTemplateIds: [],
+                ruleTemplateIds: values.ruleTemplateIds,
+                skillTemplateIds: values.skillTemplateIds,
               },
               {
                 onSuccess: () => {

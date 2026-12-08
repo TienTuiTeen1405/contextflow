@@ -215,6 +215,166 @@ class ProjectCrudIntegrationTest {
                 .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"));
     }
 
+    @Test
+    void copyOnCreateAndPatchFromTemplatesPreserveIndependence() throws Exception {
+        UUID personaId = UUID.randomUUID();
+        UUID ruleId = UUID.randomUUID();
+        UUID skillId = UUID.randomUUID();
+        insertTemplate(
+                personaId, "PERSONA", "Architect", "Design persona", "Think in tradeoffs.", null);
+        insertTemplate(
+                ruleId,
+                "PROJECT_RULE",
+                "Mask Secrets",
+                null,
+                "Never emit raw secrets.",
+                "MANDATORY");
+        insertTemplate(
+                skillId,
+                "PROJECT_SKILL",
+                "SQL Audit",
+                "Checks parameterization",
+                "Verify every SQL query uses bind params.",
+                null);
+        UUID createdProjectId = null;
+        try {
+            // Catalog endpoint visible to regular user and filterable by templateType
+            mvc.perform(get("/api/v1/templates"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.length()").value(3));
+            mvc.perform(get("/api/v1/templates").param("templateType", "PROJECT_RULE"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.length()").value(1))
+                    .andExpect(jsonPath("$[0].id").value(ruleId.toString()));
+
+            // Create project with deduplicated ruleTemplateIds and skillTemplateIds
+            String createBody =
+                    mvc.perform(
+                                    post(PROJECTS)
+                                            .contentType(MediaType.APPLICATION_JSON)
+                                            .content(
+                                                    """
+                                                    {
+                                                      "name": "Template Copy Project",
+                                                      "description": "Initial copy",
+                                                      "ruleTemplateIds": ["%s", "%s"],
+                                                      "skillTemplateIds": ["%s"]
+                                                    }
+                                                    """
+                                                            .formatted(ruleId, ruleId, skillId)))
+                            .andExpect(status().isCreated())
+                            .andReturn()
+                            .getResponse()
+                            .getContentAsString();
+            createdProjectId = UUID.fromString(json.readTree(createBody).get("id").asText());
+
+            mvc.perform(get(PROJECTS + "/" + createdProjectId + "/intelligence"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.rules.length()").value(1))
+                    .andExpect(jsonPath("$.rules[0].name").value("Mask Secrets"))
+                    .andExpect(jsonPath("$.rules[0].content").value("Never emit raw secrets."))
+                    .andExpect(jsonPath("$.rules[0].enforcementLevel").value("MANDATORY"))
+                    .andExpect(jsonPath("$.skills.length()").value(1))
+                    .andExpect(jsonPath("$.skills[0].name").value("SQL Audit"))
+                    .andExpect(
+                            jsonPath("$.skills[0].description").value("Checks parameterization"));
+
+            // Edit and delete source templates: existing copied project rule/skill stay unchanged
+            jdbc.update(
+                    """
+                    UPDATE contextflow.intelligence_templates
+                    SET name = 'Mutated Rule', content = 'Mutated content'
+                    WHERE id = ?
+                    """,
+                    ruleId);
+            jdbc.update(
+                    "DELETE FROM contextflow.intelligence_templates WHERE id IN (?, ?)",
+                    ruleId,
+                    skillId);
+
+            mvc.perform(get(PROJECTS + "/" + createdProjectId + "/intelligence"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.rules.length()").value(1))
+                    .andExpect(jsonPath("$.rules[0].name").value("Mask Secrets"))
+                    .andExpect(jsonPath("$.rules[0].content").value("Never emit raw secrets."))
+                    .andExpect(jsonPath("$.skills.length()").value(1))
+                    .andExpect(jsonPath("$.skills[0].name").value("SQL Audit"));
+
+            // Re-seed another skill template and apply via PATCH
+            UUID extraSkillId = UUID.randomUUID();
+            insertTemplate(
+                    extraSkillId, "PROJECT_SKILL", "Extra Skill", null, "Appended on patch.", null);
+            mvc.perform(
+                            patch(PROJECTS + "/" + createdProjectId)
+                                    .contentType(MediaType.APPLICATION_JSON)
+                                    .content(
+                                            """
+                                            {"skillTemplateIds": ["%s"]}
+                                            """
+                                                    .formatted(extraSkillId)))
+                    .andExpect(status().isOk());
+
+            mvc.perform(get(PROJECTS + "/" + createdProjectId + "/intelligence"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.skills.length()").value(2));
+
+            // Rejects unknown IDs and mismatched template types, rolling back POST cleanly
+            UUID unknownId = UUID.randomUUID();
+            for (String invalidPayload :
+                    List.of(
+                            "{\"name\":\"Fail Unknown\",\"ruleTemplateIds\":[\""
+                                    + unknownId
+                                    + "\"]}",
+                            "{\"name\":\"Fail Persona As Rule\",\"ruleTemplateIds\":[\""
+                                    + personaId
+                                    + "\"]}",
+                            "{\"name\":\"Fail Rule As Skill\",\"skillTemplateIds\":[\""
+                                    + ruleId
+                                    + "\"]}")) {
+                mvc.perform(
+                                post(PROJECTS)
+                                        .contentType(MediaType.APPLICATION_JSON)
+                                        .content(invalidPayload))
+                        .andExpect(status().isBadRequest())
+                        .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"));
+            }
+            assertEquals(
+                    0,
+                    jdbc.queryForObject(
+                            "SELECT count(*) FROM contextflow.projects WHERE name LIKE 'Fail %'",
+                            Integer.class));
+        } finally {
+            if (createdProjectId != null) {
+                jdbc.update(
+                        "UPDATE contextflow.projects SET status = 'DELETED' WHERE id = ?",
+                        createdProjectId);
+            }
+            jdbc.update("DELETE FROM contextflow.intelligence_templates");
+        }
+    }
+
+    private void insertTemplate(
+            UUID id,
+            String templateType,
+            String name,
+            String description,
+            String content,
+            String defaultEnforcementLevel) {
+        jdbc.update(
+                """
+                INSERT INTO contextflow.intelligence_templates (
+                    id, template_type, name, description, content, default_enforcement_level
+                )
+                VALUES (?, ?, ?, ?, ?, ?)
+                """,
+                id,
+                templateType,
+                name,
+                description,
+                content,
+                defaultEnforcementLevel);
+    }
+
     private UUID seedProject(UUID owner, String status) {
         UUID id = UUID.randomUUID();
         jdbc.update(

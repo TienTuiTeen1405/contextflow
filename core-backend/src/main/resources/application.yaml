@@ -49,6 +49,10 @@ contextflow:
       poll-interval-ms: ${CF_EMBEDDING_OUTBOX_POLL_INTERVAL_MS:2000}
       initial-delay-ms: ${CF_EMBEDDING_OUTBOX_INITIAL_DELAY_MS:2000}
       platform-embedding-credential: ${CF_PLATFORM_EMBEDDING_CREDENTIAL:}
+  admin:
+    kek-rotation:
+      scheduling-enabled: ${CF_KEK_ROTATION_SCHEDULING_ENABLED:true}
+      poll-delay-ms: ${CF_KEK_ROTATION_POLL_DELAY_MS:1000}
 logging:
   pattern:
     level: "%5p [correlationId=%X{correlationId}]"
