@@ -15,7 +15,8 @@ class GenerateAiClientTest {
     void configuresHttp11ForGenerateRequests() {
         var properties = new AiServiceProperties();
         properties.setBaseUrl(URI.create("http://localhost:8000"));
-        var client = new GenerateAiClient(properties, new MockEnvironment(), new ObjectMapper());
+        var client =
+                new GenerateAiClient(properties, new MockEnvironment(), new ObjectMapper(), null);
 
         try (var http = (HttpClient) ReflectionTestUtils.getField(client, "http")) {
             assertEquals(HttpClient.Version.HTTP_1_1, http.version());

@@ -118,6 +118,9 @@ public class ContextReadSnapshotLoader {
                         .orElse(ContextCompilerServiceImpl.DEFAULT_SOFT_CAP_TOKENS);
         CredentialTierSnapshotRecord tiers =
                 contextSourceRepository.findActiveCredentialTiers(userId);
+        String chatTaskType = request.getSubBranchId() == null ? "CHAT_MAIN" : "CHAT_SUB_BRANCH";
+        String activePlatformPolicy =
+                contextSourceRepository.findActivePromptTemplateBody(chatTaskType).orElse(null);
 
         return ContextReadSnapshot.builder()
                 .project(project)
@@ -131,6 +134,7 @@ public class ContextReadSnapshotLoader {
                 .approvedAncestorSummaries(approvedAncestorSummaries)
                 .softCapTokens(softCapTokens)
                 .credentialTiers(tiers)
+                .activePlatformPolicy(activePlatformPolicy)
                 .build();
     }
 

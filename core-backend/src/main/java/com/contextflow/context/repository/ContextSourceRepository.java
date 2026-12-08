@@ -561,6 +561,24 @@ public class ContextSourceRepository {
         return Optional.empty();
     }
 
+    public Optional<String> findActivePromptTemplateBody(String taskType) {
+        if (taskType == null || taskType.isBlank()) {
+            return Optional.empty();
+        }
+        List<String> rows =
+                jdbcTemplate.query(
+                        """
+                        SELECT template_body
+                        FROM contextflow.prompt_templates
+                        WHERE task_type = ?
+                          AND is_active = true
+                        LIMIT 1
+                        """,
+                        (rs, index) -> rs.getString("template_body"),
+                        taskType.trim());
+        return rows.stream().filter(body -> body != null && !body.isBlank()).findFirst();
+    }
+
     private Long findAnchorSequence(StageScopeRecord stage) {
         if (stage.getAnchorTurnId() == null) {
             return null;

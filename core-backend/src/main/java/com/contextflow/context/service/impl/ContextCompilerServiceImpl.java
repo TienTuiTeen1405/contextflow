@@ -305,7 +305,10 @@ public class ContextCompilerServiceImpl implements ContextCompilerService {
         String policy =
                 request.getPlatformPolicy() != null && !request.getPlatformPolicy().isBlank()
                         ? request.getPlatformPolicy()
-                        : DEFAULT_PLATFORM_POLICY;
+                        : snapshot.getActivePlatformPolicy() != null
+                                        && !snapshot.getActivePlatformPolicy().isBlank()
+                                ? snapshot.getActivePlatformPolicy()
+                                : DEFAULT_PLATFORM_POLICY;
 
         List<ContentBlockDto> userBlocks =
                 rewriteDeduplicatedQuoteRefs(

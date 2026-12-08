@@ -30,4 +30,5 @@ class ContextReadSnapshot {
     private final List<ChapterSummaryRecord> approvedAncestorSummaries;
     private final int softCapTokens;
     private final CredentialTierSnapshotRecord credentialTiers;
+    private final String activePlatformPolicy;
 }
