@@ -127,13 +127,17 @@ try {
 
     Write-Host "[2/5] Checking/Starting ai-service in GEMINI_INTERACTIONS mode..." -ForegroundColor Yellow
     $aiUp = $false
+    $aiHeaders = @{ Authorization = "Bearer $($coreEnv['CF_INTERNAL_SERVICE_TOKEN'])" }
     try {
         $aiHealth = Invoke-RestMethod -Method GET -Uri "$aiBase/health" -TimeoutSec 2
-        if ($aiHealth.provider_mode -ne "GEMINI_INTERACTIONS") {
-            throw "ai-service on $aiBase is already running in '$($aiHealth.provider_mode)' mode. Stop it first and re-run."
+        if ($aiHealth.status -eq "UP") {
+            $aiStatus = Invoke-RestMethod -Method GET -Uri "$aiBase/internal/v1/ai/status" -Headers $aiHeaders -TimeoutSec 2
+            if ($aiStatus.mode -ne "GEMINI_INTERACTIONS") {
+                throw "ai-service on $aiBase is already running in '$($aiStatus.mode)' mode. Stop it first and re-run."
+            }
+            $aiUp = $true
+            Write-Host "   -> ai-service already running in GEMINI_INTERACTIONS mode."
         }
-        $aiUp = $true
-        Write-Host "   -> ai-service already running in GEMINI_INTERACTIONS mode."
     } catch {
         if ($_.Exception.Message -like "*already running*") { throw }
     }
@@ -142,18 +146,31 @@ try {
         $aiErrLog = Join-Path $env:TEMP "cf-real-ai-service.err.log"
         $env:CF_PROVIDER_MODE = "GEMINI_INTERACTIONS"
         $env:CF_INTERNAL_SERVICE_TOKEN = $coreEnv["CF_INTERNAL_SERVICE_TOKEN"]
-        $aiProc = Start-Process -FilePath "uv" `
-            -ArgumentList "run", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", $aiPort `
-            -WorkingDirectory (Join-Path $RepoRoot "ai-service") `
-            -RedirectStandardOutput $aiOutLog `
-            -RedirectStandardError $aiErrLog `
-            -PassThru
+        $venvUvicorn = Join-Path $RepoRoot "ai-service\.venv\Scripts\uvicorn.exe"
+        if (Test-Path $venvUvicorn) {
+            $aiProc = Start-Process -FilePath $venvUvicorn `
+                -ArgumentList "app.main:app", "--host", "127.0.0.1", "--port", $aiPort `
+                -WorkingDirectory (Join-Path $RepoRoot "ai-service") `
+                -RedirectStandardOutput $aiOutLog `
+                -RedirectStandardError $aiErrLog `
+                -PassThru
+        } else {
+            $aiProc = Start-Process -FilePath "uv" `
+                -ArgumentList "run", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", $aiPort `
+                -WorkingDirectory (Join-Path $RepoRoot "ai-service") `
+                -RedirectStandardOutput $aiOutLog `
+                -RedirectStandardError $aiErrLog `
+                -PassThru
+        }
         $deadline = (Get-Date).AddSeconds(45)
         while ((Get-Date) -lt $deadline) {
             Start-Sleep -Milliseconds 750
             try {
                 $h = Invoke-RestMethod -Method GET -Uri "$aiBase/health" -TimeoutSec 2
-                if ($h.provider_mode -eq "GEMINI_INTERACTIONS") { $aiUp = $true; break }
+                if ($h.status -eq "UP") {
+                    $st = Invoke-RestMethod -Method GET -Uri "$aiBase/internal/v1/ai/status" -Headers $aiHeaders -TimeoutSec 2
+                    if ($st.mode -eq "GEMINI_INTERACTIONS") { $aiUp = $true; break }
+                }
             } catch {}
         }
         if (-not $aiUp) { throw "ai-service failed to become healthy. Check $aiErrLog" }
@@ -296,9 +313,9 @@ try {
     # 6. Export Project Archive
     $exportAccepted = Invoke-ApiJson -Method "POST" -Url "$coreBase/api/v1/exports" `
         -Headers @{ "Idempotency-Key" = [guid]::NewGuid().ToString() } `
-        -Body @{ scope = "PROJECT_ARCHIVE"; projectId = $projectId }
-    $exportDone = Wait-ForJobStatus -Url "$coreBase/api/v1/exports/$($exportAccepted.exportId)" -TerminalStatuses @("READY") -TimeoutSeconds 60
-    Write-Host "   [PASS] Export READY (exportId=$($exportDone.id))" -ForegroundColor Green
+        -Body @{ exportScope = "PROJECT_ARCHIVE"; exportFormat = "MARKDOWN"; projectId = $projectId }
+    $exportDone = Wait-ForJobStatus -Url "$coreBase/api/v1/exports/$($exportAccepted.id)" -TerminalStatuses @("COMPLETED") -TimeoutSeconds 60
+    Write-Host "   [PASS] Export COMPLETED (exportId=$($exportDone.id), size=$($exportDone.fileSizeBytes) bytes)" -ForegroundColor Green
 
     Write-Host "`nALL REAL GEMINI E2E SMOKE CHECKS PASSED!" -ForegroundColor Green
 } finally {
@@ -316,7 +333,7 @@ try {
         }
     }
     if (-not $KeepServicesRunning) {
-        if ($coreProc -and -not $coreProc.HasExited) { Stop-Process -Id $coreProc.Id -Force -ErrorAction SilentlyContinue }
-        if ($aiProc -and -not $aiProc.HasExited) { Stop-Process -Id $aiProc.Id -Force -ErrorAction SilentlyContinue }
+        if ($coreProc -and -not $coreProc.HasExited) { & taskkill /PID $coreProc.Id /T /F 2>$null | Out-Null }
+        if ($aiProc -and -not $aiProc.HasExited) { & taskkill /PID $aiProc.Id /T /F 2>$null | Out-Null }
     }
 }
