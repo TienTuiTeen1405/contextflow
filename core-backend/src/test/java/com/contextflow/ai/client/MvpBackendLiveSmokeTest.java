@@ -135,7 +135,7 @@ class MvpBackendLiveSmokeTest {
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(
                                         json.writeValueAsString(
-                                                Map.of("apiKey", "AIzaSy-live-smoke-user-key"))))
+                                                Map.of("apiKey", "mock-provider-credential"))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.valid").value(true));
 
@@ -146,7 +146,7 @@ class MvpBackendLiveSmokeTest {
                                         json.writeValueAsString(
                                                 Map.of(
                                                         "apiKey",
-                                                        "AIzaSy-live-smoke-user-key",
+                                                        "mock-provider-credential",
                                                         "declaredTier",
                                                         "PAID",
                                                         "disclosureVersionAcknowledged",
