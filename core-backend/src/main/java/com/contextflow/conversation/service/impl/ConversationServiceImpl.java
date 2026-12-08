@@ -5,6 +5,7 @@ import com.contextflow.ai.service.ContinuityEpochBootstrap;
 import com.contextflow.ai.service.ContinuityEpochService;
 import com.contextflow.common.api.ApiProblem;
 import com.contextflow.common.api.ErrorCode;
+import com.contextflow.context.service.ContextBoxRecorder;
 import com.contextflow.conversation.config.ConversationProperties;
 import com.contextflow.conversation.dto.BranchCreateRequest;
 import com.contextflow.conversation.dto.BranchTurnsResponse;
@@ -93,6 +94,7 @@ public class ConversationServiceImpl implements ConversationService {
     private final ChapterRepository chapterRepository;
     private final ChapterMapper chapterMapper;
     private final ConversationProperties conversationProperties;
+    private final ContextBoxRecorder contextBoxRecorder;
 
     private final ConversationMapper conversationMapper;
     private final TurnMapper turnMapper;
@@ -164,6 +166,12 @@ public class ConversationServiceImpl implements ConversationService {
         // flushed above so its foreign keys resolve. Any failure rolls back all three rows.
         continuityEpochBootstrap.initializeForMainStage(
                 projectId, conversation.getId(), mainStage.getId());
+        contextBoxRecorder.recordNavigationTarget(
+                projectId,
+                conversation.getId(),
+                "MAIN_STAGE",
+                mainStage.getId(),
+                conversation.getTitle() + " — " + mainStage.getTitle());
         return conversationMapper.toResponse(conversation, mainStage.getId());
     }
 
@@ -367,6 +375,8 @@ public class ConversationServiceImpl implements ConversationService {
                                 .createdAt(now())
                                 .build());
         continuityEpochBootstrap.initializeForMainStage(projectId, conversationId, next.getId());
+        contextBoxRecorder.recordNavigationTarget(
+                projectId, conversationId, "MAIN_STAGE", next.getId(), next.getTitle());
         return conversationMapper.toStageOutlineItem(next);
     }
 
@@ -390,6 +400,8 @@ public class ConversationServiceImpl implements ConversationService {
                                 .createdAt(now())
                                 .build());
         epochs.ensureActiveEpoch(projectId, conversationId, stageId, branch.getId());
+        contextBoxRecorder.recordNavigationTarget(
+                projectId, conversationId, "SUB_BRANCH", branch.getId(), branch.getTitle());
         return conversationMapper.toView(branch);
     }
 
@@ -407,7 +419,11 @@ public class ConversationServiceImpl implements ConversationService {
                         && request.getTitle() == null)) throw ConversationScope.locked();
         if (request.getStatus() == ConversationStatusFilter.ARCHIVED)
             chatMutationGuard.requireRouteIdle(projectId, branch.getMainStageId(), branchId);
-        if (request.getTitle() != null) branch.setTitle(request.getTitle());
+        if (request.getTitle() != null) {
+            branch.setTitle(request.getTitle());
+            contextBoxRecorder.recordNavigationTarget(
+                    projectId, conversationId, "SUB_BRANCH", branch.getId(), branch.getTitle());
+        }
         if (request.getStatus() != null)
             branch.setStatus(request.getStatus().toConversationStatus());
         return conversationMapper.toView(branch);
