@@ -47,7 +47,8 @@ import org.testcontainers.utility.DockerImageName;
 @RequiredArgsConstructor
 class ProjectDeletionIntegrationTest {
     private static final UUID DEMO_USER = LocalDemoIdentity.USER_ID;
-    private static final Path STORAGE = Path.of("target", "deletion-export-test-files").toAbsolutePath();
+    private static final Path STORAGE =
+            Path.of("target", "deletion-export-test-files").toAbsolutePath();
 
     @Container
     static final PostgreSQLContainer<?> POSTGRES =
@@ -165,8 +166,9 @@ class ProjectDeletionIntegrationTest {
     }
 
     @Test
-    void deleteTransitionsToDeletingCancelsOpenChatReplaysIdempotentlyAndCleansUpPreservingUserCounters()
-            throws Exception {
+    void
+            deleteTransitionsToDeletingCancelsOpenChatReplaysIdempotentlyAndCleansUpPreservingUserCounters()
+                    throws Exception {
         UUID convId = Pg16TestFixtures.insertConversation(jdbc, projectId, "Design");
         UUID stageId = Pg16TestFixtures.insertMainStage(jdbc, projectId, convId, 1, "Stage 1");
         UUID epochId = insertActiveEpoch(projectId, convId, stageId);

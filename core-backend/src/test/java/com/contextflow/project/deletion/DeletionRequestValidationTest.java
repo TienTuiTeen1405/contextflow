@@ -149,7 +149,8 @@ class DeletionRequestValidationTest {
                 .thenReturn(session);
         when(deletionSessionService.getSession(projectId, sessionId)).thenReturn(session);
         when(deletionSessionService.retryStage(projectId, sessionId, stageId)).thenReturn(session);
-        when(deletionSessionService.confirmKnowledge(eq(projectId), eq(sessionId), eq(stageId), any()))
+        when(deletionSessionService.confirmKnowledge(
+                        eq(projectId), eq(sessionId), eq(stageId), any()))
                 .thenReturn(session);
         when(deletionSessionService.skipStage(eq(projectId), eq(sessionId), eq(stageId), any()))
                 .thenReturn(session);
