@@ -219,10 +219,154 @@ export interface paths {
     get: operations["getProject"];
     put?: never;
     post?: never;
-    delete?: never;
+    delete: operations["deleteProject"];
     options?: never;
     head?: never;
     patch: operations["patchProject"];
+    trace?: never;
+  };
+  "/api/v1/projects/{projectId}/deletion-preview": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["getProjectDeletionPreview"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/projects/{projectId}/conversations/{conversationId}/stages/{stageId}/deletion-sessions": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations["startMainStageDeletionSession"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/projects/{projectId}/conversations/{conversationId}/deletion-sessions": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations["startConversationDeletionSession"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/projects/{projectId}/deletion-sessions/{sessionId}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["getDeletionSession"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/projects/{projectId}/deletion-sessions/{sessionId}/stages/{stageId}/retry": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations["retryDeletionStageCondensation"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/projects/{projectId}/deletion-sessions/{sessionId}/stages/{stageId}/confirm-knowledge": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations["confirmDeletionStageKnowledge"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/projects/{projectId}/deletion-sessions/{sessionId}/stages/{stageId}/skip": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations["skipDeletionStage"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/projects/{projectId}/deletion-sessions/{sessionId}/cancel": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations["cancelDeletionSession"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/projects/{projectId}/deletion-sessions/{sessionId}/execute": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations["executeDeletionSession"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
     trace?: never;
   };
   "/api/v1/projects/{projectId}/intelligence": {
@@ -2370,6 +2514,101 @@ export interface components {
       role?: components["schemas"]["UserRole"];
       status?: components["schemas"]["UserStatus"];
     };
+    /** @enum {string} */
+    DeletionTargetType: "MAIN_STAGE" | "CONVERSATION" | "PROJECT";
+    /** @enum {string} */
+    DeletionSessionStatus:
+      | "PREPARING"
+      | "READY_FOR_CONFIRM"
+      | "EXECUTING"
+      | "COMPLETED"
+      | "ABORTED"
+      | "CANCELLED";
+    /** @enum {string} */
+    DeletionStageStatus:
+      | "PENDING"
+      | "PROCESSING"
+      | "REVIEW_REQUIRED"
+      | "SAVED"
+      | "FAILED"
+      | "SKIPPED";
+    ProjectDeletionPreviewResponse: {
+      /** Format: uuid */
+      projectId: string;
+      projectName: string;
+      /** Format: int64 */
+      conversationCount: number;
+      /** Format: int64 */
+      mainStageCount: number;
+      /** Format: int64 */
+      subBranchCount: number;
+      /** Format: int64 */
+      turnCount: number;
+      /** Format: int64 */
+      activeKnowledgeItemCount: number;
+      /** Format: int64 */
+      sotDecisionCount: number;
+      /** Format: int64 */
+      exportJobCount: number;
+    };
+    ProjectDeletionRequest: {
+      confirmProjectName: string;
+    };
+    DeletionAcceptedResponse: {
+      /** Format: uuid */
+      deletionSessionId: string;
+      /** Format: uuid */
+      jobId: string;
+      /** Format: uuid */
+      projectId: string;
+      status: string;
+    };
+    DeletionDraftUnit: {
+      title: string;
+      content: string;
+    };
+    DeletionStageItemResponse: {
+      /** Format: uuid */
+      stageId: string;
+      stageTitle: string;
+      /** Format: int32 */
+      stageOrder: number;
+      stageStatus: components["schemas"]["DeletionStageStatus"];
+      /** Format: uuid */
+      condensationJobId: string | null;
+      errorCode: string | null;
+      skipWarningAcknowledged: boolean;
+      draftUnits: components["schemas"]["DeletionDraftUnit"][];
+      savedKnowledgeItemIds: string[];
+    };
+    DeletionSessionResponse: {
+      /** Format: uuid */
+      sessionId: string;
+      /** Format: uuid */
+      projectId: string;
+      targetType: components["schemas"]["DeletionTargetType"];
+      /** Format: uuid */
+      targetId: string;
+      status: components["schemas"]["DeletionSessionStatus"];
+      canExecute: boolean;
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: date-time */
+      updatedAt: string;
+      /** Format: date-time */
+      finishedAt: string | null;
+      stages: components["schemas"]["DeletionStageItemResponse"][];
+    };
+    DeletionKnowledgeUnitInput: {
+      title: string;
+      content: string;
+    };
+    ConfirmDeletionKnowledgeRequest: {
+      items: components["schemas"]["DeletionKnowledgeUnitInput"][];
+    };
+    DeletionSkipRequest: {
+      skipWarningAcknowledged: boolean;
+    };
   };
   responses: {
     /** @description Normalized workspace error */
@@ -3989,6 +4228,39 @@ export interface operations {
       };
     };
   };
+  deleteProject: {
+    parameters: {
+      query?: never;
+      header: {
+        "Idempotency-Key": components["parameters"]["idempotencyKey"];
+      };
+      path: {
+        projectId: components["parameters"]["projectId"];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ProjectDeletionRequest"];
+      };
+    };
+    responses: {
+      /** @description Project deletion accepted and cleanup job queued */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["DeletionAcceptedResponse"];
+        };
+      };
+      400: components["responses"]["WorkspaceError"];
+      401: components["responses"]["WorkspaceError"];
+      403: components["responses"]["WorkspaceError"];
+      404: components["responses"]["WorkspaceError"];
+      409: components["responses"]["WorkspaceError"];
+    };
+  };
   patchProject: {
     parameters: {
       query?: never;
@@ -4076,6 +4348,269 @@ export interface operations {
           "application/json": components["schemas"]["ErrorEnvelope"];
         };
       };
+    };
+  };
+  getProjectDeletionPreview: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        projectId: components["parameters"]["projectId"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Preview of resources affected by project deletion */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ProjectDeletionPreviewResponse"];
+        };
+      };
+      401: components["responses"]["WorkspaceError"];
+      403: components["responses"]["WorkspaceError"];
+      404: components["responses"]["WorkspaceError"];
+      409: components["responses"]["WorkspaceError"];
+    };
+  };
+  startMainStageDeletionSession: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        projectId: components["parameters"]["projectId"];
+        conversationId: components["parameters"]["conversationId"];
+        stageId: components["parameters"]["stageId"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Main stage deletion session created */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["DeletionSessionResponse"];
+        };
+      };
+      401: components["responses"]["WorkspaceError"];
+      403: components["responses"]["WorkspaceError"];
+      404: components["responses"]["WorkspaceError"];
+      409: components["responses"]["WorkspaceError"];
+      422: components["responses"]["WorkspaceError"];
+    };
+  };
+  startConversationDeletionSession: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        projectId: components["parameters"]["projectId"];
+        conversationId: components["parameters"]["conversationId"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Conversation deletion session created */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["DeletionSessionResponse"];
+        };
+      };
+      401: components["responses"]["WorkspaceError"];
+      403: components["responses"]["WorkspaceError"];
+      404: components["responses"]["WorkspaceError"];
+      409: components["responses"]["WorkspaceError"];
+      422: components["responses"]["WorkspaceError"];
+    };
+  };
+  getDeletionSession: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        projectId: components["parameters"]["projectId"];
+        sessionId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Deletion session status and stage drafts */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["DeletionSessionResponse"];
+        };
+      };
+      401: components["responses"]["WorkspaceError"];
+      403: components["responses"]["WorkspaceError"];
+      404: components["responses"]["WorkspaceError"];
+      409: components["responses"]["WorkspaceError"];
+    };
+  };
+  retryDeletionStageCondensation: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        projectId: components["parameters"]["projectId"];
+        sessionId: string;
+        stageId: components["parameters"]["stageId"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Stage condensation re-queued */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["DeletionSessionResponse"];
+        };
+      };
+      401: components["responses"]["WorkspaceError"];
+      403: components["responses"]["WorkspaceError"];
+      404: components["responses"]["WorkspaceError"];
+      409: components["responses"]["WorkspaceError"];
+      422: components["responses"]["WorkspaceError"];
+      503: components["responses"]["WorkspaceError"];
+    };
+  };
+  confirmDeletionStageKnowledge: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        projectId: components["parameters"]["projectId"];
+        sessionId: string;
+        stageId: components["parameters"]["stageId"];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ConfirmDeletionKnowledgeRequest"];
+      };
+    };
+    responses: {
+      /** @description Condensed knowledge saved and stage marked SAVED */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["DeletionSessionResponse"];
+        };
+      };
+      400: components["responses"]["WorkspaceError"];
+      401: components["responses"]["WorkspaceError"];
+      403: components["responses"]["WorkspaceError"];
+      404: components["responses"]["WorkspaceError"];
+      409: components["responses"]["WorkspaceError"];
+    };
+  };
+  skipDeletionStage: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        projectId: components["parameters"]["projectId"];
+        sessionId: string;
+        stageId: components["parameters"]["stageId"];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["DeletionSkipRequest"];
+      };
+    };
+    responses: {
+      /** @description Stage marked SKIPPED with user acknowledgement */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["DeletionSessionResponse"];
+        };
+      };
+      400: components["responses"]["WorkspaceError"];
+      401: components["responses"]["WorkspaceError"];
+      403: components["responses"]["WorkspaceError"];
+      404: components["responses"]["WorkspaceError"];
+      409: components["responses"]["WorkspaceError"];
+    };
+  };
+  cancelDeletionSession: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        projectId: components["parameters"]["projectId"];
+        sessionId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Deletion session cancelled and scope statuses restored */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["DeletionSessionResponse"];
+        };
+      };
+      401: components["responses"]["WorkspaceError"];
+      403: components["responses"]["WorkspaceError"];
+      404: components["responses"]["WorkspaceError"];
+      409: components["responses"]["WorkspaceError"];
+    };
+  };
+  executeDeletionSession: {
+    parameters: {
+      query?: never;
+      header: {
+        "Idempotency-Key": components["parameters"]["idempotencyKey"];
+      };
+      path: {
+        projectId: components["parameters"]["projectId"];
+        sessionId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Deletion executed atomically with soft-deleted source KB and tombstones */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["DeletionSessionResponse"];
+        };
+      };
+      400: components["responses"]["WorkspaceError"];
+      401: components["responses"]["WorkspaceError"];
+      403: components["responses"]["WorkspaceError"];
+      404: components["responses"]["WorkspaceError"];
+      409: components["responses"]["WorkspaceError"];
     };
   };
   getProjectIntelligence: {

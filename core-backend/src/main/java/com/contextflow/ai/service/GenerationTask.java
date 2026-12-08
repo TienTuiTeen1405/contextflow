@@ -1,6 +1,7 @@
 package com.contextflow.ai.service;
 
 public enum GenerationTask {
+    MAIN_STAGE_CONDENSATION,
     SUB_BRANCH_CHERRY_PICK_CONDENSE,
     SUB_BRANCH_CONDENSE_ALL,
     CHAPTER_TOPIC_DETECTION,
@@ -11,7 +12,9 @@ public enum GenerationTask {
     }
 
     public String scope() {
-        if (isCondense()) return "SUB_BRANCH";
-        return this == CHAPTER_TOPIC_DETECTION ? "MAIN_STAGE" : "CHAPTER";
+        if (this == SUB_BRANCH_CHERRY_PICK_CONDENSE || this == SUB_BRANCH_CONDENSE_ALL) {
+            return "SUB_BRANCH";
+        }
+        return this == CHAPTER_SUMMARY_GENERATION ? "CHAPTER" : "MAIN_STAGE";
     }
 }
