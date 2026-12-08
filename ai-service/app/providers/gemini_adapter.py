@@ -567,7 +567,8 @@ class GeminiInteractionsAdapter:
                     "PERMANENT_INPUT_ERROR",
                 }
                 logger.warning(
-                    "Gemini generate failed stage=create dispatched=%s category=%s code=%s exc_type=%s",
+                    "Gemini generate failed stage=create dispatched=%s category=%s "
+                    "code=%s exc_type=%s",
                     dispatched,
                     mapped.error_category,
                     mapped.error_code,
@@ -695,7 +696,8 @@ class GeminiInteractionsAdapter:
                     "PERMANENT_INPUT_ERROR",
                 }
                 logger.warning(
-                    "Gemini generate failed stage=create dispatched=%s category=%s code=%s exc_type=%s",
+                    "Gemini generate failed stage=create dispatched=%s category=%s "
+                    "code=%s exc_type=%s",
                     dispatched,
                     mapped.error_category,
                     mapped.error_code,
