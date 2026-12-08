@@ -3,6 +3,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { queryKeys } from "@/lib/api/query-keys";
 import {
+  activateAdminPromptTemplate,
+  createAdminPromptTemplate,
   createAdminTemplate,
   deleteAdminTemplate,
   deletePlatformCredential,
@@ -11,6 +13,7 @@ import {
   getKekRotationJob,
   getPlatformCredential,
   listAdminJobs,
+  listAdminPromptTemplates,
   listAdminTemplates,
   listAdminUsers,
   listEmbeddingOutbox,
@@ -31,6 +34,7 @@ import {
   type AdminPlatformCredentialUpsertInput,
   type AdminPlatformCredentialVerifyInput,
   type AdminPlatformSettingUpdateInput,
+  type AdminPromptTemplateCreateInput,
   type AdminQuotaFilter,
   type AdminQuotaLimitUpsertInput,
   type AdminSettingKey,
@@ -41,6 +45,7 @@ import {
   type AdminUserPatchInput,
   type AdminUsersFilter,
   type IntelligenceTemplateType,
+  type PromptTaskType,
 } from "../api/admin.api";
 
 export function useAdminUsers(
@@ -322,6 +327,42 @@ export function useDeleteAdminTemplate(userId: string) {
       });
       void queryClient.invalidateQueries({
         queryKey: ["user", userId, "templates"],
+      });
+    },
+  });
+}
+
+export function useAdminPromptTemplates(
+  userId: string | undefined,
+  taskType?: PromptTaskType,
+) {
+  return useQuery({
+    queryKey: queryKeys.adminPromptTemplates(userId ?? "", taskType),
+    queryFn: () => listAdminPromptTemplates(taskType),
+    enabled: Boolean(userId),
+  });
+}
+
+export function useCreateAdminPromptTemplate(userId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: AdminPromptTemplateCreateInput) =>
+      createAdminPromptTemplate(input),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({
+        queryKey: ["user", userId, "admin", "prompt-templates"],
+      });
+    },
+  });
+}
+
+export function useActivateAdminPromptTemplate(userId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => activateAdminPromptTemplate(id),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({
+        queryKey: ["user", userId, "admin", "prompt-templates"],
       });
     },
   });
