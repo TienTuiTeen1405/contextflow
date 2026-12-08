@@ -11,7 +11,7 @@ public class KnowledgeOutboxProperties {
     private int batchSize = 10;
     private int maxAttempts = 5;
     private int leaseDurationSeconds = 60;
-    private int tokensPerMinute = 120_000;
+    private int tokensPerMinute = 20_000;
     private int connectTimeoutSeconds = 10;
     private int readTimeoutSeconds = 30;
     private boolean schedulingEnabled = true;
