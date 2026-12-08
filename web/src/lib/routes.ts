@@ -1,10 +1,13 @@
 export type AccountSettingsTab = "profile" | "credentials" | "usage";
 
 export type AdminTab =
+  | "overview"
   | "users"
   | "credentials"
   | "models"
   | "settings"
+  | "templates"
+  | "prompts"
   | "jobs"
   | "quotas";
 

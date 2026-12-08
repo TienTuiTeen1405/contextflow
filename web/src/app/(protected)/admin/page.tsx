@@ -2,10 +2,13 @@ import type { AdminTab } from "@/lib/routes";
 import { AdminPortalScreen } from "@/modules/admin";
 
 const VALID_TABS: ReadonlySet<AdminTab> = new Set([
+  "overview",
   "users",
   "credentials",
   "models",
   "settings",
+  "templates",
+  "prompts",
   "jobs",
   "quotas",
 ]);
@@ -15,7 +18,7 @@ function parseTab(raw: string | string[] | undefined): AdminTab {
   if (value && VALID_TABS.has(value as AdminTab)) {
     return value as AdminTab;
   }
-  return "users";
+  return "overview";
 }
 
 export default async function AdminPage({

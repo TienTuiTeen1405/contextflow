@@ -1,8 +1,9 @@
 "use client";
 
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, type ReactNode } from "react";
-import { FolderKanban, Settings, Shield } from "lucide-react";
+import { FolderKanban, Settings } from "lucide-react";
+import { Skeleton } from "@/components/feedback";
 import {
   DashboardShell,
   type DashboardNavItem,
@@ -13,6 +14,8 @@ import { useWorkspaceUi } from "@/store/workspace-ui.store";
 
 export function ProtectedShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
+  const isAdminRoute = pathname === "/admin" || pathname.startsWith("/admin/");
   const isProjectWorkspace = /^\/projects\/[^/]+$/.test(pathname);
   const sidebarCollapsed = useWorkspaceUi((state) => state.sidebarCollapsed);
   const setSidebarCollapsed = useWorkspaceUi(
@@ -27,6 +30,7 @@ export function ProtectedShell({ children }: { children: ReactNode }) {
     }
     prevIsWorkspaceRef.current = isProjectWorkspace;
   }, [isProjectWorkspace, setSidebarCollapsed]);
+
   const authMode = useWorkspaceUi((state) => state.authMode);
 
   const {
@@ -34,6 +38,27 @@ export function ProtectedShell({ children }: { children: ReactNode }) {
     isLoading: userLoading,
     isError: userOffline,
   } = useCurrentUser();
+
+  const isAdminUser = !userLoading && currentUser?.role === "ADMIN";
+
+  useEffect(() => {
+    if (isAdminUser && !isAdminRoute) {
+      router.replace(ROUTES.admin());
+    }
+  }, [isAdminUser, isAdminRoute, router]);
+
+  // Admins operate solely inside AdminConsole (/admin) without User Workspace chrome.
+  if (isAdminUser) {
+    if (!isAdminRoute) {
+      return (
+        <div className="mx-auto max-w-4xl space-y-4 px-6 py-12">
+          <Skeleton className="h-10 w-64 rounded-xl" />
+          <Skeleton className="h-48 w-full rounded-2xl" />
+        </div>
+      );
+    }
+    return <>{children}</>;
+  }
 
   const navItems: DashboardNavItem[] = [
     {
@@ -50,16 +75,6 @@ export function ProtectedShell({ children }: { children: ReactNode }) {
       icon: <Settings size={18} />,
       active: pathname === "/settings" || pathname.startsWith("/settings/"),
     },
-    ...(currentUser?.role === "ADMIN"
-      ? [
-          {
-            href: ROUTES.admin(),
-            label: "Quản trị",
-            icon: <Shield size={18} />,
-            active: pathname === "/admin" || pathname.startsWith("/admin/"),
-          },
-        ]
-      : []),
   ];
 
   return (

@@ -270,7 +270,10 @@ export function AdminCredentialsPanel({
           </CardTitle>
           <CardDescription>
             Khóa thô không bao giờ được lưu trên trình duyệt. Khi lưu mới,
-            credential cũ sẽ tự động chuyển sang trạng thái ROTATED.
+            credential cũ sẽ tự động chuyển sang trạng thái ROTATED. Trong chế
+            độ MOCK cục bộ, nhập{" "}
+            <span className="font-mono">mock-provider-credential</span> để xác
+            minh thành công.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -285,7 +288,7 @@ export function AdminCredentialsPanel({
                   setApiKey(event.target.value);
                   setVerifyResult(null);
                 }}
-                placeholder="AIza..."
+                placeholder="AIza... hoặc mock-provider-credential"
                 required
               />
             </label>
