@@ -3,17 +3,21 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { queryKeys } from "@/lib/api/query-keys";
 import {
+  createAdminTemplate,
+  deleteAdminTemplate,
   deletePlatformCredential,
   deleteQuotaLimit,
   enqueueKekRotation,
   getKekRotationJob,
   getPlatformCredential,
   listAdminJobs,
+  listAdminTemplates,
   listAdminUsers,
   listEmbeddingOutbox,
   listPlatformSettings,
   listQuotaLimits,
   listTaskModels,
+  patchAdminTemplate,
   patchAdminUser,
   resumeEmbeddingOutbox,
   updatePlatformSetting,
@@ -32,8 +36,11 @@ import {
   type AdminSettingKey,
   type AdminTaskModelUpdateInput,
   type AdminTaskType,
+  type AdminTemplateCreateInput,
+  type AdminTemplatePatchInput,
   type AdminUserPatchInput,
   type AdminUsersFilter,
+  type IntelligenceTemplateType,
 } from "../api/admin.api";
 
 export function useAdminUsers(
@@ -253,6 +260,68 @@ export function useResumeEmbeddingOutbox(userId: string) {
     onSuccess: () => {
       void queryClient.invalidateQueries({
         queryKey: ["user", userId, "admin", "embedding-outbox"],
+      });
+    },
+  });
+}
+
+export function useAdminTemplates(
+  userId: string | undefined,
+  templateType?: IntelligenceTemplateType,
+) {
+  return useQuery({
+    queryKey: queryKeys.adminTemplates(userId ?? "", templateType),
+    queryFn: () => listAdminTemplates(templateType),
+    enabled: Boolean(userId),
+  });
+}
+
+export function useCreateAdminTemplate(userId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: AdminTemplateCreateInput) => createAdminTemplate(input),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({
+        queryKey: ["user", userId, "admin", "templates"],
+      });
+      void queryClient.invalidateQueries({
+        queryKey: ["user", userId, "templates"],
+      });
+    },
+  });
+}
+
+export function usePatchAdminTemplate(userId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      id,
+      input,
+    }: {
+      id: string;
+      input: AdminTemplatePatchInput;
+    }) => patchAdminTemplate(id, input),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({
+        queryKey: ["user", userId, "admin", "templates"],
+      });
+      void queryClient.invalidateQueries({
+        queryKey: ["user", userId, "templates"],
+      });
+    },
+  });
+}
+
+export function useDeleteAdminTemplate(userId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => deleteAdminTemplate(id),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({
+        queryKey: ["user", userId, "admin", "templates"],
+      });
+      void queryClient.invalidateQueries({
+        queryKey: ["user", userId, "templates"],
       });
     },
   });

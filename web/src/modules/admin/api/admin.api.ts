@@ -49,6 +49,17 @@ export type AdminEmbeddingOutboxResumeInput =
 export type AdminEmbeddingOutboxResumeView =
   components["schemas"]["AdminEmbeddingOutboxResumeView"];
 
+export type IntelligenceTemplateType =
+  components["schemas"]["IntelligenceTemplateType"];
+export type IntelligenceTemplateView =
+  components["schemas"]["IntelligenceTemplateView"];
+export type AdminTemplateCreateInput =
+  components["schemas"]["AdminTemplateCreateInput"];
+export type AdminTemplatePatchInput =
+  components["schemas"]["AdminTemplatePatchInput"];
+export type RuleEnforcementLevel =
+  components["schemas"]["RuleEnforcementLevel"];
+
 export interface AdminUsersFilter {
   page?: number;
   size?: number;
@@ -255,4 +266,42 @@ export function resumeEmbeddingOutbox(
       json: input ?? {},
     },
   );
+}
+
+export function listAdminTemplates(
+  templateType?: IntelligenceTemplateType,
+): Promise<IntelligenceTemplateView[]> {
+  return apiRequest<IntelligenceTemplateView[]>("/api/v1/admin/templates", {
+    query: {
+      templateType: templateType || undefined,
+    },
+  });
+}
+
+export function createAdminTemplate(
+  input: AdminTemplateCreateInput,
+): Promise<IntelligenceTemplateView> {
+  return apiRequest<IntelligenceTemplateView>("/api/v1/admin/templates", {
+    method: "POST",
+    json: input,
+  });
+}
+
+export function patchAdminTemplate(
+  id: string,
+  input: AdminTemplatePatchInput,
+): Promise<IntelligenceTemplateView> {
+  return apiRequest<IntelligenceTemplateView>(
+    `/api/v1/admin/templates/${encodeURIComponent(id)}`,
+    {
+      method: "PATCH",
+      json: input,
+    },
+  );
+}
+
+export function deleteAdminTemplate(id: string): Promise<void> {
+  return apiRequest<void>(`/api/v1/admin/templates/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+  });
 }

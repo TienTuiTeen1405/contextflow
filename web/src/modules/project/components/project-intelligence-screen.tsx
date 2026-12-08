@@ -2,7 +2,14 @@
 
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
-import { ArrowLeft, Pencil, Plus, Shield, Sparkles, Trash2 } from "lucide-react";
+import {
+  ArrowLeft,
+  Pencil,
+  Plus,
+  Shield,
+  Sparkles,
+  Trash2,
+} from "lucide-react";
 import {
   AlertBanner,
   EmptyState,
@@ -30,6 +37,8 @@ import {
   Textarea,
 } from "@/components/ui";
 import { getApiErrorMessage } from "@/lib/api/client";
+import type { IntelligenceTemplateView } from "@/lib/api/templates.api";
+import { useIntelligenceTemplates } from "@/lib/api/use-intelligence-templates";
 import { ROUTES } from "@/lib/routes";
 import { useCurrentUser } from "@/modules/account";
 import type {
@@ -58,15 +67,18 @@ function ProjectIntelligenceForm({
   userId,
   projectId,
   data,
+  personaTemplates,
 }: {
   userId: string;
   projectId: string;
   data: ProjectIntelligenceView;
+  personaTemplates: IntelligenceTemplateView[];
 }) {
   const { toast } = useToast();
   const updateIntel = useUpdateProjectIntelligence(userId, projectId);
   const [enabled, setEnabled] = useState(data.projectIntelligenceEnabled);
   const [info, setInfo] = useState(data.projectInformation ?? "");
+  const [selectedPersonaId, setSelectedPersonaId] = useState("");
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
@@ -118,6 +130,31 @@ function ProjectIntelligenceForm({
       </CardHeader>
       <CardContent>
         <form onSubmit={handleSubmit} className="space-y-4">
+          {personaTemplates.length > 0 ? (
+            <label className="block space-y-1.5 text-sm">
+              <span className="font-medium">
+                Điền nhanh từ mẫu Persona (tùy chọn)
+              </span>
+              <Select
+                value={selectedPersonaId}
+                onChange={(event) => {
+                  const id = event.target.value;
+                  setSelectedPersonaId(id);
+                  const matched = personaTemplates.find((tpl) => tpl.id === id);
+                  if (matched) {
+                    setInfo(matched.content);
+                  }
+                }}
+              >
+                <option value="">-- Chọn mẫu Persona để sao chép --</option>
+                {personaTemplates.map((tpl) => (
+                  <option key={tpl.id} value={tpl.id}>
+                    {tpl.name}
+                  </option>
+                ))}
+              </Select>
+            </label>
+          ) : null}
           <label className="block space-y-1.5 text-sm">
             <span className="font-medium">Thông tin nền dự án</span>
             <Textarea
@@ -144,12 +181,14 @@ function RuleFormDialog({
   open,
   onOpenChange,
   editingRule,
+  ruleTemplates,
   isSubmitting,
   onSubmit,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   editingRule: ProjectRuleView | null;
+  ruleTemplates: IntelligenceTemplateView[];
   isSubmitting: boolean;
   onSubmit: (values: {
     name: string;
@@ -159,6 +198,7 @@ function RuleFormDialog({
     isEnabled: boolean;
   }) => void;
 }) {
+  const [selectedTemplateId, setSelectedTemplateId] = useState("");
   const [name, setName] = useState(editingRule?.name ?? "");
   const [content, setContent] = useState(editingRule?.content ?? "");
   const [enforcementLevel, setEnforcementLevel] =
@@ -194,6 +234,38 @@ function RuleFormDialog({
       </DialogHeader>
       <form onSubmit={handleSubmit}>
         <DialogBody className="space-y-4">
+          {!editingRule && ruleTemplates.length > 0 ? (
+            <label className="block space-y-1.5 text-sm">
+              <span className="font-medium">
+                Điền nhanh từ mẫu Rule (tùy chọn)
+              </span>
+              <Select
+                value={selectedTemplateId}
+                onChange={(event) => {
+                  const id = event.target.value;
+                  setSelectedTemplateId(id);
+                  const matched = ruleTemplates.find((tpl) => tpl.id === id);
+                  if (matched) {
+                    setName(matched.name);
+                    setContent(matched.content);
+                    if (matched.defaultEnforcementLevel) {
+                      setEnforcementLevel(matched.defaultEnforcementLevel);
+                    }
+                  }
+                }}
+              >
+                <option value="">-- Chọn mẫu Project Rule --</option>
+                {ruleTemplates.map((tpl) => (
+                  <option key={tpl.id} value={tpl.id}>
+                    {tpl.name}
+                    {tpl.defaultEnforcementLevel
+                      ? ` (${tpl.defaultEnforcementLevel})`
+                      : ""}
+                  </option>
+                ))}
+              </Select>
+            </label>
+          ) : null}
           <label className="block space-y-1.5 text-sm">
             <span className="font-medium">Tên rule</span>
             <Input
@@ -268,12 +340,14 @@ function ProjectSkillFormDialog({
   open,
   onOpenChange,
   editingSkill,
+  skillTemplates,
   isSubmitting,
   onSubmit,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   editingSkill: SkillView | null;
+  skillTemplates: IntelligenceTemplateView[];
   isSubmitting: boolean;
   onSubmit: (values: {
     name: string;
@@ -283,6 +357,7 @@ function ProjectSkillFormDialog({
     isEnabled: boolean;
   }) => void;
 }) {
+  const [selectedTemplateId, setSelectedTemplateId] = useState("");
   const [name, setName] = useState(editingSkill?.name ?? "");
   const [description, setDescription] = useState(
     editingSkill?.description ?? "",
@@ -317,6 +392,33 @@ function ProjectSkillFormDialog({
       </DialogHeader>
       <form onSubmit={handleSubmit}>
         <DialogBody className="space-y-4">
+          {!editingSkill && skillTemplates.length > 0 ? (
+            <label className="block space-y-1.5 text-sm">
+              <span className="font-medium">
+                Điền nhanh từ mẫu Skill (tùy chọn)
+              </span>
+              <Select
+                value={selectedTemplateId}
+                onChange={(event) => {
+                  const id = event.target.value;
+                  setSelectedTemplateId(id);
+                  const matched = skillTemplates.find((tpl) => tpl.id === id);
+                  if (matched) {
+                    setName(matched.name);
+                    setDescription(matched.description ?? "");
+                    setContent(matched.content);
+                  }
+                }}
+              >
+                <option value="">-- Chọn mẫu Project Skill --</option>
+                {skillTemplates.map((tpl) => (
+                  <option key={tpl.id} value={tpl.id}>
+                    {tpl.name}
+                  </option>
+                ))}
+              </Select>
+            </label>
+          ) : null}
           <div className="grid gap-4 sm:grid-cols-3">
             <label className="block space-y-1.5 text-sm sm:col-span-2">
               <span className="font-medium">Tên skill</span>
@@ -396,6 +498,16 @@ export function ProjectIntelligenceScreen({
     isLoading: intelLoading,
     error: intelError,
   } = useProjectIntelligence(user?.id, projectId);
+  const { data: templates } = useIntelligenceTemplates(user?.id);
+  const personaTemplates = (templates ?? []).filter(
+    (item) => item.templateType === "PERSONA",
+  );
+  const ruleTemplates = (templates ?? []).filter(
+    (item) => item.templateType === "PROJECT_RULE",
+  );
+  const skillTemplates = (templates ?? []).filter(
+    (item) => item.templateType === "PROJECT_SKILL",
+  );
 
   const createRule = useCreateProjectRule(userId, projectId);
   const updateRule = useUpdateProjectRule(userId, projectId);
@@ -459,6 +571,7 @@ export function ProjectIntelligenceScreen({
         userId={userId}
         projectId={projectId}
         data={intelligence}
+        personaTemplates={personaTemplates}
       />
 
       <Card>
@@ -591,7 +704,9 @@ export function ProjectIntelligenceScreen({
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-semibold">{skill.name}</span>
                       <Badge variant="outline">Priority {skill.priority}</Badge>
-                      <Badge variant={skill.isEnabled ? "success" : "secondary"}>
+                      <Badge
+                        variant={skill.isEnabled ? "success" : "secondary"}
+                      >
                         {skill.isEnabled ? "Enabled" : "Disabled"}
                       </Badge>
                     </div>
@@ -647,6 +762,7 @@ export function ProjectIntelligenceScreen({
         open={ruleDialogOpen}
         onOpenChange={setRuleDialogOpen}
         editingRule={editingRule}
+        ruleTemplates={ruleTemplates}
         isSubmitting={createRule.isPending || updateRule.isPending}
         onSubmit={(values) => {
           if (editingRule) {
@@ -689,6 +805,7 @@ export function ProjectIntelligenceScreen({
         open={skillDialogOpen}
         onOpenChange={setSkillDialogOpen}
         editingSkill={editingSkill}
+        skillTemplates={skillTemplates}
         isSubmitting={createSkill.isPending || updateSkill.isPending}
         onSubmit={(values) => {
           if (editingSkill) {

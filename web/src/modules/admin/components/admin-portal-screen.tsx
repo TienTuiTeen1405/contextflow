@@ -35,6 +35,7 @@ import { AdminQuotasPanel } from "./admin-quotas-panel";
 import { AdminRoadmapPanel } from "./admin-roadmap-panel";
 import { AdminSettingsPanel } from "./admin-settings-panel";
 import { AdminTaskModelsPanel } from "./admin-task-models-panel";
+import { AdminTemplatesPanel } from "./admin-templates-panel";
 import { AdminUsersPanel } from "./admin-users-panel";
 
 export interface AdminPortalScreenProps {
@@ -217,8 +218,8 @@ export function AdminPortalScreen({ initialTab }: AdminPortalScreenProps) {
           label: "Thư viện mẫu",
           icon: <BookOpen size={16} />,
           active: tab === "templates",
-          tag: "Nhánh 2",
-          tagVariant: "muted",
+          tag: "ADM-04",
+          tagVariant: "default",
           onSelect: () => handleTabChange("templates"),
         },
         {
@@ -292,17 +293,7 @@ export function AdminPortalScreen({ initialTab }: AdminPortalScreenProps) {
       ) : null}
 
       {tab === "templates" ? (
-        <AdminRoadmapPanel
-          featureCode="ADM-04"
-          title="Thư viện mẫu Intelligence Templates (ADM-04)"
-          branchName="feature/m4-admin-intelligence-templates"
-          description="Phân hệ này sẽ được triển khai ở Nhánh 2 sau khi hoàn tất phần vận hành hiện tại."
-          highlights={[
-            "CRUD mẫu Persona, Project Rule (kèm defaultEnforcementLevel) và Project Skill.",
-            "Mở khóa copy-on-create từ sourceTemplateId (PersonalSkill) và ruleTemplateIds/skillTemplateIds (Project).",
-            "Bản sao của user/project độc lập với thay đổi hoặc xóa mẫu quản trị về sau.",
-          ]}
-        />
+        <AdminTemplatesPanel currentUserId={currentUser.id} />
       ) : null}
 
       {tab === "prompts" ? (

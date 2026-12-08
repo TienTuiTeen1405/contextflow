@@ -28,6 +28,8 @@ import {
   Textarea,
 } from "@/components/ui";
 import { getApiErrorMessage } from "@/lib/api/client";
+import type { IntelligenceTemplateView } from "@/lib/api/templates.api";
+import { useIntelligenceTemplates } from "@/lib/api/use-intelligence-templates";
 import type {
   PersonalIntelligenceView,
   SkillView,
@@ -136,17 +138,22 @@ function ProfileForm({ profile }: { profile: UserProfile }) {
 function PersonalIntelligenceForm({
   userId,
   data,
+  personaTemplates,
 }: {
   userId: string;
   data: PersonalIntelligenceView;
+  personaTemplates: IntelligenceTemplateView[];
 }) {
   const { toast } = useToast();
   const updateIntel = useUpdatePersonalIntelligence(userId);
   const [enabled, setEnabled] = useState(data.personalIntelligenceEnabled);
-  const [profileText, setProfileText] = useState(data.personalProfileText ?? "");
+  const [profileText, setProfileText] = useState(
+    data.personalProfileText ?? "",
+  );
   const [instructions, setInstructions] = useState(
     data.personalInstructions ?? "",
   );
+  const [selectedPersonaId, setSelectedPersonaId] = useState("");
 
   const handleSave = (event: FormEvent) => {
     event.preventDefault();
@@ -199,6 +206,31 @@ function PersonalIntelligenceForm({
       </CardHeader>
       <CardContent>
         <form onSubmit={handleSave} className="space-y-4">
+          {personaTemplates.length > 0 ? (
+            <label className="block space-y-1.5 text-sm">
+              <span className="font-medium">
+                Điền nhanh từ mẫu Persona (tùy chọn)
+              </span>
+              <Select
+                value={selectedPersonaId}
+                onChange={(event) => {
+                  const id = event.target.value;
+                  setSelectedPersonaId(id);
+                  const matched = personaTemplates.find((tpl) => tpl.id === id);
+                  if (matched) {
+                    setInstructions(matched.content);
+                  }
+                }}
+              >
+                <option value="">-- Chọn mẫu Persona để sao chép --</option>
+                {personaTemplates.map((tpl) => (
+                  <option key={tpl.id} value={tpl.id}>
+                    {tpl.name}
+                  </option>
+                ))}
+              </Select>
+            </label>
+          ) : null}
           <label className="block space-y-1.5 text-sm">
             <span className="font-medium">Hồ sơ ngữ cảnh cá nhân</span>
             <Textarea
@@ -234,6 +266,7 @@ interface SkillDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   editingSkill: SkillView | null;
+  skillTemplates: IntelligenceTemplateView[];
   isSubmitting: boolean;
   onSubmit: (values: {
     name: string;
@@ -241,6 +274,7 @@ interface SkillDialogProps {
     content: string;
     priority: number;
     isEnabled: boolean;
+    sourceTemplateId: string | null;
   }) => void;
 }
 
@@ -248,9 +282,11 @@ function SkillFormDialog({
   open,
   onOpenChange,
   editingSkill,
+  skillTemplates,
   isSubmitting,
   onSubmit,
 }: SkillDialogProps) {
+  const [sourceTemplateId, setSourceTemplateId] = useState<string>("");
   const [name, setName] = useState(editingSkill?.name ?? "");
   const [description, setDescription] = useState(
     editingSkill?.description ?? "",
@@ -270,6 +306,7 @@ function SkillFormDialog({
       content: content.trim(),
       priority: Number.isFinite(parsedPriority) ? parsedPriority : 100,
       isEnabled,
+      sourceTemplateId: editingSkill ? null : sourceTemplateId || null,
     });
   };
 
@@ -286,6 +323,33 @@ function SkillFormDialog({
       </DialogHeader>
       <form onSubmit={handleSubmit}>
         <DialogBody className="space-y-4">
+          {!editingSkill && skillTemplates.length > 0 ? (
+            <label className="block space-y-1.5 text-sm">
+              <span className="font-medium">
+                Chọn mẫu từ thư viện (Copy-on-Create, tùy chọn)
+              </span>
+              <Select
+                value={sourceTemplateId}
+                onChange={(event) => {
+                  const id = event.target.value;
+                  setSourceTemplateId(id);
+                  const matched = skillTemplates.find((tpl) => tpl.id === id);
+                  if (matched) {
+                    setName(matched.name);
+                    setDescription(matched.description ?? "");
+                    setContent(matched.content);
+                  }
+                }}
+              >
+                <option value="">-- Tạo thủ công không dùng mẫu --</option>
+                {skillTemplates.map((tpl) => (
+                  <option key={tpl.id} value={tpl.id}>
+                    {tpl.name}
+                  </option>
+                ))}
+              </Select>
+            </label>
+          ) : null}
           <div className="grid gap-4 sm:grid-cols-3">
             <label className="block space-y-1.5 text-sm sm:col-span-2">
               <span className="font-medium">Tên skill</span>
@@ -363,6 +427,13 @@ export function ProfileIntelligencePanel() {
     isLoading: intelLoading,
     error: intelError,
   } = usePersonalIntelligence(profile?.id);
+  const { data: templates } = useIntelligenceTemplates(profile?.id);
+  const personaTemplates = (templates ?? []).filter(
+    (item) => item.templateType === "PERSONA",
+  );
+  const skillTemplates = (templates ?? []).filter(
+    (item) => item.templateType === "PROJECT_SKILL",
+  );
 
   const createSkill = useCreatePersonalSkill(profile?.id ?? "");
   const updateSkill = useUpdatePersonalSkill(profile?.id ?? "");
@@ -438,6 +509,7 @@ export function ProfileIntelligencePanel() {
             key={`${intelligence.personalIntelligenceEnabled}-${intelligence.personalProfileText ?? ""}-${intelligence.personalInstructions ?? ""}`}
             userId={profile.id}
             data={intelligence}
+            personaTemplates={personaTemplates}
           />
 
           <Card>
@@ -535,11 +607,21 @@ export function ProfileIntelligencePanel() {
         open={dialogOpen}
         onOpenChange={setDialogOpen}
         editingSkill={editingSkill}
+        skillTemplates={skillTemplates}
         isSubmitting={createSkill.isPending || updateSkill.isPending}
         onSubmit={(values) => {
           if (editingSkill) {
             updateSkill.mutate(
-              { skillId: editingSkill.id, input: values },
+              {
+                skillId: editingSkill.id,
+                input: {
+                  name: values.name,
+                  description: values.description,
+                  content: values.content,
+                  priority: values.priority,
+                  isEnabled: values.isEnabled,
+                },
+              },
               {
                 onSuccess: () => {
                   setDialogOpen(false);
@@ -556,7 +638,14 @@ export function ProfileIntelligencePanel() {
             );
           } else {
             createSkill.mutate(
-              { ...values, sourceTemplateId: null },
+              {
+                name: values.name,
+                description: values.description,
+                content: values.content,
+                priority: values.priority,
+                isEnabled: values.isEnabled,
+                sourceTemplateId: values.sourceTemplateId,
+              },
               {
                 onSuccess: () => {
                   setDialogOpen(false);

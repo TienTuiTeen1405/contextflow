@@ -145,6 +145,10 @@ export const queryKeys = {
     ["user", userId, "admin", "jobs", filter ?? {}] as const,
   adminEmbeddingOutbox: (userId: string, filter?: Record<string, unknown>) =>
     ["user", userId, "admin", "embedding-outbox", filter ?? {}] as const,
+  adminTemplates: (userId: string, templateType?: string) =>
+    ["user", userId, "admin", "templates", templateType ?? "ALL"] as const,
+  templates: (userId: string, templateType?: string) =>
+    ["user", userId, "templates", templateType ?? "ALL"] as const,
 };
 
 export function clearUserQueries(queryClient: QueryClient): void {
