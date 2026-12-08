@@ -14,6 +14,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.DoubleNode;
 import com.fasterxml.jackson.databind.node.IntNode;
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -27,8 +28,9 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class AdminPlatformSettingsServiceImpl implements AdminPlatformSettingsService {
 
-    private static final int MAX_SOFT_CAP_TOKENS = 2_000_000;
-    private static final int MAX_TPM_LIMIT = 10_000_000;
+    private static final int MAX_SOFT_CAP_TOKENS = 128_000;
+    private static final int MIN_TPM_LIMIT = 20_000;
+    private static final int MAX_TPM_LIMIT = 24_000;
     private static final double DEFAULT_EXPLICIT_REF_CAP_RATIO = 0.30d;
 
     private static final List<String> SUPPORTED_KEYS =
@@ -103,6 +105,9 @@ public class AdminPlatformSettingsServiceImpl implements AdminPlatformSettingsSe
                 if (!rawValue.isIntegralNumber()) {
                     throw ApiProblem.invalid("max_input_tokens_soft_cap must be an integer.");
                 }
+                if (!rawValue.canConvertToLong()) {
+                    throw ApiProblem.invalid("Setting integer is outside the supported range.");
+                }
                 long val = rawValue.asLong();
                 if (val <= 0 || val > MAX_SOFT_CAP_TOKENS) {
                     throw ApiProblem.invalid(
@@ -113,21 +118,33 @@ public class AdminPlatformSettingsServiceImpl implements AdminPlatformSettingsSe
                 yield IntNode.valueOf((int) val);
             }
             case AdminPlatformSettingsRepository.KEY_EXPLICIT_REF_CAP_RATIO -> {
-                double val = rawValue.asDouble();
-                if (!Double.isFinite(val) || val <= 0.0d || val > 1.0d) {
+                BigDecimal val = rawValue.decimalValue();
+                if (val.compareTo(BigDecimal.ZERO) <= 0
+                        || val.compareTo(BigDecimal.ONE) > 0) {
                     throw ApiProblem.invalid(
                             "explicit_ref_cap_ratio must be strictly greater than 0 and at most 1.0.");
                 }
-                yield DoubleNode.valueOf(val);
+
+                double normalized = val.doubleValue();
+                if (!Double.isFinite(normalized) || normalized <= 0.0d) {
+                    throw ApiProblem.invalid(
+                            "explicit_ref_cap_ratio must be representable as a finite positive number.");
+                }
+                yield DoubleNode.valueOf(normalized);
             }
             case AdminPlatformSettingsRepository.KEY_EMBEDDING_WORKER_TPM_LIMIT -> {
                 if (!rawValue.isIntegralNumber()) {
                     throw ApiProblem.invalid("embedding_worker_tpm_limit must be an integer.");
                 }
+                if (!rawValue.canConvertToLong()) {
+                    throw ApiProblem.invalid("Setting integer is outside the supported range.");
+                }
                 long val = rawValue.asLong();
-                if (val <= 0 || val > MAX_TPM_LIMIT) {
+                if (val < MIN_TPM_LIMIT || val > MAX_TPM_LIMIT) {
                     throw ApiProblem.invalid(
-                            "embedding_worker_tpm_limit must be between 1 and "
+                            "embedding_worker_tpm_limit must be between "
+                                    + MIN_TPM_LIMIT
+                                    + " and "
                                     + MAX_TPM_LIMIT
                                     + ".");
                 }
