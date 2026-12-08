@@ -116,6 +116,7 @@ public class SecurityConfiguration {
                                         "/api/v1/me/personal-intelligence",
                                         "/api/v1/me/credential",
                                         "/api/v1/me/usage-summary",
+                                        "/api/v1/templates",
                                         "/api/v1/projects",
                                         "/api/v1/projects/*",
                                         "/api/v1/projects/*/intelligence",
