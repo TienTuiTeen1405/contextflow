@@ -66,6 +66,7 @@ class ProfileAndPersonalIntelligenceIntegrationTest {
     @AfterEach
     void restoreDemoUserAndCleanSkills() {
         jdbc.update("DELETE FROM contextflow.personal_skills");
+        jdbc.update("DELETE FROM contextflow.intelligence_templates");
         jdbc.update("DELETE FROM contextflow.users WHERE id <> ?", LocalDemoIdentity.USER_ID);
         jdbc.update(
                 """
@@ -411,6 +412,96 @@ class ProfileAndPersonalIntelligenceIntegrationTest {
         mvc.perform(delete(PERSONAL_SKILLS + "/" + skillBId))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.error.code").value("RESOURCE_NOT_FOUND"));
+    }
+
+    @Test
+    void createPersonalSkillSupportsCopyOnCreateFromProjectSkillTemplate() throws Exception {
+        UUID skillTemplateId = UUID.randomUUID();
+        UUID personaTemplateId = UUID.randomUUID();
+        UUID ruleTemplateId = UUID.randomUUID();
+
+        jdbc.update(
+                """
+                INSERT INTO contextflow.intelligence_templates (
+                    id, template_type, name, description, content, default_enforcement_level
+                )
+                VALUES
+                    (?, 'PROJECT_SKILL', 'Review Checklist', 'Template description', 'Check edge cases and tests.', NULL),
+                    (?, 'PERSONA', 'Architect', NULL, 'Focus on design.', NULL),
+                    (?, 'PROJECT_RULE', 'Strict Rule', NULL, 'Never leak keys.', 'MANDATORY')
+                """,
+                skillTemplateId,
+                personaTemplateId,
+                ruleTemplateId);
+
+        // Copy directly with only sourceTemplateId
+        String copiedBody =
+                mvc.perform(
+                                jsonBody(
+                                        post(PERSONAL_SKILLS),
+                                        "{\"sourceTemplateId\":\"" + skillTemplateId + "\"}"))
+                        .andExpect(status().isCreated())
+                        .andExpect(jsonPath("$.name").value("Review Checklist"))
+                        .andExpect(jsonPath("$.description").value("Template description"))
+                        .andExpect(jsonPath("$.content").value("Check edge cases and tests."))
+                        .andReturn()
+                        .getResponse()
+                        .getContentAsString();
+        String copiedId = json.readTree(copiedBody).get("id").asText();
+
+        // Copy with custom overrides
+        String customizedBody =
+                mvc.perform(
+                                jsonBody(
+                                        post(PERSONAL_SKILLS),
+                                        """
+                                        {
+                                          "sourceTemplateId": "%s",
+                                          "name": "My Custom Review",
+                                          "description": null,
+                                          "priority": 10
+                                        }
+                                        """
+                                                .formatted(skillTemplateId)))
+                        .andExpect(status().isCreated())
+                        .andExpect(jsonPath("$.name").value("My Custom Review"))
+                        .andExpect(
+                                jsonPath("$.description").value(org.hamcrest.Matchers.nullValue()))
+                        .andExpect(jsonPath("$.content").value("Check edge cases and tests."))
+                        .andExpect(jsonPath("$.priority").value(10))
+                        .andReturn()
+                        .getResponse()
+                        .getContentAsString();
+        String customizedId = json.readTree(customizedBody).get("id").asText();
+
+        // Mutating or deleting source template leaves existing personal skill copies unchanged
+        jdbc.update(
+                "UPDATE contextflow.intelligence_templates SET name = 'Changed', content = 'Changed' WHERE id = ?",
+                skillTemplateId);
+        jdbc.update("DELETE FROM contextflow.intelligence_templates WHERE id = ?", skillTemplateId);
+
+        mvc.perform(get(PERSONAL_INTEL))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.personalSkills.length()").value(2))
+                .andExpect(jsonPath("$.personalSkills[0].id").value(customizedId))
+                .andExpect(jsonPath("$.personalSkills[0].name").value("My Custom Review"))
+                .andExpect(
+                        jsonPath("$.personalSkills[0].content")
+                                .value("Check edge cases and tests."))
+                .andExpect(jsonPath("$.personalSkills[1].id").value(copiedId))
+                .andExpect(jsonPath("$.personalSkills[1].name").value("Review Checklist"))
+                .andExpect(
+                        jsonPath("$.personalSkills[1].description").value("Template description"));
+
+        // Reject PERSONA or PROJECT_RULE templates as sourceTemplateId
+        for (UUID invalidTypeId : List.of(personaTemplateId, ruleTemplateId)) {
+            mvc.perform(
+                            jsonBody(
+                                    post(PERSONAL_SKILLS),
+                                    "{\"sourceTemplateId\":\"" + invalidTypeId + "\"}"))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"));
+        }
     }
 
     private static MockHttpServletRequestBuilder jsonBody(
