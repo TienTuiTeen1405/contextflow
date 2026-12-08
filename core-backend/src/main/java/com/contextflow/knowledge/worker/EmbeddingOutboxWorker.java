@@ -1,5 +1,6 @@
 package com.contextflow.knowledge.worker;
 
+import com.contextflow.admin.settings.repository.AdminPlatformSettingsRepository;
 import com.contextflow.knowledge.client.EmbeddingClientException;
 import com.contextflow.knowledge.dto.ClaimedOutboxTask;
 import com.contextflow.knowledge.dto.EmbeddingBatchRequest;
@@ -45,6 +46,7 @@ public class EmbeddingOutboxWorker {
     private final KnowledgeOutboxProperties properties;
     private final Clock clock;
     private final EmbeddingUsageRecorder usageRecorder;
+    private final AdminPlatformSettingsRepository settingsRepository;
 
     @Autowired
     public EmbeddingOutboxWorker(
@@ -54,7 +56,8 @@ public class EmbeddingOutboxWorker {
             TokenBucketTpmLimiter tpmLimiter,
             KnowledgeOutboxProperties properties,
             Clock clock,
-            ObjectProvider<EmbeddingUsageRecorder> usageRecorderProvider) {
+            ObjectProvider<EmbeddingUsageRecorder> usageRecorderProvider,
+            ObjectProvider<AdminPlatformSettingsRepository> settingsRepositoryProvider) {
         this.repository = repository;
         this.embeddingClient = embeddingClient;
         this.credentialProvider = credentialProvider;
@@ -63,6 +66,10 @@ public class EmbeddingOutboxWorker {
         this.clock = clock;
         this.usageRecorder =
                 usageRecorderProvider != null ? usageRecorderProvider.getIfAvailable() : null;
+        this.settingsRepository =
+                settingsRepositoryProvider != null
+                        ? settingsRepositoryProvider.getIfAvailable()
+                        : null;
     }
 
     public EmbeddingOutboxWorker(
@@ -72,12 +79,30 @@ public class EmbeddingOutboxWorker {
             TokenBucketTpmLimiter tpmLimiter,
             KnowledgeOutboxProperties properties,
             Clock clock) {
-        this(repository, embeddingClient, credentialProvider, tpmLimiter, properties, clock, null);
+        this(
+                repository,
+                embeddingClient,
+                credentialProvider,
+                tpmLimiter,
+                properties,
+                clock,
+                null,
+                null);
     }
 
     public OutboxBatchOutcome processNextBatch() {
         Instant now = clock.instant();
         repository.reclaimExpiredLeases(now);
+
+        if (settingsRepository != null) {
+            int effectiveTpm =
+                    settingsRepository
+                            .findEmbeddingWorkerTpmLimit()
+                            .orElse(properties.getTokensPerMinute());
+            if (effectiveTpm > 0) {
+                tpmLimiter.updateLimit(effectiveTpm);
+            }
+        }
 
         int batchSize = Math.max(1, Math.min(properties.getBatchSize(), MAX_PROVIDER_BATCH_SIZE));
         UUID workerToken = UUID.randomUUID();
