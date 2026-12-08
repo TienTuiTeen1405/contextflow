@@ -545,7 +545,11 @@ class GeminiInteractionsAdapter:
                 "max_output_tokens": request.provider_options.max_output_tokens
             }
         if request.response_schema is not None:
-            body["response_format"] = request.response_schema
+            body["response_format"] = {
+                "type": "text",
+                "mime_type": "application/json",
+                "schema": request.response_schema,
+            }
 
         occurred_at = datetime.now(UTC)
         with request_scoped_gemini_client(
@@ -562,6 +566,13 @@ class GeminiInteractionsAdapter:
                     "CONFIGURATION_BLOCKED",
                     "PERMANENT_INPUT_ERROR",
                 }
+                logger.warning(
+                    "Gemini generate failed stage=create dispatched=%s category=%s code=%s exc_type=%s",
+                    dispatched,
+                    mapped.error_category,
+                    mapped.error_code,
+                    type(exc).__name__,
+                )
                 raise ProviderExecutionError(
                     error_code=mapped.error_code,
                     error_category=mapped.error_category,
@@ -577,6 +588,12 @@ class GeminiInteractionsAdapter:
             finish_reason = _require_completed_status(interaction)
         except Exception as exc:
             mapped = map_provider_exception(exc)
+            logger.warning(
+                "Gemini generate failed stage=status category=%s code=%s exc_type=%s",
+                mapped.error_category,
+                mapped.error_code,
+                type(exc).__name__,
+            )
             raise ProviderExecutionError(
                 error_code=mapped.error_code,
                 error_category=mapped.error_category,
@@ -603,6 +620,12 @@ class GeminiInteractionsAdapter:
             )
         except Exception as exc:
             mapped = map_provider_exception(exc)
+            logger.warning(
+                "Gemini generate failed stage=parse category=%s code=%s exc_type=%s",
+                mapped.error_category,
+                mapped.error_code,
+                type(exc).__name__,
+            )
             raise ProviderExecutionError(
                 error_code=mapped.error_code,
                 error_category=mapped.error_category,
@@ -671,6 +694,13 @@ class GeminiInteractionsAdapter:
                     "CONFIGURATION_BLOCKED",
                     "PERMANENT_INPUT_ERROR",
                 }
+                logger.warning(
+                    "Gemini generate failed stage=create dispatched=%s category=%s code=%s exc_type=%s",
+                    dispatched,
+                    mapped.error_category,
+                    mapped.error_code,
+                    type(exc).__name__,
+                )
                 raise ProviderExecutionError(
                     error_code=mapped.error_code,
                     error_category=mapped.error_category,
