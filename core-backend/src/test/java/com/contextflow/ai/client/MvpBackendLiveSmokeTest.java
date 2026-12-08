@@ -281,7 +281,9 @@ class MvpBackendLiveSmokeTest {
                         .andReturn()
                         .getResponse()
                         .getContentAsString(StandardCharsets.UTF_8);
-        assertThat(markdown).contains("MVP Live Smoke").contains("Architecture");
+        assertThat(markdown)
+                .contains("MVP Live Smoke")
+                .contains("PostgreSQL pgvector decision summary");
 
         // 6. Live Deletion Condensation + Confirm + Execute (/internal/v1/ai/generate)
         UUID sessionId =
