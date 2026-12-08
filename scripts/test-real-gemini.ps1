@@ -1,6 +1,7 @@
 param(
     [string]$TextModel = "",
     [string]$EmbeddingModel = "",
+    [switch]$UseExistingDbKeys,
     [switch]$SkipSmokeTest,
     [switch]$KeepSmokeProject,
     [switch]$KeepServicesRunning
@@ -96,29 +97,33 @@ $projectId = $null
 $projectName = "RealGeminiSmoke-" + (Get-Date -Format "yyyyMMdd-HHmmss")
 
 try {
-    $platformKey = (Read-SecretPlaintext "1) Enter PLATFORM Gemini API Key (used for condense/chapters/embeddings)").Trim()
-    if ([string]::IsNullOrWhiteSpace($platformKey)) {
-        throw "Platform API Key is required."
-    }
-    $platformTier = Read-TierChoice "   Platform Key Tier" "FREE"
+    if (-not $UseExistingDbKeys) {
+        $platformKey = (Read-SecretPlaintext "1) Enter PLATFORM Gemini API Key (used for condense/chapters/embeddings)").Trim()
+        if ([string]::IsNullOrWhiteSpace($platformKey)) {
+            throw "Platform API Key is required."
+        }
+        $platformTier = Read-TierChoice "   Platform Key Tier" "FREE"
 
-    $userKeyInput = (Read-SecretPlaintext "2) Enter USER BYOK Gemini API Key (Enter = reuse Platform key)").Trim()
-    if ([string]::IsNullOrWhiteSpace($userKeyInput)) {
-        $userKey = $platformKey
-        $userTier = $platformTier
-        Write-Host "   -> Reusing Platform key for Demo User ($userTier)."
+        $userKeyInput = (Read-SecretPlaintext "2) Enter USER BYOK Gemini API Key (Enter = reuse Platform key)").Trim()
+        if ([string]::IsNullOrWhiteSpace($userKeyInput)) {
+            $userKey = $platformKey
+            $userTier = $platformTier
+            Write-Host "   -> Reusing Platform key for Demo User ($userTier)."
+        } else {
+            $userKey = $userKeyInput
+            $userTier = Read-TierChoice "   User BYOK Key Tier" "FREE"
+        }
+
+        if ([string]::IsNullOrWhiteSpace($TextModel)) {
+            $tmInput = Read-Host "3) Optional INTERACTIONS model override (e.g. gemini-2.5-flash; Enter = keep DB default)"
+            $TextModel = $tmInput.Trim()
+        }
+        if ([string]::IsNullOrWhiteSpace($EmbeddingModel)) {
+            $emInput = Read-Host "4) Optional EMBEDDINGS model override (e.g. gemini-embedding-001; Enter = keep DB default)"
+            $EmbeddingModel = $emInput.Trim()
+        }
     } else {
-        $userKey = $userKeyInput
-        $userTier = Read-TierChoice "   User BYOK Key Tier" "FREE"
-    }
-
-    if ([string]::IsNullOrWhiteSpace($TextModel)) {
-        $tmInput = Read-Host "3) Optional INTERACTIONS model override (e.g. gemini-2.5-flash; Enter = keep DB default)"
-        $TextModel = $tmInput.Trim()
-    }
-    if ([string]::IsNullOrWhiteSpace($EmbeddingModel)) {
-        $emInput = Read-Host "4) Optional EMBEDDINGS model override (e.g. gemini-embedding-001; Enter = keep DB default)"
-        $EmbeddingModel = $emInput.Trim()
+        Write-Host "Using existing ACTIVE PLATFORM and USER credentials from PostgreSQL (-UseExistingDbKeys)."
     }
 
     Write-Host "`n[1/5] Starting PostgreSQL (infra/compose.yaml)..." -ForegroundColor Yellow
@@ -216,26 +221,35 @@ try {
         Write-Host "   -> core-backend ready (PID=$($coreProc.Id))."
     }
 
-    Write-Host "[4/5] Encrypting & seeding 2 keys into PostgreSQL (contextflow.ai_credentials)..." -ForegroundColor Yellow
-    $payloadJson = @{
-        kekBase64      = $coreEnv["CF_CREDENTIAL_KEK_V1"]
-        userId         = $DemoUserId
-        userKey        = $userKey
-        userTier       = $userTier
-        platformKey    = $platformKey
-        platformTier   = $platformTier
-        textModel      = $TextModel
-        embeddingModel = $EmbeddingModel
-    } | ConvertTo-Json -Compress
-
-    $sql = $payloadJson | node (Join-Path $PSScriptRoot "real-gemini-crypto.mjs") --sql-from-stdin
-    if ($LASTEXITCODE -ne 0) { throw "Failed to encrypt credentials in real-gemini-crypto.mjs." }
-    $payloadJson = $null
-
     $pgUser = $infraEnv["POSTGRES_USER"]
     $pgDb = $infraEnv["POSTGRES_DB"]
-    $sql | docker exec -i contextflow-postgres-1 psql -U $pgUser -d $pgDb -v ON_ERROR_STOP=1 | Out-Null
-    if ($LASTEXITCODE -ne 0) { throw "Failed to seed credentials into PostgreSQL." }
+
+    if (-not $UseExistingDbKeys) {
+        Write-Host "[4/5] Encrypting & seeding 2 keys into PostgreSQL (contextflow.ai_credentials)..." -ForegroundColor Yellow
+        $payloadJson = @{
+            kekBase64      = $coreEnv["CF_CREDENTIAL_KEK_V1"]
+            userId         = $DemoUserId
+            userKey        = $userKey
+            userTier       = $userTier
+            platformKey    = $platformKey
+            platformTier   = $platformTier
+            textModel      = $TextModel
+            embeddingModel = $EmbeddingModel
+        } | ConvertTo-Json -Compress
+
+        $sql = $payloadJson | node (Join-Path $PSScriptRoot "real-gemini-crypto.mjs") --sql-from-stdin
+        if ($LASTEXITCODE -ne 0) { throw "Failed to encrypt credentials in real-gemini-crypto.mjs." }
+        $payloadJson = $null
+
+        $sql | docker exec -i contextflow-postgres-1 psql -U $pgUser -d $pgDb -v ON_ERROR_STOP=1 | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw "Failed to seed credentials into PostgreSQL." }
+    } else {
+        Write-Host "[4/5] Verifying existing ACTIVE credentials in PostgreSQL..." -ForegroundColor Yellow
+        $activeCount = [int](docker exec contextflow-postgres-1 psql -U $pgUser -d $pgDb -t -A -c "SELECT COUNT(DISTINCT owner_scope) FROM contextflow.ai_credentials WHERE status = 'ACTIVE';")
+        if ($activeCount -lt 2) {
+            throw "Expected both PLATFORM and USER ACTIVE credentials in DB, found $activeCount. Re-run without -UseExistingDbKeys."
+        }
+    }
 
     Write-Host "   -> Active credentials in DB:"
     docker exec contextflow-postgres-1 psql -U $pgUser -d $pgDb -c "SELECT owner_scope, status, masked_label, declared_tier, kek_version FROM contextflow.ai_credentials WHERE status = 'ACTIVE' ORDER BY owner_scope;"
@@ -247,12 +261,14 @@ try {
 
     Write-Host "[5/5] Running REAL Gemini E2E smoke tests..." -ForegroundColor Yellow
 
-    # 1. Verify User BYOK key against real Gemini API
-    $verifyRes = Invoke-ApiJson -Method "POST" -Url "$coreBase/api/v1/me/credential/verify" -Body @{ apiKey = $userKey }
-    if (-not $verifyRes.valid) {
-        throw "User API Key verification failed against Gemini: $($verifyRes.errorCode)"
+    if (-not $UseExistingDbKeys) {
+        # 1. Verify User BYOK key against real Gemini API
+        $verifyRes = Invoke-ApiJson -Method "POST" -Url "$coreBase/api/v1/me/credential/verify" -Body @{ apiKey = $userKey }
+        if (-not $verifyRes.valid) {
+            throw "User API Key verification failed against Gemini: $($verifyRes.errorCode)"
+        }
+        Write-Host "   [PASS] Credential verify (real Gemini models.list): valid=true" -ForegroundColor Green
     }
-    Write-Host "   [PASS] Credential verify (real Gemini models.list): valid=true" -ForegroundColor Green
 
     $credStatus = Invoke-ApiJson -Method "GET" -Url "$coreBase/api/v1/me/credential"
     Write-Host "   [PASS] GET /api/v1/me/credential: status=$($credStatus.status) label=$($credStatus.maskedLabel)" -ForegroundColor Green
