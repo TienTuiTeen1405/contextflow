@@ -41,8 +41,6 @@ import org.springframework.test.web.servlet.MvcResult;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.containers.wait.strategy.Wait;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.utility.DockerImageName;
 
 @Tag("live-smoke")
@@ -55,7 +53,6 @@ import org.testcontainers.utility.DockerImageName;
         })
 @AutoConfigureMockMvc
 @ActiveProfiles("local-demo")
-@Testcontainers
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @TestConstructor(autowireMode = TestConstructor.AutowireMode.ALL)
 @RequiredArgsConstructor
@@ -64,7 +61,6 @@ class MvpBackendLiveSmokeTest {
     private static final Path EXPORT_STORAGE =
             Path.of("target", "live-smoke-export-files").toAbsolutePath();
 
-    @Container
     static final GenericContainer<?> ai =
             new GenericContainer<>("contextflow-ai-service:live-smoke")
                     .withEnv("CF_PROVIDER_MODE", "MOCK")
@@ -81,11 +77,15 @@ class MvpBackendLiveSmokeTest {
                             "--no-use-colors")
                     .waitingFor(Wait.forHttp("/health"));
 
-    @Container
     static final PostgreSQLContainer<?> db =
             new PostgreSQLContainer<>(
                     DockerImageName.parse("pgvector/pgvector:0.8.1-pg16")
                             .asCompatibleSubstituteFor("postgres"));
+
+    static {
+        ai.start();
+        db.start();
+    }
 
     @DynamicPropertySource
     static void properties(DynamicPropertyRegistry properties) {
