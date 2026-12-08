@@ -36,7 +36,10 @@ import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 @Service
 @RequiredArgsConstructor
@@ -54,6 +57,7 @@ public class DeletionSessionServiceImpl implements DeletionSessionService {
     private final OperationReceiptService hashing;
     private final BranchKnowledgeService knowledge;
     private final DeletionAbortPublisher abortPublisher;
+    private final PlatformTransactionManager transactionManager;
     private final ObjectMapper json;
 
     @Override
@@ -461,7 +465,10 @@ public class DeletionSessionServiceImpl implements DeletionSessionService {
             UUID stageId,
             ObjectNode payload,
             List<GenerateSourceTurn> turns) {
-        AiCredential credential = credentials.preflight(userId);
+        TransactionTemplate preflightTx = new TransactionTemplate(transactionManager);
+        preflightTx.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        preflightTx.setReadOnly(true);
+        AiCredential credential = preflightTx.execute(tx -> credentials.preflight(userId));
         TaskModelConfig config = models.resolveChatModelConfig(TASK_TYPE);
         if (!"PLATFORM".equals(config.getCredentialOwnerScope())
                 || !"INTERACTIONS".equals(config.getApiInterface())) {

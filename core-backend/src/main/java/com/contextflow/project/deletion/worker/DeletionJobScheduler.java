@@ -21,7 +21,12 @@ public class DeletionJobScheduler {
     private final DeletionCondensationRunner condensationRunner;
     private final ProjectDeletionCleanupRunner cleanupRunner;
     private final AtomicBoolean polling = new AtomicBoolean();
-    private final ExecutorService executor = Executors.newSingleThreadExecutor();
+    private final ExecutorService executor =
+            Executors.newSingleThreadExecutor(runnable -> {
+                Thread thread = new Thread(runnable, "deletion-job-worker");
+                thread.setDaemon(true);
+                return thread;
+            });
 
     @Scheduled(fixedDelayString = "${contextflow.ai.jobs.poll-delay-ms:1000}")
     public void poll() {

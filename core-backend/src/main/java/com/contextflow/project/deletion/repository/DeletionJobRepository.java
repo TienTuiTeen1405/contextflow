@@ -158,7 +158,7 @@ public class DeletionJobRepository {
                                 WITH next AS (
                                     SELECT id FROM contextflow.ai_jobs
                                     WHERE job_type = ? AND status = 'PENDING'
-                                    ORDER BY created_at, id
+                                    ORDER BY created_at, coalesce((result_payload->>'stageOrder')::int, 0), id
                                     LIMIT 1 FOR UPDATE SKIP LOCKED
                                 )
                                 UPDATE contextflow.ai_jobs j
