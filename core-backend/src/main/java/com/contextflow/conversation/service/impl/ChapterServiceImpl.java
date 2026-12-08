@@ -1,6 +1,7 @@
 package com.contextflow.conversation.service.impl;
 
 import com.contextflow.common.api.*;
+import com.contextflow.context.service.ContextBoxRecorder;
 import com.contextflow.conversation.dto.*;
 import com.contextflow.conversation.entity.Chapter;
 import com.contextflow.conversation.mapper.ChapterMapper;
@@ -25,6 +26,7 @@ public class ChapterServiceImpl implements ChapterService {
     private final ChapterMapper mapper;
     private final ConversationScope scope;
     private final CurrentUserProvider identity;
+    private final ContextBoxRecorder contextBoxRecorder;
 
     @Override
     public ChapterView create(
@@ -78,6 +80,10 @@ public class ChapterServiceImpl implements ChapterService {
         layout.supersede(project, id);
         chapters.flush();
         orderChapters(project, stage);
+        if (req.getTitle() != null) {
+            contextBoxRecorder.recordNavigationTarget(
+                    project, conversation, "CHAPTER", current.getId(), current.getTitle());
+        }
         return mapper.toView(current);
     }
 
@@ -141,6 +147,8 @@ public class ChapterServiceImpl implements ChapterService {
         chapter.setEndSequenceNo(end);
         Chapter saved = chapters.saveAndFlush(chapter);
         layout.applyRange(saved);
+        contextBoxRecorder.recordNavigationTarget(
+                project, conversation, "CHAPTER", saved.getId(), saved.getTitle());
         return saved;
     }
 
@@ -231,6 +239,12 @@ public class ChapterServiceImpl implements ChapterService {
         if ("DRAFT".equals(status)) {
             status = previous.equals(content) ? "USER_APPROVED" : "USER_EDITED";
             layout.approve(project, chapter, summary, status, content, identity.getCurrentUserId());
+            contextBoxRecorder.recordNavigationTarget(
+                    project,
+                    conversation,
+                    "CHAPTER",
+                    source.getId(),
+                    source.getTitle() + ": " + content);
         } else if (!List.of("USER_EDITED", "USER_APPROVED").contains(status)
                 || !previous.equals(content)) throw stale();
         SummaryApprovalView result = new SummaryApprovalView();

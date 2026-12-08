@@ -14,6 +14,43 @@ import org.springframework.stereotype.Repository;
 public class ContextBoxItemRepository {
     private final JdbcTemplate jdbcTemplate;
 
+    public void upsert(
+            UUID projectId,
+            UUID conversationId,
+            String targetKind,
+            UUID targetId,
+            String summarySnippet) {
+        int updated =
+                jdbcTemplate.update(
+                        """
+                        UPDATE contextflow.context_box_items
+                        SET conversation_id = coalesce(?, conversation_id),
+                            summary_snippet = ?,
+                            updated_at = now()
+                        WHERE project_id = ? AND target_kind = ? AND target_id = ?
+                          AND link_status = 'AVAILABLE'
+                        """,
+                        conversationId,
+                        summarySnippet,
+                        projectId,
+                        targetKind,
+                        targetId);
+        if (updated == 0) {
+            jdbcTemplate.update(
+                    """
+                    INSERT INTO contextflow.context_box_items (
+                        id, project_id, conversation_id, target_kind, target_id, summary_snippet, link_status
+                    ) VALUES (?, ?, ?, ?, ?, ?, 'AVAILABLE')
+                    """,
+                    UUID.randomUUID(),
+                    projectId,
+                    conversationId,
+                    targetKind,
+                    targetId,
+                    summarySnippet);
+        }
+    }
+
     public List<ContextBoxItemResponse> listByProject(UUID projectId, UUID conversationId) {
         StringBuilder sql =
                 new StringBuilder(
