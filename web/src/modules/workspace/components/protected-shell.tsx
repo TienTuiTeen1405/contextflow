@@ -2,7 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, type ReactNode } from "react";
-import { FolderKanban, Settings } from "lucide-react";
+import { FolderKanban, Settings, Shield } from "lucide-react";
 import {
   DashboardShell,
   type DashboardNavItem,
@@ -48,9 +48,18 @@ export function ProtectedShell({ children }: { children: ReactNode }) {
       href: ROUTES.settings(),
       label: "Cài đặt tài khoản",
       icon: <Settings size={18} />,
-      active:
-        pathname === "/settings" || pathname.startsWith("/settings/"),
+      active: pathname === "/settings" || pathname.startsWith("/settings/"),
     },
+    ...(currentUser?.role === "ADMIN"
+      ? [
+          {
+            href: ROUTES.admin(),
+            label: "Quản trị",
+            icon: <Shield size={18} />,
+            active: pathname === "/admin" || pathname.startsWith("/admin/"),
+          },
+        ]
+      : []),
   ];
 
   return (

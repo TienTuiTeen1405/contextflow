@@ -17,7 +17,15 @@ export const queryKeys = {
     userId: string,
     projectId: string,
     filter?: Record<string, unknown>,
-  ) => ["user", userId, "project", projectId, "conversations", filter ?? {}] as const,
+  ) =>
+    [
+      "user",
+      userId,
+      "project",
+      projectId,
+      "conversations",
+      filter ?? {},
+    ] as const,
   outline: (userId: string, projectId: string, conversationId: string) =>
     [
       "user",
@@ -34,7 +42,16 @@ export const queryKeys = {
     stageId: string,
     filter?: Record<string, unknown>,
   ) =>
-    ["user", userId, "project", projectId, "stage", stageId, "turns", filter ?? {}] as const,
+    [
+      "user",
+      userId,
+      "project",
+      projectId,
+      "stage",
+      stageId,
+      "turns",
+      filter ?? {},
+    ] as const,
   contextIndicator: (
     userId: string,
     projectId: string,
@@ -112,6 +129,22 @@ export const queryKeys = {
       sourceKind,
       sourceId,
     ] as const,
+  adminUsers: (userId: string, filter?: Record<string, unknown>) =>
+    ["user", userId, "admin", "users", filter ?? {}] as const,
+  adminPlatformCredential: (userId: string) =>
+    ["user", userId, "admin", "platform-credential"] as const,
+  adminKekRotationJob: (userId: string, jobId: string) =>
+    ["user", userId, "admin", "kek-rotation-job", jobId] as const,
+  adminTaskModels: (userId: string) =>
+    ["user", userId, "admin", "task-models"] as const,
+  adminSettings: (userId: string) =>
+    ["user", userId, "admin", "settings"] as const,
+  adminQuotaLimits: (userId: string, filter?: Record<string, unknown>) =>
+    ["user", userId, "admin", "quota-limits", filter ?? {}] as const,
+  adminJobs: (userId: string, filter?: Record<string, unknown>) =>
+    ["user", userId, "admin", "jobs", filter ?? {}] as const,
+  adminEmbeddingOutbox: (userId: string, filter?: Record<string, unknown>) =>
+    ["user", userId, "admin", "embedding-outbox", filter ?? {}] as const,
 };
 
 export function clearUserQueries(queryClient: QueryClient): void {
