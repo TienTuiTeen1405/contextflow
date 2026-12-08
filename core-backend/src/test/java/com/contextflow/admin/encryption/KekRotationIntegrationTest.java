@@ -2,16 +2,21 @@ package com.contextflow.admin.encryption;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.contextflow.admin.encryption.worker.KekRotationWorker;
 import com.contextflow.credential.crypto.EnvelopeCryptoService;
 import com.contextflow.credential.dto.CredentialStatus;
 import com.contextflow.credential.dto.DeclaredTier;
 import com.contextflow.credential.entity.AiCredential;
 import com.contextflow.credential.repository.AiCredentialRepository;
 import com.contextflow.identity.UserIdentity;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.List;
@@ -29,6 +34,7 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.testcontainers.containers.PostgreSQLContainer;
@@ -39,7 +45,8 @@ import org.testcontainers.utility.DockerImageName;
 @SpringBootTest(
         properties = {
             "CF_LOCAL_ENV_IMPORT=optional:classpath:/test-no-local-env.properties",
-            "contextflow.ai.worker.scheduling-enabled=false"
+            "contextflow.ai.worker.scheduling-enabled=false",
+            "contextflow.admin.kek-rotation.scheduling-enabled=false"
         })
 @AutoConfigureMockMvc
 @Testcontainers
@@ -90,6 +97,8 @@ class KekRotationIntegrationTest {
     @Autowired private JdbcTemplate jdbc;
     @Autowired private AiCredentialRepository credentials;
     @Autowired private EnvelopeCryptoService crypto;
+    @Autowired private KekRotationWorker kekRotationWorker;
+    @Autowired private ObjectMapper objectMapper;
 
     private UUID userId;
     private UUID adminId;
@@ -107,6 +116,7 @@ class KekRotationIntegrationTest {
 
     @AfterEach
     void cleanDatabase() {
+        jdbc.update("DELETE FROM contextflow.ai_jobs WHERE job_type = 'CREDENTIAL_KEK_ROTATION'");
         jdbc.update(
                 """
                 DELETE FROM contextflow.ai_credentials
@@ -122,7 +132,7 @@ class KekRotationIntegrationTest {
     }
 
     @Test
-    void onlyDatabaseAdminCanRotateKek() throws Exception {
+    void onlyDatabaseAdminCanRotateAndInspectKekJobs() throws Exception {
         performAs(userId, "ROLE_USER", post(ENDPOINT))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.error.code").value("FORBIDDEN"));
@@ -131,28 +141,64 @@ class KekRotationIntegrationTest {
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.error.code").value("FORBIDDEN"));
 
-        performAs(adminId, "ROLE_USER", post(ENDPOINT)).andExpect(status().isOk());
+        MvcResult queued =
+                performAs(adminId, "ROLE_USER", post(ENDPOINT))
+                        .andExpect(status().isAccepted())
+                        .andExpect(jsonPath("$.status").value("PENDING"))
+                        .andExpect(jsonPath("$.jobType").value("CREDENTIAL_KEK_ROTATION"))
+                        .andReturn();
+
+        String jobId = readJobId(queued);
+        performAs(userId, "ROLE_USER", get(ENDPOINT + "/" + jobId))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error.code").value("FORBIDDEN"));
+
+        performAs(adminId, "ROLE_ADMIN", get(ENDPOINT + "/" + jobId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.jobId").value(jobId))
+                .andExpect(jsonPath("$.status").value("PENDING"));
+
+        performAs(adminId, "ROLE_ADMIN", get(ENDPOINT + "/" + UUID.randomUUID()))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error.code").value("RESOURCE_NOT_FOUND"));
     }
 
     @Test
-    void rotatesUserAndPlatformCredentialsWithoutChangingEncryptedSecrets() throws Exception {
-
+    void rotatesUserAndPlatformCredentialsAsynchronouslyWithoutChangingEncryptedSecrets()
+            throws Exception {
         AiCredential userCredential =
                 createCredential(
                         "USER", userId, FIRST_CREDENTIAL_ID, "user-secret-for-kek-rotation");
-
         AiCredential platformCredential =
                 createCredential(
                         "PLATFORM", null, SECOND_CREDENTIAL_ID, "platform-secret-for-kek-rotation");
 
         byte[] userEncryptedSecret = userCredential.getEncryptedSecret().clone();
-
         byte[] platformEncryptedSecret = platformCredential.getEncryptedSecret().clone();
 
         CURRENT_KEK_VERSION.set("v2");
 
+        MvcResult firstEnqueue =
+                performAs(adminId, "ROLE_ADMIN", post(ENDPOINT))
+                        .andExpect(status().isAccepted())
+                        .andExpect(jsonPath("$.status").value("PENDING"))
+                        .andExpect(jsonPath("$.targetKekVersion").value("v2"))
+                        .andReturn();
+        String jobId = readJobId(firstEnqueue);
+
+        // Concurrent/duplicate POST while PENDING returns the same active job idempotently.
         performAs(adminId, "ROLE_ADMIN", post(ENDPOINT))
+                .andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.jobId").value(jobId))
+                .andExpect(jsonPath("$.status").value("PENDING"));
+
+        assertThat(kekRotationWorker.processNextJob()).isTrue();
+        assertThat(kekRotationWorker.processNextJob()).isFalse();
+
+        performAs(adminId, "ROLE_ADMIN", get(ENDPOINT + "/" + jobId))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.jobId").value(jobId))
+                .andExpect(jsonPath("$.status").value("COMPLETED"))
                 .andExpect(jsonPath("$.targetKekVersion").value("v2"))
                 .andExpect(jsonPath("$.total").value(2))
                 .andExpect(jsonPath("$.rewrapped").value(2))
@@ -160,14 +206,11 @@ class KekRotationIntegrationTest {
                 .andExpect(jsonPath("$.skipped").value(0));
 
         AiCredential rotatedUser = credentials.findById(FIRST_CREDENTIAL_ID).orElseThrow();
-
         AiCredential rotatedPlatform = credentials.findById(SECOND_CREDENTIAL_ID).orElseThrow();
 
         assertThat(rotatedUser.getKekVersion()).isEqualTo("v2");
         assertThat(rotatedPlatform.getKekVersion()).isEqualTo("v2");
-
         assertThat(rotatedUser.getEncryptedSecret()).containsExactly(userEncryptedSecret);
-
         assertThat(rotatedPlatform.getEncryptedSecret()).containsExactly(platformEncryptedSecret);
 
         assertThat(
@@ -177,10 +220,7 @@ class KekRotationIntegrationTest {
                                 rotatedUser.getKekVersion(),
                                 rotatedUser.getEncryptedSecret(),
                                 rotatedUser.getWrappedDek()))
-                .isEqualTo(
-                        "user-secret-for-kek-rotation"
-                                .getBytes(java.nio.charset.StandardCharsets.UTF_8));
-
+                .isEqualTo("user-secret-for-kek-rotation".getBytes(StandardCharsets.UTF_8));
         assertThat(
                         crypto.decrypt(
                                 null,
@@ -188,93 +228,103 @@ class KekRotationIntegrationTest {
                                 rotatedPlatform.getKekVersion(),
                                 rotatedPlatform.getEncryptedSecret(),
                                 rotatedPlatform.getWrappedDek()))
-                .isEqualTo(
-                        "platform-secret-for-kek-rotation"
-                                .getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                .isEqualTo("platform-secret-for-kek-rotation".getBytes(StandardCharsets.UTF_8));
     }
 
     @Test
-    void failedRotationRollsBackPreviouslyRewrappedCredentials() throws Exception {
-
+    void failedAsyncRotationRollsBackPreviouslyRewrappedCredentialsAndMarksJobFailed()
+            throws Exception {
         AiCredential validCredential =
                 createCredential("USER", userId, FIRST_CREDENTIAL_ID, "valid-secret-for-rollback");
-
         AiCredential corruptedCredential =
                 createCredential(
                         "PLATFORM", null, SECOND_CREDENTIAL_ID, "corrupted-secret-for-rollback");
 
         byte[] originalValidWrappedDek = validCredential.getWrappedDek().clone();
-
-        byte[] originalCorruptedWrappedDek = corruptedCredential.getWrappedDek().clone();
-
         byte[] originalValidSecret = validCredential.getEncryptedSecret().clone();
-
         byte[] corruptedDek = corruptedCredential.getWrappedDek().clone();
-
         corruptedDek[corruptedDek.length - 1] ^= 0x01;
-
         corruptedCredential.setWrappedDek(corruptedDek);
         credentials.saveAndFlush(corruptedCredential);
 
         CURRENT_KEK_VERSION.set("v2");
 
-        performAs(adminId, "ROLE_ADMIN", post(ENDPOINT)).andExpect(status().isServiceUnavailable());
+        MvcResult enqueued =
+                performAs(adminId, "ROLE_ADMIN", post(ENDPOINT))
+                        .andExpect(status().isAccepted())
+                        .andReturn();
+        String jobId = readJobId(enqueued);
+
+        assertThat(kekRotationWorker.processNextJob()).isTrue();
+
+        performAs(adminId, "ROLE_ADMIN", get(ENDPOINT + "/" + jobId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("FAILED"))
+                .andExpect(jsonPath("$.errorCode").value("PROVIDER_UNAVAILABLE"));
 
         AiCredential unchangedValid = credentials.findById(FIRST_CREDENTIAL_ID).orElseThrow();
-
         AiCredential unchangedCorrupted = credentials.findById(SECOND_CREDENTIAL_ID).orElseThrow();
 
         assertThat(unchangedValid.getKekVersion()).isEqualTo("v1");
-
         assertThat(unchangedValid.getWrappedDek()).containsExactly(originalValidWrappedDek);
-
         assertThat(unchangedValid.getEncryptedSecret()).containsExactly(originalValidSecret);
-
         assertThat(unchangedCorrupted.getKekVersion()).isEqualTo("v1");
-
         assertThat(unchangedCorrupted.getWrappedDek()).containsExactly(corruptedDek);
-
         assertThat(unchangedCorrupted.getStatus()).isEqualTo(CredentialStatus.ACTIVE);
     }
 
     @Test
-    void secondRotationSkipsCredentialsAlreadyUsingCurrentKek() throws Exception {
-
+    void secondRotationJobSkipsCredentialsAlreadyUsingCurrentKek() throws Exception {
         createCredential("USER", userId, FIRST_CREDENTIAL_ID, "idempotent-secret");
-
         CURRENT_KEK_VERSION.set("v2");
 
-        performAs(adminId, "ROLE_ADMIN", post(ENDPOINT))
+        MvcResult firstEnqueue =
+                performAs(adminId, "ROLE_ADMIN", post(ENDPOINT))
+                        .andExpect(status().isAccepted())
+                        .andReturn();
+        String firstJobId = readJobId(firstEnqueue);
+        assertThat(kekRotationWorker.processNextJob()).isTrue();
+
+        performAs(adminId, "ROLE_ADMIN", get(ENDPOINT + "/" + firstJobId))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("COMPLETED"))
                 .andExpect(jsonPath("$.rewrapped").value(1))
                 .andExpect(jsonPath("$.skipped").value(0));
 
         AiCredential rotated = credentials.findById(FIRST_CREDENTIAL_ID).orElseThrow();
-
         byte[] wrappedDekAfterFirstRotation = rotated.getWrappedDek().clone();
 
-        performAs(adminId, "ROLE_ADMIN", post(ENDPOINT))
+        MvcResult secondEnqueue =
+                performAs(adminId, "ROLE_ADMIN", post(ENDPOINT))
+                        .andExpect(status().isAccepted())
+                        .andReturn();
+        String secondJobId = readJobId(secondEnqueue);
+        assertThat(secondJobId).isNotEqualTo(firstJobId);
+        assertThat(kekRotationWorker.processNextJob()).isTrue();
+
+        performAs(adminId, "ROLE_ADMIN", get(ENDPOINT + "/" + secondJobId))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("COMPLETED"))
                 .andExpect(jsonPath("$.rewrapped").value(0))
                 .andExpect(jsonPath("$.skipped").value(1));
 
         AiCredential afterSecondRotation = credentials.findById(FIRST_CREDENTIAL_ID).orElseThrow();
-
         assertThat(afterSecondRotation.getKekVersion()).isEqualTo("v2");
-
         assertThat(afterSecondRotation.getWrappedDek())
                 .containsExactly(wrappedDekAfterFirstRotation);
+    }
+
+    private String readJobId(MvcResult result) throws Exception {
+        JsonNode json = objectMapper.readTree(result.getResponse().getContentAsString());
+        return json.get("jobId").asText();
     }
 
     private AiCredential createCredential(
             String ownerScope, UUID ownerUserId, UUID credentialId, String apiKey)
             throws Exception {
-
         EnvelopeCryptoService.EncryptedSecret encrypted =
                 crypto.encrypt(ownerUserId, credentialId, apiKey);
-
         Instant now = Instant.now();
-
         AiCredential credential =
                 AiCredential.builder()
                         .id(credentialId)
@@ -292,7 +342,6 @@ class KekRotationIntegrationTest {
                         .createdAt(now)
                         .updatedAt(now)
                         .build();
-
         return credentials.saveAndFlush(credential);
     }
 
@@ -311,18 +360,15 @@ class KekRotationIntegrationTest {
 
     private ResultActions performAs(
             UUID id, String authority, MockHttpServletRequestBuilder request) throws Exception {
-
         var authentication =
                 UsernamePasswordAuthenticationToken.authenticated(
                         new TestUserIdentity(id),
                         null,
                         List.of(new SimpleGrantedAuthority(authority)));
-
         return mvc.perform(request.with(authentication(authentication)));
     }
 
     private static final class TestUserIdentity implements UserIdentity {
-
         private final UUID userId;
 
         private TestUserIdentity(UUID userId) {

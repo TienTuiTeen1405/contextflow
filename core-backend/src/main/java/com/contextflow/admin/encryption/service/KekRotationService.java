@@ -1,7 +1,10 @@
 package com.contextflow.admin.encryption.service;
 
-import com.contextflow.admin.encryption.dto.KekRotationResponse;
+import com.contextflow.admin.encryption.dto.KekRotationJobResponse;
+import java.util.UUID;
 
 public interface KekRotationService {
-    KekRotationResponse rotate();
+    KekRotationJobResponse enqueueRotation(UUID correlationId);
+
+    KekRotationJobResponse getJob(UUID jobId);
 }
