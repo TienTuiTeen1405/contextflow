@@ -8,9 +8,7 @@ public enum GenerationTask {
     CHAPTER_SUMMARY_GENERATION;
 
     public boolean isCondense() {
-        return this == MAIN_STAGE_CONDENSATION
-                || this == SUB_BRANCH_CHERRY_PICK_CONDENSE
-                || this == SUB_BRANCH_CONDENSE_ALL;
+        return this == SUB_BRANCH_CHERRY_PICK_CONDENSE || this == SUB_BRANCH_CONDENSE_ALL;
     }
 
     public String scope() {
