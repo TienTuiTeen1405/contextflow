@@ -22,16 +22,9 @@ public class AdminPromptTemplateServiceImpl implements AdminPromptTemplateServic
 
     @Override
     @Transactional(readOnly = true)
-    public List<AdminPromptTemplateResponse> list(PromptTaskType taskType, Boolean activeOnly) {
+    public List<AdminPromptTemplateResponse> list(PromptTaskType taskType) {
         adminAccessGuard.requireAdmin();
-        return repository.findAll(taskType, Boolean.TRUE.equals(activeOnly));
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public AdminPromptTemplateResponse get(UUID id) {
-        adminAccessGuard.requireAdmin();
-        return repository.findById(id).orElseThrow(ApiProblem::missing);
+        return repository.findAll(taskType);
     }
 
     @Override
@@ -39,24 +32,9 @@ public class AdminPromptTemplateServiceImpl implements AdminPromptTemplateServic
     public AdminPromptTemplateResponse create(AdminPromptTemplateCreateRequest request) {
         UUID adminUserId = adminAccessGuard.requireAdmin();
 
-        if (request == null || request.getTaskType() == null) {
-            throw ApiProblem.invalid("taskType is required.");
-        }
-        if (request.getName() == null || request.getName().isBlank()) {
-            throw ApiProblem.invalid("Prompt template name is required.");
-        }
-        if (request.getTemplateBody() == null || request.getTemplateBody().isBlank()) {
-            throw ApiProblem.invalid("templateBody is required.");
-        }
-
         PromptTaskType taskType = request.getTaskType();
         repository.lockTaskType(taskType);
         int nextVersion = repository.nextVersion(taskType);
-
-        boolean shouldActivate = Boolean.TRUE.equals(request.getActivate());
-        if (shouldActivate) {
-            repository.deactivateActiveForTask(taskType, null);
-        }
 
         return repository.insert(
                 UUID.randomUUID(),
@@ -64,7 +42,7 @@ public class AdminPromptTemplateServiceImpl implements AdminPromptTemplateServic
                 nextVersion,
                 request.getName().trim(),
                 request.getTemplateBody(),
-                shouldActivate,
+                false,
                 adminUserId);
     }
 
@@ -76,7 +54,7 @@ public class AdminPromptTemplateServiceImpl implements AdminPromptTemplateServic
         AdminPromptTemplateResponse target =
                 repository.findById(id).orElseThrow(ApiProblem::missing);
         repository.lockTaskType(target.getTaskType());
-        repository.deactivateActiveForTask(target.getTaskType(), id);
+        repository.deactivateActiveForTask(target.getTaskType());
 
         return repository.activateById(id, adminUserId).orElseThrow(ApiProblem::missing);
     }

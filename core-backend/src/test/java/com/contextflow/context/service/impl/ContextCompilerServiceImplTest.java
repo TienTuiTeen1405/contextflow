@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
+import com.contextflow.admin.prompt.repository.PromptTemplateRepository;
 import com.contextflow.common.api.ApiProblem;
 import com.contextflow.common.api.ErrorCode;
 import com.contextflow.context.budget.ContextBudgetManager;
@@ -64,6 +65,7 @@ class ContextCompilerServiceImplTest {
 
     @Mock private CurrentUserProvider currentUserProvider;
     @Mock private ContextSourceRepository contextSourceRepository;
+    @Mock private PromptTemplateRepository promptTemplateRepository;
     @Mock private KnowledgeRetrievalPort knowledgeRetrievalPort;
     @Mock private SourceOfTruthPort sourceOfTruthPort;
 
@@ -75,7 +77,8 @@ class ContextCompilerServiceImplTest {
         service =
                 new ContextCompilerServiceImpl(
                         currentUserProvider,
-                        new ContextReadSnapshotLoader(contextSourceRepository),
+                        new ContextReadSnapshotLoader(
+                                contextSourceRepository, promptTemplateRepository),
                         new IntentResolver(),
                         knowledgeRetrievalPort,
                         sourceOfTruthPort,
@@ -641,7 +644,7 @@ class ContextCompilerServiceImplTest {
         stubBaseScope(false, false);
 
         // 1. Active DB prompt template for CHAT_MAIN
-        when(contextSourceRepository.findActivePromptTemplateBody("CHAT_MAIN"))
+        when(promptTemplateRepository.findActiveTemplateBody("CHAT_MAIN"))
                 .thenReturn(Optional.of("Active DB CHAT_MAIN prompt template"));
 
         CompiledContextResult activeMainResult =
@@ -689,7 +692,7 @@ class ContextCompilerServiceImplTest {
                 .thenReturn(List.of());
         when(contextSourceRepository.findNonActiveHistoryTurns(any(), eq(subBranchId), anySet()))
                 .thenReturn(List.of());
-        when(contextSourceRepository.findActivePromptTemplateBody("CHAT_SUB_BRANCH"))
+        when(promptTemplateRepository.findActiveTemplateBody("CHAT_SUB_BRANCH"))
                 .thenReturn(Optional.empty());
 
         CompiledContextResult fallbackSubResult =
@@ -768,6 +771,9 @@ class ContextCompilerServiceImplTest {
                                 .build());
         lenient()
                 .when(contextSourceRepository.findConfiguredSoftCapTokens())
+                .thenReturn(Optional.empty());
+        lenient()
+                .when(promptTemplateRepository.findActiveTemplateBody(anyString()))
                 .thenReturn(Optional.empty());
         lenient()
                 .when(knowledgeRetrievalPort.retrieve(any()))

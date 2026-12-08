@@ -47,22 +47,8 @@ public class AdminPromptTemplateController {
             description = "VALIDATION_ERROR",
             content = @Content(schema = @Schema(implementation = ErrorEnvelope.class)))
     public List<AdminPromptTemplateResponse> list(
-            @RequestParam(required = false) PromptTaskType taskType,
-            @RequestParam(required = false) Boolean activeOnly) {
-        return service.list(taskType, activeOnly);
-    }
-
-    @GetMapping("/{id}")
-    @ApiResponse(
-            responseCode = "200",
-            description = "Prompt template detail",
-            useReturnTypeSchema = true)
-    @ApiResponse(
-            responseCode = "404",
-            description = "RESOURCE_NOT_FOUND",
-            content = @Content(schema = @Schema(implementation = ErrorEnvelope.class)))
-    public AdminPromptTemplateResponse get(@PathVariable UUID id) {
-        return service.get(id);
+            @RequestParam(required = false) PromptTaskType taskType) {
+        return service.list(taskType);
     }
 
     @PostMapping

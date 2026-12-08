@@ -8,9 +8,7 @@ import java.util.UUID;
 
 public interface AdminPromptTemplateService {
 
-    List<AdminPromptTemplateResponse> list(PromptTaskType taskType, Boolean activeOnly);
-
-    AdminPromptTemplateResponse get(UUID id);
+    List<AdminPromptTemplateResponse> list(PromptTaskType taskType);
 
     AdminPromptTemplateResponse create(AdminPromptTemplateCreateRequest request);
 

@@ -24,7 +24,4 @@ public class AdminPromptTemplateCreateRequest {
     @NotBlank
     @JsonSetter(nulls = Nulls.FAIL)
     private String templateBody;
-
-    @JsonSetter(nulls = Nulls.FAIL)
-    private Boolean activate = false;
 }

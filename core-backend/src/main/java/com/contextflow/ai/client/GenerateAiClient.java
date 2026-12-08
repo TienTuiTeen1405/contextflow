@@ -89,8 +89,6 @@ public class GenerateAiClient {
         }
         return promptTemplateRepository
                 .findActiveTemplateBody(taskType)
-                .map(String::trim)
-                .filter(body -> !body.isBlank())
                 .orElse(DEFAULT_PLATFORM_POLICY);
     }
 

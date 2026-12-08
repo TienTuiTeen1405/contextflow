@@ -18,22 +18,18 @@ public class PromptTemplateRepository {
 
     private final JdbcTemplate jdbcTemplate;
 
-    public List<AdminPromptTemplateResponse> findAll(PromptTaskType taskType, boolean activeOnly) {
+    public List<AdminPromptTemplateResponse> findAll(PromptTaskType taskType) {
         StringBuilder sql =
                 new StringBuilder(
                         """
                         SELECT id, task_type, version, name, template_body,
                                is_active, updated_by_user_id, created_at
                         FROM contextflow.prompt_templates
-                        WHERE 1 = 1
                         """);
         List<Object> args = new ArrayList<>();
         if (taskType != null) {
-            sql.append(" AND task_type = ?");
+            sql.append(" WHERE task_type = ?");
             args.add(taskType.name());
-        }
-        if (activeOnly) {
-            sql.append(" AND is_active = true");
         }
         sql.append(" ORDER BY task_type ASC, version DESC, id ASC");
         return jdbcTemplate.query(sql.toString(), this::mapRow, args.toArray());
@@ -96,28 +92,15 @@ public class PromptTemplateRepository {
         return next == null ? 1 : next;
     }
 
-    public void deactivateActiveForTask(PromptTaskType taskType, UUID exceptId) {
-        if (exceptId == null) {
-            jdbcTemplate.update(
-                    """
-                    UPDATE contextflow.prompt_templates
-                    SET is_active = false
-                    WHERE task_type = ?
-                      AND is_active = true
-                    """,
-                    taskType.name());
-        } else {
-            jdbcTemplate.update(
-                    """
-                    UPDATE contextflow.prompt_templates
-                    SET is_active = false
-                    WHERE task_type = ?
-                      AND is_active = true
-                      AND id <> ?
-                    """,
-                    taskType.name(),
-                    exceptId);
-        }
+    public void deactivateActiveForTask(PromptTaskType taskType) {
+        jdbcTemplate.update(
+                """
+                UPDATE contextflow.prompt_templates
+                SET is_active = false
+                WHERE task_type = ?
+                  AND is_active = true
+                """,
+                taskType.name());
     }
 
     public AdminPromptTemplateResponse insert(
