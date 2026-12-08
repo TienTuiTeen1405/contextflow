@@ -2,6 +2,7 @@ param(
     [string]$TextModel = "",
     [string]$EmbeddingModel = "",
     [switch]$UseExistingDbKeys,
+    [switch]$Docker,
     [switch]$SkipSmokeTest,
     [switch]$KeepSmokeProject,
     [switch]$KeepServicesRunning
@@ -81,7 +82,7 @@ function Wait-ForJobStatus([string]$Url, [string[]]$TerminalStatuses, [int]$Time
 
 $coreEnv = Read-DotEnvFile (Join-Path $RepoRoot "core-backend\.env")
 $infraEnv = Read-DotEnvFile (Join-Path $RepoRoot "infra\.env")
-$corePort = if ($coreEnv["CF_CORE_PORT"]) { $coreEnv["CF_CORE_PORT"] } else { "18080" }
+$corePort = if ($Docker) { "8080" } elseif ($coreEnv["CF_CORE_PORT"]) { $coreEnv["CF_CORE_PORT"] } else { "18080" }
 $coreBase = "http://127.0.0.1:$corePort"
 $aiPort = "18000"
 $aiBase = "http://127.0.0.1:$aiPort"
@@ -126,99 +127,118 @@ try {
         Write-Host "Using existing ACTIVE PLATFORM and USER credentials from PostgreSQL (-UseExistingDbKeys)."
     }
 
-    Write-Host "`n[1/5] Starting PostgreSQL (infra/compose.yaml)..." -ForegroundColor Yellow
-    docker compose --env-file (Join-Path $RepoRoot "infra\.env") -f (Join-Path $RepoRoot "infra\compose.yaml") up -d --wait postgres
-    if ($LASTEXITCODE -ne 0) { throw "Failed to start postgres container." }
-
-    Write-Host "[2/5] Checking/Starting ai-service in GEMINI_INTERACTIONS mode..." -ForegroundColor Yellow
-    $aiUp = $false
-    $aiHeaders = @{ Authorization = "Bearer $($coreEnv['CF_INTERNAL_SERVICE_TOKEN'])" }
-    try {
-        $aiHealth = Invoke-RestMethod -Method GET -Uri "$aiBase/health" -TimeoutSec 2
-        if ($aiHealth.status -eq "UP") {
-            $aiStatus = Invoke-RestMethod -Method GET -Uri "$aiBase/internal/v1/ai/status" -Headers $aiHeaders -TimeoutSec 2
-            if ($aiStatus.mode -ne "GEMINI_INTERACTIONS") {
-                throw "ai-service on $aiBase is already running in '$($aiStatus.mode)' mode. Stop it first and re-run."
-            }
-            $aiUp = $true
-            Write-Host "   -> ai-service already running in GEMINI_INTERACTIONS mode."
-        }
-    } catch {
-        if ($_.Exception.Message -like "*already running*") { throw }
-    }
-    if (-not $aiUp) {
-        $aiOutLog = Join-Path $env:TEMP "cf-real-ai-service.out.log"
-        $aiErrLog = Join-Path $env:TEMP "cf-real-ai-service.err.log"
+    if ($Docker) {
+        Write-Host "`n[1-3/5] Building & starting full Docker stack (postgres + ai-service + core-backend + web)..." -ForegroundColor Yellow
         $env:CF_PROVIDER_MODE = "GEMINI_INTERACTIONS"
-        $env:CF_INTERNAL_SERVICE_TOKEN = $coreEnv["CF_INTERNAL_SERVICE_TOKEN"]
-        $venvUvicorn = Join-Path $RepoRoot "ai-service\.venv\Scripts\uvicorn.exe"
-        if (Test-Path $venvUvicorn) {
-            $aiProc = Start-Process -FilePath $venvUvicorn `
-                -ArgumentList "app.main:app", "--host", "127.0.0.1", "--port", $aiPort `
-                -WorkingDirectory (Join-Path $RepoRoot "ai-service") `
-                -RedirectStandardOutput $aiOutLog `
-                -RedirectStandardError $aiErrLog `
-                -PassThru
-        } else {
-            $aiProc = Start-Process -FilePath "uv" `
-                -ArgumentList "run", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", $aiPort `
-                -WorkingDirectory (Join-Path $RepoRoot "ai-service") `
-                -RedirectStandardOutput $aiOutLog `
-                -RedirectStandardError $aiErrLog `
-                -PassThru
-        }
-        $deadline = (Get-Date).AddSeconds(45)
-        while ((Get-Date) -lt $deadline) {
-            Start-Sleep -Milliseconds 750
-            try {
-                $h = Invoke-RestMethod -Method GET -Uri "$aiBase/health" -TimeoutSec 2
-                if ($h.status -eq "UP") {
-                    $st = Invoke-RestMethod -Method GET -Uri "$aiBase/internal/v1/ai/status" -Headers $aiHeaders -TimeoutSec 2
-                    if ($st.mode -eq "GEMINI_INTERACTIONS") { $aiUp = $true; break }
-                }
-            } catch {}
-        }
-        if (-not $aiUp) { throw "ai-service failed to become healthy. Check $aiErrLog" }
-        Write-Host "   -> ai-service started (PID=$($aiProc.Id), mode=GEMINI_INTERACTIONS)."
-    }
-
-    Write-Host "[3/5] Checking/Starting core-backend (local-demo + GEMINI_INTERACTIONS)..." -ForegroundColor Yellow
-    $coreUp = $false
-    try {
-        $ch = Invoke-RestMethod -Method GET -Uri "$coreBase/actuator/health/readiness" -TimeoutSec 2
-        if ($ch.status -eq "UP") { $coreUp = $true; Write-Host "   -> core-backend already running on $coreBase." }
-    } catch {}
-    if (-not $coreUp) {
-        $coreOutLog = Join-Path $env:TEMP "cf-real-core-backend.out.log"
-        $coreErrLog = Join-Path $env:TEMP "cf-real-core-backend.err.log"
         $env:SPRING_PROFILES_ACTIVE = "local-demo"
-        $env:CF_PROVIDER_MODE = "GEMINI_INTERACTIONS"
-        $jarPath = Join-Path $RepoRoot "core-backend\target\core-backend-0.1.0-SNAPSHOT.jar"
-        if (Test-Path $jarPath) {
-            $coreProc = Start-Process -FilePath "java" `
-                -ArgumentList "-jar", $jarPath `
-                -WorkingDirectory (Join-Path $RepoRoot "core-backend") `
-                -RedirectStandardOutput $coreOutLog `
-                -RedirectStandardError $coreErrLog `
-                -PassThru
-        } else {
-            $coreProc = Start-Process -FilePath (Join-Path $RepoRoot "core-backend\mvnw.cmd") `
-                -ArgumentList "spring-boot:run" `
-                -WorkingDirectory (Join-Path $RepoRoot "core-backend") `
-                -RedirectStandardOutput $coreOutLog `
-                -RedirectStandardError $coreErrLog `
-                -PassThru
+        $env:CF_CREDENTIAL_KEK_V1 = $coreEnv["CF_CREDENTIAL_KEK_V1"]
+        docker compose --env-file (Join-Path $RepoRoot "infra\.env") -f (Join-Path $RepoRoot "infra\compose.yaml") up --build -d --wait --wait-timeout 240
+        if ($LASTEXITCODE -ne 0) { throw "Failed to start full Docker stack." }
+
+        $aiMode = (docker exec contextflow-ai-service-1 python -c "import urllib.request, os, json; req = urllib.request.Request('http://127.0.0.1:8000/internal/v1/ai/status', headers={'Authorization': 'Bearer ' + os.environ['CF_INTERNAL_SERVICE_TOKEN']}); print(json.loads(urllib.request.urlopen(req, timeout=5).read())['mode'])").Trim()
+        if ($aiMode -ne "GEMINI_INTERACTIONS") {
+            throw "contextflow-ai-service-1 is running in '$aiMode' instead of GEMINI_INTERACTIONS."
         }
-        $deadline = (Get-Date).AddSeconds(90)
-        while ((Get-Date) -lt $deadline) {
-            Start-Sleep -Milliseconds 1000
-            try {
-                $ch = Invoke-RestMethod -Method GET -Uri "$coreBase/actuator/health/readiness" -TimeoutSec 2
-                if ($ch.status -eq "UP") { $coreUp = $true; break }
-            } catch {}
+        $webHealth = Invoke-WebRequest -UseBasicParsing -Uri "http://127.0.0.1:3000/api/health" -TimeoutSec 5
+        if ($webHealth.StatusCode -ne 200) {
+            throw "contextflow-web-1 health check returned $($webHealth.StatusCode)."
         }
-        if (-not $coreUp) { throw "core-backend failed readiness check. Check $coreErrLog" }
-        Write-Host "   -> core-backend ready (PID=$($coreProc.Id))."
+        Write-Host "   -> Docker stack healthy (ai-service=$aiMode, core-backend=$coreBase, web=http://127.0.0.1:3000)." -ForegroundColor Green
+    } else {
+        Write-Host "`n[1/5] Starting PostgreSQL (infra/compose.yaml)..." -ForegroundColor Yellow
+        docker compose --env-file (Join-Path $RepoRoot "infra\.env") -f (Join-Path $RepoRoot "infra\compose.yaml") up -d --wait postgres
+        if ($LASTEXITCODE -ne 0) { throw "Failed to start postgres container." }
+
+        Write-Host "[2/5] Checking/Starting ai-service in GEMINI_INTERACTIONS mode..." -ForegroundColor Yellow
+        $aiUp = $false
+        $aiHeaders = @{ Authorization = "Bearer $($coreEnv['CF_INTERNAL_SERVICE_TOKEN'])" }
+        try {
+            $aiHealth = Invoke-RestMethod -Method GET -Uri "$aiBase/health" -TimeoutSec 2
+            if ($aiHealth.status -eq "UP") {
+                $aiStatus = Invoke-RestMethod -Method GET -Uri "$aiBase/internal/v1/ai/status" -Headers $aiHeaders -TimeoutSec 2
+                if ($aiStatus.mode -ne "GEMINI_INTERACTIONS") {
+                    throw "ai-service on $aiBase is already running in '$($aiStatus.mode)' mode. Stop it first and re-run."
+                }
+                $aiUp = $true
+                Write-Host "   -> ai-service already running in GEMINI_INTERACTIONS mode."
+            }
+        } catch {
+            if ($_.Exception.Message -like "*already running*") { throw }
+        }
+        if (-not $aiUp) {
+            $aiOutLog = Join-Path $env:TEMP "cf-real-ai-service.out.log"
+            $aiErrLog = Join-Path $env:TEMP "cf-real-ai-service.err.log"
+            $env:CF_PROVIDER_MODE = "GEMINI_INTERACTIONS"
+            $env:CF_INTERNAL_SERVICE_TOKEN = $coreEnv["CF_INTERNAL_SERVICE_TOKEN"]
+            $venvUvicorn = Join-Path $RepoRoot "ai-service\.venv\Scripts\uvicorn.exe"
+            if (Test-Path $venvUvicorn) {
+                $aiProc = Start-Process -FilePath $venvUvicorn `
+                    -ArgumentList "app.main:app", "--host", "127.0.0.1", "--port", $aiPort `
+                    -WorkingDirectory (Join-Path $RepoRoot "ai-service") `
+                    -RedirectStandardOutput $aiOutLog `
+                    -RedirectStandardError $aiErrLog `
+                    -PassThru
+            } else {
+                $aiProc = Start-Process -FilePath "uv" `
+                    -ArgumentList "run", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", $aiPort `
+                    -WorkingDirectory (Join-Path $RepoRoot "ai-service") `
+                    -RedirectStandardOutput $aiOutLog `
+                    -RedirectStandardError $aiErrLog `
+                    -PassThru
+            }
+            $deadline = (Get-Date).AddSeconds(45)
+            while ((Get-Date) -lt $deadline) {
+                Start-Sleep -Milliseconds 750
+                try {
+                    $h = Invoke-RestMethod -Method GET -Uri "$aiBase/health" -TimeoutSec 2
+                    if ($h.status -eq "UP") {
+                        $st = Invoke-RestMethod -Method GET -Uri "$aiBase/internal/v1/ai/status" -Headers $aiHeaders -TimeoutSec 2
+                        if ($st.mode -eq "GEMINI_INTERACTIONS") { $aiUp = $true; break }
+                    }
+                } catch {}
+            }
+            if (-not $aiUp) { throw "ai-service failed to become healthy. Check $aiErrLog" }
+            Write-Host "   -> ai-service started (PID=$($aiProc.Id), mode=GEMINI_INTERACTIONS)."
+        }
+
+        Write-Host "[3/5] Checking/Starting core-backend (local-demo + GEMINI_INTERACTIONS)..." -ForegroundColor Yellow
+        $coreUp = $false
+        try {
+            $ch = Invoke-RestMethod -Method GET -Uri "$coreBase/actuator/health/readiness" -TimeoutSec 2
+            if ($ch.status -eq "UP") { $coreUp = $true; Write-Host "   -> core-backend already running on $coreBase." }
+        } catch {}
+        if (-not $coreUp) {
+            $coreOutLog = Join-Path $env:TEMP "cf-real-core-backend.out.log"
+            $coreErrLog = Join-Path $env:TEMP "cf-real-core-backend.err.log"
+            $env:SPRING_PROFILES_ACTIVE = "local-demo"
+            $env:CF_PROVIDER_MODE = "GEMINI_INTERACTIONS"
+            $jarPath = Join-Path $RepoRoot "core-backend\target\core-backend-0.1.0-SNAPSHOT.jar"
+            if (Test-Path $jarPath) {
+                $coreProc = Start-Process -FilePath "java" `
+                    -ArgumentList "-jar", $jarPath `
+                    -WorkingDirectory (Join-Path $RepoRoot "core-backend") `
+                    -RedirectStandardOutput $coreOutLog `
+                    -RedirectStandardError $coreErrLog `
+                    -PassThru
+            } else {
+                $coreProc = Start-Process -FilePath (Join-Path $RepoRoot "core-backend\mvnw.cmd") `
+                    -ArgumentList "spring-boot:run" `
+                    -WorkingDirectory (Join-Path $RepoRoot "core-backend") `
+                    -RedirectStandardOutput $coreOutLog `
+                    -RedirectStandardError $coreErrLog `
+                    -PassThru
+            }
+            $deadline = (Get-Date).AddSeconds(90)
+            while ((Get-Date) -lt $deadline) {
+                Start-Sleep -Milliseconds 1000
+                try {
+                    $ch = Invoke-RestMethod -Method GET -Uri "$coreBase/actuator/health/readiness" -TimeoutSec 2
+                    if ($ch.status -eq "UP") { $coreUp = $true; break }
+                } catch {}
+            }
+            if (-not $coreUp) { throw "core-backend failed readiness check. Check $coreErrLog" }
+            Write-Host "   -> core-backend ready (PID=$($coreProc.Id))."
+        }
     }
 
     $pgUser = $infraEnv["POSTGRES_USER"]
@@ -348,7 +368,11 @@ try {
             Write-Warning "Failed to clean up smoke project ${projectId}: $($_.Exception.Message)"
         }
     }
+    Remove-Item Env:CF_CREDENTIAL_KEK_V1 -ErrorAction SilentlyContinue
     if (-not $KeepServicesRunning) {
+        if ($Docker) {
+            docker compose --env-file (Join-Path $RepoRoot "infra\.env") -f (Join-Path $RepoRoot "infra\compose.yaml") stop web core-backend ai-service | Out-Null
+        }
         if ($coreProc -and -not $coreProc.HasExited) { & taskkill /PID $coreProc.Id /T /F 2>$null | Out-Null }
         if ($aiProc -and -not $aiProc.HasExited) { & taskkill /PID $aiProc.Id /T /F 2>$null | Out-Null }
     }
