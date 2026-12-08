@@ -14,11 +14,13 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.Instant;
 import java.util.*;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class WorkspaceGenerationWorker {
@@ -45,8 +47,18 @@ public class WorkspaceGenerationWorker {
         try {
             run(job);
         } catch (ApiProblem e) {
+            log.warn(
+                    "Generation job failed jobId={} task={} code={}",
+                    job.getId(),
+                    job.getTask(),
+                    e.code().name());
             jobs.fail(job, e.code().name());
         } catch (RuntimeException e) {
+            log.warn(
+                    "Generation job failed jobId={} task={} exc={}",
+                    job.getId(),
+                    job.getTask(),
+                    e.getClass().getSimpleName());
             jobs.fail(job, ErrorCode.PROVIDER_UNAVAILABLE.name());
         } finally {
             SecurityContextHolder.setContext(previous);
@@ -126,7 +138,12 @@ public class WorkspaceGenerationWorker {
         var data = job.getPayload();
         if (job.getTask() == GenerationTask.CHAPTER_TOPIC_DETECTION) {
             var proposals = parsed.path("chapters");
-            if (!proposals.isArray() || proposals.isEmpty()) throw invalidResult();
+            if (!proposals.isArray() || proposals.isEmpty()) {
+                log.warn(
+                        "Invalid CHAPTER_TOPIC_DETECTION result: proposals empty or non-array (turnCount={})",
+                        sources.getTurns().size());
+                throw invalidResult();
+            }
             int next = 1;
             var suggestions = json.createArrayNode();
             for (JsonNode item : proposals) {
@@ -137,7 +154,16 @@ public class WorkspaceGenerationWorker {
                         || !item.path("last").isIntegralNumber()
                         || first != next
                         || last < first
-                        || last > sources.getTurns().size()) throw invalidResult();
+                        || last > sources.getTurns().size()) {
+                    log.warn(
+                            "Invalid CHAPTER_TOPIC_DETECTION range: first={} last={} expectedNext={} turnCount={} blankTitle={}",
+                            first,
+                            last,
+                            next,
+                            sources.getTurns().size(),
+                            title.isBlank());
+                    throw invalidResult();
+                }
                 suggestions
                         .addObject()
                         .put("title", title)
@@ -145,7 +171,13 @@ public class WorkspaceGenerationWorker {
                         .put("endSequenceNo", sources.getTurns().get(last - 1).getSequence());
                 next = last + 1;
             }
-            if (next != sources.getTurns().size() + 1) throw invalidResult();
+            if (next != sources.getTurns().size() + 1) {
+                log.warn(
+                        "Incomplete CHAPTER_TOPIC_DETECTION partition: next={} expectedEnd={}",
+                        next,
+                        sources.getTurns().size() + 1);
+                throw invalidResult();
+            }
             data.set("suggestions", suggestions);
         } else {
             var summary = parsed.path("summary");

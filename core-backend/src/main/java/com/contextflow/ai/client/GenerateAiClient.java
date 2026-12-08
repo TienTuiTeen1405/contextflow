@@ -42,10 +42,7 @@ public class GenerateAiClient {
             throw new ApiProblem(ErrorCode.PROVIDER_UNAVAILABLE, "AI service is not configured.");
         String model = job.getPayload().path("model").asText();
         boolean topics = job.getTask() == GenerationTask.CHAPTER_TOPIC_DETECTION;
-        String instruction =
-                topics
-                        ? "Propose a complete partition into consecutive chapters. Return each title and the first and last input ordinal (1-based)."
-                        : "Summarize the supplied conversation turns, preserving key information and decisions. Return the summary in the source language.";
+        String instruction = buildInstruction(topics, turns.size());
         List<Map<String, Object>> history = new ArrayList<>();
         for (int i = 0; i < turns.size(); i++) {
             GenerateSourceTurn turn = turns.get(i);
@@ -104,24 +101,7 @@ public class GenerateAiClient {
                                 List.of()),
                         "continuity",
                         List.of());
-        Map<String, Object> responseSchema =
-                topics
-                        ? objectSchema(
-                                Map.of(
-                                        "chapters",
-                                        Map.of(
-                                                "type",
-                                                "array",
-                                                "items",
-                                                objectSchema(
-                                                        Map.of(
-                                                                "title",
-                                                                Map.of("type", "string"),
-                                                                "first",
-                                                                Map.of("type", "integer"),
-                                                                "last",
-                                                                Map.of("type", "integer"))))))
-                        : objectSchema(Map.of("summary", Map.of("type", "string")));
+        Map<String, Object> responseSchema = buildResponseSchema(topics, turns.size());
         var input =
                 Map.of(
                         "correlation_id",
@@ -177,6 +157,63 @@ public class GenerateAiClient {
         return json.createObjectNode()
                 .put("error_category", "UNKNOWN_REQUIRES_REVIEW")
                 .put("dispatch_uncertain", true);
+    }
+
+    static String buildInstruction(boolean topics, int turnCount) {
+        if (!topics) {
+            return "Summarize the supplied conversation turns, preserving key information and decisions. Return the summary in the source language.";
+        }
+        return "Propose a complete contiguous partition of all "
+                + turnCount
+                + " supplied conversation turn(s) into consecutive chapters. Use 1-based ordinals from 1 to "
+                + turnCount
+                + ". Return at least one chapter; the first chapter must have first=1, each next chapter must have first=previous.last+1, and the final chapter must have last="
+                + turnCount
+                + ".";
+    }
+
+    static Map<String, Object> buildResponseSchema(boolean topics, int turnCount) {
+        if (!topics) {
+            return objectSchema(Map.of("summary", Map.of("type", "string")));
+        }
+        int maxOrdinal = Math.max(1, turnCount);
+        Map<String, Object> chapterItem =
+                objectSchema(
+                        Map.of(
+                                "title",
+                                Map.of("type", "string", "description", "Concise chapter title."),
+                                "first",
+                                Map.of(
+                                        "type",
+                                        "integer",
+                                        "minimum",
+                                        1,
+                                        "maximum",
+                                        maxOrdinal,
+                                        "description",
+                                        "1-based start turn ordinal (inclusive)."),
+                                "last",
+                                Map.of(
+                                        "type",
+                                        "integer",
+                                        "minimum",
+                                        1,
+                                        "maximum",
+                                        maxOrdinal,
+                                        "description",
+                                        "1-based end turn ordinal (inclusive).")));
+        return objectSchema(
+                Map.of(
+                        "chapters",
+                        Map.of(
+                                "type",
+                                "array",
+                                "minItems",
+                                1,
+                                "maxItems",
+                                maxOrdinal,
+                                "items",
+                                chapterItem)));
     }
 
     private static Map<String, Object> objectSchema(Map<String, Object> properties) {
