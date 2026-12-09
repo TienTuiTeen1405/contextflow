@@ -83,6 +83,177 @@ public class GenerateAiClient {
                 .put("dispatch_uncertain", true);
     }
 
+    public JsonNode generateSotDistillation(
+            UUID correlationId,
+            UUID callId,
+            String apiKey,
+            String model,
+            String apiInterface,
+            String turnText,
+            List<Map<String, Object>> activeSotSources) {
+        String token = environment.getProperty("CF_INTERNAL_SERVICE_TOKEN", "");
+        if (token.isBlank()) {
+            throw new ApiProblem(ErrorCode.PROVIDER_UNAVAILABLE, "AI service is not configured.");
+        }
+        Map<String, Object> input =
+                buildSotDistillationPayload(
+                        correlationId, callId, model, apiInterface, turnText, activeSotSources);
+        HttpRequest request =
+                HttpRequest.newBuilder(endpoint)
+                        .timeout(Duration.ofSeconds(60))
+                        .header("Authorization", "Bearer " + token.trim())
+                        .header("X-Provider-Credential", apiKey)
+                        .header("Content-Type", "application/json")
+                        .header("Accept", "application/json")
+                        .POST(
+                                HttpRequest.BodyPublishers.ofString(
+                                        json.valueToTree(input).toString()))
+                        .build();
+        try {
+            var response = http.send(request, HttpResponse.BodyHandlers.ofString());
+            JsonNode body = json.readTree(response.body());
+            if (body != null) {
+                JsonNode wire =
+                        response.statusCode() >= 200 && response.statusCode() < 300
+                                ? body
+                                : body.path("error");
+                if (correlationId.toString().equals(wire.path("correlation_id").asText())
+                        && callId.toString().equals(wire.path("provider_call_id").asText())
+                        && wire.path("dispatched").isBoolean()) {
+                    return wire;
+                }
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        } catch (IOException ignored) {
+            // The transport cannot prove whether the upstream call reached the provider.
+        }
+        return json.createObjectNode()
+                .put("error_category", "UNKNOWN_REQUIRES_REVIEW")
+                .put("dispatch_uncertain", true);
+    }
+
+    private Map<String, Object> buildSotDistillationPayload(
+            UUID correlationId,
+            UUID callId,
+            String model,
+            String apiInterface,
+            String turnText,
+            List<Map<String, Object>> activeSotSources) {
+        String instruction =
+                "Analyze the supplied conversation turn (turn_1) against existing source_of_truth "
+                        + "entries (sot_1, ...). Set has_decision=true ONLY when the user "
+                        + "explicitly confirms, locks, or changes a concrete project-level "
+                        + "technical, architectural, or business decision. Set has_decision=false "
+                        + "and action='NONE' for questions, greetings, open brainstorming, or if "
+                        + "an existing source_of_truth already captures the exact same decision. "
+                        + "If revising or replacing an existing source_of_truth entry, set "
+                        + "action='SUPERSEDE' and target_decision_ref to its exact source_ref "
+                        + "(e.g. 'sot_1'). Otherwise set action='CREATE' and "
+                        + "target_decision_ref=''. Write all fields in the same language as the "
+                        + "conversation with crisp, clean ADR/specification style: title = concise "
+                        + "noun phrase (max 60 chars, never a question or raw chat sentence); "
+                        + "scope_description = concise scope (max 50 chars, e.g. 'Backend / "
+                        + "Database' or 'Toàn dự án'); decision_content = 1-2 concise "
+                        + "authoritative declarative sentences stating ONLY the final decision "
+                        + "(NEVER include conversation dialogue, timestamps, greetings, or phrases "
+                        + "like 'Dựa trên trao đổi...' or 'Người dùng hỏi...'); rationale = 1 "
+                        + "concise sentence stating the reason (NEVER quote the user's raw "
+                        + "question).";
+
+        List<Map<String, Object>> history =
+                List.of(
+                        Map.of(
+                                "source_ref",
+                                "turn_1",
+                                "source_type",
+                                "MAIN_TURN",
+                                "content",
+                                turnText,
+                                "authority",
+                                "CONVERSATION_HISTORY",
+                                "source_revision",
+                                "1",
+                                "source_link_status",
+                                "AVAILABLE"));
+
+        var instructions = new LinkedHashMap<String, Object>();
+        instructions.put("mandatory_rules", List.of());
+        instructions.put("overridable_rules", List.of());
+        instructions.put("active_skills", List.of());
+        instructions.put("personal_instructions", null);
+        var background = new LinkedHashMap<String, Object>();
+        background.put("personal_profile", null);
+        background.put("project_information", null);
+
+        var prompt =
+                Map.of(
+                        "platform_policy",
+                        resolvePlatformPolicy(GenerationTask.MAIN_STAGE_CONDENSATION.name()),
+                        "current_user_request",
+                        Map.of(
+                                "content_blocks",
+                                List.of(Map.of("type", "TEXT", "text", instruction))),
+                        "intelligence_context",
+                        Map.of("background", background, "instructions", instructions),
+                        "knowledge_and_evidence",
+                        Map.of(
+                                "history",
+                                history,
+                                "knowledge_base",
+                                List.of(),
+                                "source_of_truth",
+                                activeSotSources != null ? activeSotSources : List.of(),
+                                "explicit_references",
+                                List.of()),
+                        "response_instructions",
+                        Map.of(
+                                "intent_context",
+                                Map.of("primary_intent", "SUMMARIZE", "time_scope", "CURRENT"),
+                                "evidence_sufficiency",
+                                "SUFFICIENT",
+                                "retrieval_status",
+                                "COMPLETE",
+                                "degraded_components",
+                                List.of()),
+                        "continuity",
+                        List.of());
+
+        Map<String, Object> properties = new LinkedHashMap<>();
+        properties.put("has_decision", Map.of("type", "boolean"));
+        properties.put(
+                "action", Map.of("type", "string", "enum", List.of("NONE", "CREATE", "SUPERSEDE")));
+        properties.put("target_decision_ref", Map.of("type", "string"));
+        properties.put("title", Map.of("type", "string"));
+        properties.put("scope_description", Map.of("type", "string"));
+        properties.put("decision_content", Map.of("type", "string"));
+        properties.put("rationale", Map.of("type", "string"));
+
+        return Map.of(
+                "correlation_id",
+                correlationId,
+                "provider_call_id",
+                callId,
+                "task_type",
+                GenerationTask.MAIN_STAGE_CONDENSATION.name(),
+                "provider_options",
+                Map.of(
+                        "model",
+                        model,
+                        "api_interface",
+                        apiInterface,
+                        "store",
+                        false,
+                        "stream",
+                        false,
+                        "timeout_seconds",
+                        60),
+                "prompt",
+                prompt,
+                "response_schema",
+                objectSchema(properties));
+    }
+
     String resolvePlatformPolicy(String taskType) {
         if (promptTemplateRepository == null) {
             return DEFAULT_PLATFORM_POLICY;

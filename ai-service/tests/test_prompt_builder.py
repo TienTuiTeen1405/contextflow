@@ -467,16 +467,9 @@ def test_prompt_builder_renders_created_at_timestamps_when_present() -> None:
     )
 
 
-def test_prompt_builder_governance_includes_sot_suggestion_rules() -> None:
+def test_prompt_builder_governance_enforces_sot_authority_without_inline_json() -> None:
     payload = load_fixture("stream-input.json")
     built = PromptBuilder().build(contracts.PromptEnvelope.model_validate(payload["prompt"]))
 
-    assert "sot-suggestion" in built.system_instruction
-    assert (
-        "Only emit this block when a concrete decision is made or changed"
-        in built.system_instruction
-    )
-    assert (
-        "never claim that source_of_truth has already been saved before the user confirms."
-        in built.system_instruction
-    )
+    assert "source_of_truth is the sole authoritative source" in built.system_instruction
+    assert "sot-suggestion" not in built.system_instruction

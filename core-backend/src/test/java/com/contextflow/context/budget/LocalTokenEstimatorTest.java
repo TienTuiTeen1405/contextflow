@@ -230,6 +230,6 @@ class LocalTokenEstimatorTest {
         assertEquals(
                 estimator.estimateEnvelopeRawTokens(duplicateRemoved),
                 estimator.estimateEnvelopeRawTokens(rich));
-        assertEquals(938, estimator.estimateEnvelopeRawTokens(rich));
+        assertEquals(736, estimator.estimateEnvelopeRawTokens(rich));
     }
 }
