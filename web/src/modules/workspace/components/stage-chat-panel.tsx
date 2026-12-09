@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import { AlertBanner, Skeleton } from "@/components/feedback";
 import { Badge, Button } from "@/components/ui";
+import { MarkdownContent } from "@/components/ui/markdown-content";
 import { getApiErrorMessage } from "@/lib/api/client";
 import { PrivacyDisclosureModal } from "@/modules/account";
 import {
@@ -224,9 +225,7 @@ function TurnItem({
             <span>{new Date(turn.createdAt).toLocaleString("vi-VN")}</span>
           </div>
 
-          <div className="wrap-anywhere whitespace-pre-wrap text-[15px] leading-7 text-foreground">
-            {turn.assistantText}
-          </div>
+          <MarkdownContent content={turn.assistantText} />
 
           <div className="flex flex-wrap items-center gap-1 pt-0.5">
             <Button
@@ -824,15 +823,17 @@ export function StageChatPanel({
                     </div>
                   </div>
 
-                  <div className="wrap-anywhere whitespace-pre-wrap text-[15px] leading-7 text-foreground">
-                    {streamState.streamingText || (
+                  {streamState.streamingText ? (
+                    <MarkdownContent content={streamState.streamingText} />
+                  ) : (
+                    <div className="wrap-anywhere whitespace-pre-wrap text-[15px] leading-7 text-foreground">
                       <span className="text-muted-foreground">
                         {streamState.status === "cancelled"
                           ? "Yêu cầu đã được hủy trước khi tạo phản hồi hoàn chỉnh."
                           : "Đang chờ phản hồi từ mô hình..."}
                       </span>
-                    )}
-                  </div>
+                    </div>
+                  )}
                 </div>
               </div>
             </div>
