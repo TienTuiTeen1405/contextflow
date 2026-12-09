@@ -780,4 +780,59 @@ class ContextCompilerServiceImplTest {
                 .thenReturn(KnowledgeRetrievalResult.empty());
         lenient().when(sourceOfTruthPort.retrieve(any())).thenReturn(SourceOfTruthResult.empty());
     }
+
+    @Test
+    void compileRewritesUuidQuoteRefIdsToRequestLocalAliasesAcrossBlocksAndExplicitReferences() {
+        stubBaseScope(false, true);
+        UUID sourceTurnId = UUID.randomUUID();
+        String uuidQuote1 = UUID.randomUUID().toString();
+        String uuidQuote2 = UUID.randomUUID().toString();
+        List<ContentBlockDto> inputBlocks =
+                List.of(
+                        ContentBlockDto.textBlock("Check "),
+                        ContentBlockDto.quoteRefBlock(uuidQuote1),
+                        ContentBlockDto.textBlock(" and "),
+                        ContentBlockDto.quoteRefBlock(uuidQuote2));
+
+        CompiledContextResult result =
+                service.compile(
+                        ContextCompileRequest.builder()
+                                .projectId(PROJECT_ID)
+                                .conversationId(CONV_ID)
+                                .mainStageId(STAGE_ID)
+                                .currentUserContentBlocks(inputBlocks)
+                                .explicitReferences(
+                                        List.of(
+                                                ExplicitReferenceInputDto.builder()
+                                                        .kind("QUOTE")
+                                                        .localId(uuidQuote1)
+                                                        .sourceType("SUB_BRANCH_TURN")
+                                                        .sourceId(sourceTurnId)
+                                                        .snapshotText("Same excerpt")
+                                                        .sourceRevision("1")
+                                                        .authority("EXPLICIT_REFERENCE")
+                                                        .build(),
+                                                ExplicitReferenceInputDto.builder()
+                                                        .kind("QUOTE")
+                                                        .localId(uuidQuote2)
+                                                        .sourceType("SUB_BRANCH_TURN")
+                                                        .sourceId(sourceTurnId)
+                                                        .snapshotText("  same   excerpt ")
+                                                        .sourceRevision("1")
+                                                        .authority("EXPLICIT_REFERENCE")
+                                                        .build()))
+                                .build());
+
+        var envelope = result.getPromptEnvelope();
+        assertEquals(1, envelope.getKnowledgeAndEvidence().getExplicitReferences().size());
+        String rewrittenAlias =
+                envelope.getKnowledgeAndEvidence().getExplicitReferences().getFirst().getId();
+        assertEquals("quote_1", rewrittenAlias);
+        List<String> quoteRefIds =
+                envelope.getCurrentUserRequest().getContentBlocks().stream()
+                        .filter(b -> "QUOTE_REF".equals(b.getType()))
+                        .map(ContentBlockDto::getQuoteRefId)
+                        .toList();
+        assertEquals(List.of("quote_1", "quote_1"), quoteRefIds);
+    }
 }
