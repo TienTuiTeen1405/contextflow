@@ -45,6 +45,7 @@ import {
   useSotDecisions,
   useSupersedeSotDecision,
 } from "../hooks/use-sot";
+import { findMatchingActiveSot } from "../lib/sot-suggestion";
 
 export interface SotQuickTurnOption {
   id: string;
@@ -54,6 +55,16 @@ export interface SotQuickTurnOption {
 export interface SotQuickKbOption {
   id: string;
   title?: string | null;
+}
+
+export interface SotDraftInput {
+  action?: "CREATE" | "SUPERSEDE";
+  title: string;
+  scopeDescription: string;
+  decisionContent: string;
+  rationale: string;
+  evidences: SotDecisionEvidenceInput[];
+  targetTitle?: string | null;
 }
 
 export interface SotPanelProps {
@@ -71,10 +82,12 @@ function getSotStatusVariant(
   return "secondary";
 }
 
-function SotFormDialog({
+export function SotFormDialog({
   open,
   onOpenChange,
   supersededDecision,
+  initialDraft,
+  activeDecisions = [],
   stageTurns,
   kbItems,
   isSubmitting,
@@ -82,30 +95,65 @@ function SotFormDialog({
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  supersededDecision: SotDecisionView | null;
+  supersededDecision?: SotDecisionView | null;
+  initialDraft?: SotDraftInput | null;
+  activeDecisions?: SotDecisionView[];
   stageTurns: SotQuickTurnOption[];
   kbItems: SotQuickKbOption[];
   isSubmitting: boolean;
-  onSubmit: (values: SotDecisionCreateInput, idempotencyKey: string) => void;
+  onSubmit: (
+    values: SotDecisionCreateInput,
+    idempotencyKey: string,
+    supersedeDecisionId?: string | null,
+  ) => void;
 }) {
-  const [title, setTitle] = useState(supersededDecision?.title ?? "");
+  const activeCandidates = activeDecisions.filter((d) => d.status === "ACTIVE");
+  const matchedActive =
+    !supersededDecision && initialDraft
+      ? findMatchingActiveSot(activeCandidates, {
+          action: initialDraft.action ?? "CREATE",
+          title: initialDraft.title,
+          scopeDescription: initialDraft.scopeDescription,
+          decisionContent: initialDraft.decisionContent,
+          rationale: initialDraft.rationale,
+          targetTitle: initialDraft.targetTitle ?? null,
+        })
+      : null;
+
+  const [mode, setMode] = useState<"create" | "supersede">(
+    supersededDecision || initialDraft?.action === "SUPERSEDE"
+      ? "supersede"
+      : "create",
+  );
+  const [selectedSupersedeId, setSelectedSupersedeId] = useState(
+    supersededDecision?.id ?? matchedActive?.id ?? "",
+  );
+  const [title, setTitle] = useState(
+    initialDraft?.title ?? supersededDecision?.title ?? "",
+  );
   const [scopeDescription, setScopeDescription] = useState(
-    supersededDecision?.scopeDescription ?? "",
+    initialDraft?.scopeDescription ??
+      supersededDecision?.scopeDescription ??
+      "",
   );
   const [decisionContent, setDecisionContent] = useState(
-    supersededDecision?.decisionContent ?? "",
+    initialDraft?.decisionContent ??
+      supersededDecision?.decisionContent ??
+      "",
   );
   const [rationale, setRationale] = useState(
-    supersededDecision?.rationale ?? "",
+    initialDraft?.rationale ?? supersededDecision?.rationale ?? "",
   );
   const [evidences, setEvidences] = useState<SotDecisionEvidenceInput[]>(
-    supersededDecision
-      ? supersededDecision.evidences.map((ev) => ({
-          evidenceKind: ev.evidenceKind,
-          evidenceSourceId: ev.evidenceSourceId,
-          displayLabel: ev.displayLabel ?? null,
-        }))
-      : [],
+    initialDraft?.evidences.length
+      ? initialDraft.evidences
+      : supersededDecision
+        ? supersededDecision.evidences.map((ev) => ({
+            evidenceKind: ev.evidenceKind,
+            evidenceSourceId: ev.evidenceSourceId,
+            displayLabel: ev.displayLabel ?? null,
+          }))
+        : [],
   );
   const [userConfirmed, setUserConfirmed] = useState(false);
 
@@ -165,6 +213,13 @@ function SotFormDialog({
       setFormError("Bạn cần tick xác nhận trước khi lưu Source of Truth.");
       return;
     }
+    const effectiveSupersedeId =
+      supersededDecision?.id ??
+      (mode === "supersede" ? selectedSupersedeId.trim() : null);
+    if (!supersededDecision && mode === "supersede" && !effectiveSupersedeId) {
+      setFormError("Vui lòng chọn quyết định SoT hiện hành cần thay thế.");
+      return;
+    }
     setFormError(null);
 
     const payload: SotDecisionCreateInput = {
@@ -177,7 +232,7 @@ function SotFormDialog({
     };
 
     const signature = JSON.stringify({
-      mode: supersededDecision?.id ?? "create",
+      mode: effectiveSupersedeId ?? "create",
       payload,
     });
     if (
@@ -190,7 +245,7 @@ function SotFormDialog({
       };
     }
 
-    onSubmit(payload, idempotencyRef.current.key);
+    onSubmit(payload, idempotencyRef.current.key, effectiveSupersedeId);
   };
 
   return (
@@ -211,6 +266,52 @@ function SotFormDialog({
         <DialogBody className="max-h-[70vh] space-y-3.5 overflow-y-auto">
           {formError ? (
             <AlertBanner variant="destructive" description={formError} />
+          ) : null}
+
+          {!supersededDecision && activeCandidates.length > 0 ? (
+            <div className="space-y-2 rounded-xl border border-border bg-muted/20 p-3 text-xs">
+              <div className="font-semibold uppercase tracking-wide text-muted-foreground">
+                Hình thức chốt quyết định
+              </div>
+              <div className="grid gap-2 sm:grid-cols-2">
+                <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-border bg-surface px-2.5 py-2">
+                  <input
+                    type="radio"
+                    name="sot-mode"
+                    checked={mode === "create"}
+                    onChange={() => setMode("create")}
+                    className="accent-primary"
+                  />
+                  <span>Tạo quyết định SoT mới</span>
+                </label>
+                <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-border bg-surface px-2.5 py-2">
+                  <input
+                    type="radio"
+                    name="sot-mode"
+                    checked={mode === "supersede"}
+                    onChange={() => setMode("supersede")}
+                    className="accent-primary"
+                  />
+                  <span>Thay thế (Supersede) SoT hiện hành</span>
+                </label>
+              </div>
+              {mode === "supersede" ? (
+                <Select
+                  aria-label="Quyết định SoT cần thay thế"
+                  value={selectedSupersedeId}
+                  onChange={(event) =>
+                    setSelectedSupersedeId(event.target.value)
+                  }
+                >
+                  <option value="">-- Chọn quyết định cần thay thế --</option>
+                  {activeCandidates.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.title} — {item.scopeDescription}
+                    </option>
+                  ))}
+                </Select>
+              ) : null}
+            </div>
           ) : null}
 
           <label className="block space-y-1 text-sm">
@@ -419,7 +520,7 @@ function SotFormDialog({
             <CheckCircle2 size={14} />
             {isSubmitting
               ? "Đang lưu..."
-              : supersededDecision
+              : supersededDecision || mode === "supersede"
                 ? "Xác nhận Supersede"
                 : "Xác nhận tạo SoT"}
           </Button>

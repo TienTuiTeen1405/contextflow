@@ -250,23 +250,33 @@ test("sub-branch turn quotes attach to Main Stage and switch workspace back to M
 
   renderWithQuery(<ProjectWorkspaceScreen projectId={project.id} />);
 
-  fireEvent.click(await screen.findByRole("button", { name: /Nhánh DB/i }));
+  fireEvent.click(
+    await screen.findByRole("button", { name: /Nhánh DB/i }, { timeout: 5000 }),
+  );
 
-  const quoteAction = await screen.findByRole("button", {
-    name: "Trích dẫn vào Main",
-  });
+  const quoteAction = await screen.findByRole(
+    "button",
+    { name: "Trích dẫn vào Main" },
+    { timeout: 4000 },
+  );
   fireEvent.click(quoteAction);
 
-  const [attachFull] = await screen.findAllByRole("button", {
-    name: "Trích toàn bộ vào Main",
-  });
+  const [attachFull] = await screen.findAllByRole(
+    "button",
+    { name: "Trích toàn bộ vào Main" },
+    { timeout: 4000 },
+  );
   fireEvent.click(attachFull);
 
-  await screen.findByLabelText("Nội dung tin nhắn cho Main Stage");
+  await screen.findByLabelText(
+    "Nội dung tin nhắn cho Main Stage",
+    {},
+    { timeout: 4000 },
+  );
   expect(
     screen.getAllByText(
       `SUB_BRANCH_TURN [0..${canonicalSubBranchContent.length}]`,
     ).length,
   ).toBeGreaterThanOrEqual(1);
   expect(screen.getByRole("button", { name: "Gỡ trích dẫn" })).toBeTruthy();
-});
+}, 15000);

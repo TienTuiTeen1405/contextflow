@@ -18,11 +18,19 @@ export {
   type PromoteQuoteTarget,
 } from "./components/promote-quote-dialog";
 export {
+  SotFormDialog,
   SotPanel,
+  type SotDraftInput,
   type SotPanelProps,
   type SotQuickKbOption,
   type SotQuickTurnOption,
 } from "./components/sot-panel";
+export {
+  findMatchingActiveSot,
+  parseSotSuggestionFromReply,
+  type ParsedSotReply,
+  type SotSuggestionDraft,
+} from "./lib/sot-suggestion";
 export {
   WorkspaceKnowledgePanel,
   type WorkspaceKnowledgePanelProps,

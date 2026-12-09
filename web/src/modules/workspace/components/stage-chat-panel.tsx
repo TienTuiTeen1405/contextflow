@@ -21,14 +21,21 @@ import {
   Square,
   X,
 } from "lucide-react";
-import { AlertBanner, Skeleton } from "@/components/feedback";
+import { AlertBanner, Skeleton, useToast } from "@/components/feedback";
 import { Badge, Button } from "@/components/ui";
 import { MarkdownContent } from "@/components/ui/markdown-content";
 import { getApiErrorMessage } from "@/lib/api/client";
 import { PrivacyDisclosureModal } from "@/modules/account";
 import {
+  parseSotSuggestionFromReply,
   PromoteQuoteDialog,
+  SotFormDialog,
+  useCreateSotDecision,
+  useKnowledgeItems,
+  useSotDecisions,
+  useSupersedeSotDecision,
   type PromoteQuoteTarget,
+  type SotDraftInput,
 } from "@/modules/knowledge";
 import {
   useWorkspaceUi,
@@ -82,6 +89,12 @@ function TurnItem({
   turn,
   onOpenDualPane,
   onPromoteQuote,
+  onOpenSotDraft,
+  onDismissSotSuggestion,
+  onOpenSotPanel,
+  confirmedSotTitle,
+  sotDismissed = false,
+  canEditSot = false,
   sourceKind = "MAIN_TURN",
   actions,
 }: {
@@ -90,10 +103,39 @@ function TurnItem({
   actions?: React.ReactNode;
   onOpenDualPane: (sourceKind: QuoteSourceKind, sourceId: string) => void;
   onPromoteQuote: (quote: PromoteQuoteTarget) => void;
+  onOpenSotDraft?: (turnId: string, draft: SotDraftInput) => void;
+  onDismissSotSuggestion?: (turnId: string) => void;
+  onOpenSotPanel?: () => void;
+  confirmedSotTitle?: string;
+  sotDismissed?: boolean;
+  canEditSot?: boolean;
 }) {
   const quoteMap = new Map<string, QuoteSaved>(
     turn.quotes.map((quote) => [quote.quoteRefId, quote]),
   );
+  const parsedReply = parseSotSuggestionFromReply(turn.assistantText);
+  const suggestion = parsedReply.suggestion;
+  const evidenceKind =
+    sourceKind === "SUB_BRANCH_TURN" ? "SUB_BRANCH_TURN" : "MAIN_TURN";
+
+  const openSotWithTurn = () => {
+    if (!onOpenSotDraft) return;
+    onOpenSotDraft(turn.id, {
+      action: suggestion?.action ?? "CREATE",
+      title: suggestion?.title ?? "",
+      scopeDescription: suggestion?.scopeDescription ?? "",
+      decisionContent: suggestion?.decisionContent ?? "",
+      rationale: suggestion?.rationale ?? "",
+      targetTitle: suggestion?.targetTitle ?? null,
+      evidences: [
+        {
+          evidenceKind,
+          evidenceSourceId: turn.id,
+          displayLabel: `Turn #${turn.sequenceNo}`,
+        },
+      ],
+    });
+  };
 
   return (
     <article className="space-y-5">
@@ -225,7 +267,89 @@ function TurnItem({
             <span>{new Date(turn.createdAt).toLocaleString("vi-VN")}</span>
           </div>
 
-          <MarkdownContent content={turn.assistantText} />
+          <MarkdownContent content={parsedReply.cleanMarkdown} />
+
+          {suggestion && !sotDismissed ? (
+            <div className="space-y-2 rounded-xl border border-primary/25 bg-primary/[0.04] p-3 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 font-semibold text-foreground">
+                  <ShieldCheck
+                    size={15}
+                    className="shrink-0 text-primary"
+                    aria-hidden="true"
+                  />
+                  <span>Gợi ý chốt Source of Truth</span>
+                </div>
+                <Badge
+                  variant={
+                    suggestion.action === "SUPERSEDE" ? "warning" : "secondary"
+                  }
+                >
+                  {suggestion.action === "SUPERSEDE"
+                    ? "Thay thế SoT hiện hành"
+                    : "Quyết định mới"}
+                </Badge>
+              </div>
+
+              <div className="space-y-1 text-foreground">
+                <div className="font-semibold">{suggestion.title}</div>
+                <div className="text-[11px] text-muted-foreground">
+                  Phạm vi: {suggestion.scopeDescription}
+                </div>
+                <p className="whitespace-pre-wrap leading-relaxed">
+                  {suggestion.decisionContent}
+                </p>
+                {suggestion.rationale ? (
+                  <p className="text-[11px] text-muted-foreground">
+                    Lý do: {suggestion.rationale}
+                  </p>
+                ) : null}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                {confirmedSotTitle ? (
+                  <>
+                    <Badge variant="success">
+                      Đã chốt vào SoT: {confirmedSotTitle}
+                    </Badge>
+                    {onOpenSotPanel ? (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={onOpenSotPanel}
+                      >
+                        Xem bảng SoT
+                      </Button>
+                    ) : null}
+                  </>
+                ) : canEditSot && onOpenSotDraft ? (
+                  <>
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={openSotWithTurn}
+                    >
+                      <ShieldCheck size={13} aria-hidden="true" />
+                      {suggestion.action === "SUPERSEDE"
+                        ? "Xem & thay thế SoT"
+                        : "Xác nhận chốt SoT"}
+                    </Button>
+                    {onDismissSotSuggestion ? (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => onDismissSotSuggestion(turn.id)}
+                      >
+                        Bỏ qua
+                      </Button>
+                    ) : null}
+                  </>
+                ) : null}
+              </div>
+            </div>
+          ) : null}
 
           <div className="flex flex-wrap items-center gap-1 pt-0.5">
             <Button
@@ -252,6 +376,18 @@ function TurnItem({
                 </>
               )}
             </Button>
+            {canEditSot && onOpenSotDraft ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={openSotWithTurn}
+                className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground"
+              >
+                <ShieldCheck size={12} aria-hidden="true" />
+                Chốt làm SoT
+              </Button>
+            ) : null}
             {actions}
           </div>
         </div>
@@ -275,6 +411,7 @@ export function StageChatPanel({
   onRemovePendingQuote,
   onClearPendingQuotes,
 }: StageChatPanelProps) {
+  const { toast } = useToast();
   const [branchAction, setBranchAction] = useState<BranchAction>();
   const [draftText, setDraftText] = useState("");
   const [mainPickerOpen, setMainPickerOpen] = useState(false);
@@ -284,14 +421,31 @@ export function StageChatPanel({
   const [promoteTarget, setPromoteTarget] = useState<PromoteQuoteTarget | null>(
     null,
   );
+  const [sotDraftState, setSotDraftState] = useState<{
+    turnId: string;
+    draft: SotDraftInput;
+  } | null>(null);
+  const [confirmedSotTurns, setConfirmedSotTurns] = useState<
+    Record<string, string>
+  >({});
+  const [dismissedSotTurns, setDismissedSotTurns] = useState<
+    Record<string, boolean>
+  >({});
 
   const openDualPane = useWorkspaceUi((state) => state.openDualPane);
+  const setRightPanelOpen = useWorkspaceUi((state) => state.setRightPanelOpen);
+  const setRightPanelTab = useWorkspaceUi((state) => state.setRightPanelTab);
   const toggleRightPanelTab = useWorkspaceUi(
     (state) => state.toggleRightPanelTab,
   );
   const setCommandPaletteOpen = useWorkspaceUi(
     (state) => state.setCommandPaletteOpen,
   );
+
+  const { data: activeSotList } = useSotDecisions(userId, projectId, false);
+  const { data: kbList } = useKnowledgeItems(userId, projectId);
+  const createSotMutation = useCreateSotDecision(userId, projectId);
+  const supersedeSotMutation = useSupersedeSotDecision(userId, projectId);
 
   const feedEndRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -581,6 +735,24 @@ export function StageChatPanel({
                   turn={anchor}
                   onOpenDualPane={openDualPane}
                   onPromoteQuote={setPromoteTarget}
+                  canEditSot={
+                    projectStatus === "ACTIVE" && conversationStatus === "ACTIVE"
+                  }
+                  confirmedSotTitle={confirmedSotTurns[anchor.id]}
+                  sotDismissed={Boolean(dismissedSotTurns[anchor.id])}
+                  onOpenSotDraft={(turnId, draft) =>
+                    setSotDraftState({ turnId, draft })
+                  }
+                  onDismissSotSuggestion={(turnId) =>
+                    setDismissedSotTurns((prev) => ({
+                      ...prev,
+                      [turnId]: true,
+                    }))
+                  }
+                  onOpenSotPanel={() => {
+                    setRightPanelTab("sot");
+                    setRightPanelOpen(true);
+                  }}
                 />
               </div>
             </details>
@@ -698,6 +870,24 @@ export function StageChatPanel({
                   }
                   onOpenDualPane={openDualPane}
                   onPromoteQuote={setPromoteTarget}
+                  canEditSot={
+                    projectStatus === "ACTIVE" && conversationStatus === "ACTIVE"
+                  }
+                  confirmedSotTitle={confirmedSotTurns[turn.id]}
+                  sotDismissed={Boolean(dismissedSotTurns[turn.id])}
+                  onOpenSotDraft={(turnId, draft) =>
+                    setSotDraftState({ turnId, draft })
+                  }
+                  onDismissSotSuggestion={(turnId) =>
+                    setDismissedSotTurns((prev) => ({
+                      ...prev,
+                      [turnId]: true,
+                    }))
+                  }
+                  onOpenSotPanel={() => {
+                    setRightPanelTab("sot");
+                    setRightPanelOpen(true);
+                  }}
                 />
               ))}
             </div>
@@ -840,7 +1030,21 @@ export function StageChatPanel({
                   </div>
 
                   {streamState.streamingText ? (
-                    <MarkdownContent content={streamState.streamingText} />
+                    (() => {
+                      const parsedStream = parseSotSuggestionFromReply(
+                        streamState.streamingText,
+                      );
+                      return (
+                        <div className="space-y-2">
+                          <MarkdownContent content={parsedStream.cleanMarkdown} />
+                          {parsedStream.hasIncompleteSuggestionBlock ? (
+                            <p className="text-xs text-muted-foreground">
+                              Đang tạo gợi ý Source of Truth...
+                            </p>
+                          ) : null}
+                        </div>
+                      );
+                    })()
                   ) : (
                     <div className="wrap-anywhere whitespace-pre-wrap text-[15px] leading-7 text-foreground">
                       <span className="text-muted-foreground">
@@ -1161,6 +1365,92 @@ export function StageChatPanel({
         userId={userId}
         projectId={projectId}
         quote={promoteTarget}
+      />
+
+      <SotFormDialog
+        key={
+          sotDraftState
+            ? `${sotDraftState.turnId}-${sotDraftState.draft.title}`
+            : "chat-sot-draft"
+        }
+        open={Boolean(sotDraftState)}
+        onOpenChange={(nextOpen) => {
+          if (!nextOpen) setSotDraftState(null);
+        }}
+        initialDraft={sotDraftState?.draft ?? null}
+        activeDecisions={activeSotList?.items ?? []}
+        stageTurns={
+          branch
+            ? []
+            : turns.map((t) => ({ id: t.id, sequenceNo: t.sequenceNo }))
+        }
+        kbItems={(kbList?.items ?? []).map((item) => ({
+          id: item.id,
+          title: item.title,
+        }))}
+        isSubmitting={
+          createSotMutation.isPending || supersedeSotMutation.isPending
+        }
+        onSubmit={(values, idempotencyKey, supersedeDecisionId) => {
+          const activeTurnId = sotDraftState?.turnId;
+          if (supersedeDecisionId) {
+            supersedeSotMutation.mutate(
+              {
+                decisionId: supersedeDecisionId,
+                input: values,
+                idempotencyKey,
+              },
+              {
+                onSuccess: () => {
+                  if (activeTurnId) {
+                    setConfirmedSotTurns((prev) => ({
+                      ...prev,
+                      [activeTurnId]: values.title,
+                    }));
+                  }
+                  setSotDraftState(null);
+                  toast({
+                    title: "Đã thay thế quyết định SoT",
+                    variant: "success",
+                  });
+                },
+                onError: (err) => {
+                  toast({
+                    title: "Không thể Supersede SoT",
+                    description: getApiErrorMessage(err),
+                    variant: "destructive",
+                  });
+                },
+              },
+            );
+          } else {
+            createSotMutation.mutate(
+              { input: values, idempotencyKey },
+              {
+                onSuccess: () => {
+                  if (activeTurnId) {
+                    setConfirmedSotTurns((prev) => ({
+                      ...prev,
+                      [activeTurnId]: values.title,
+                    }));
+                  }
+                  setSotDraftState(null);
+                  toast({
+                    title: "Đã lưu quyết định vào Source of Truth",
+                    variant: "success",
+                  });
+                },
+                onError: (err) => {
+                  toast({
+                    title: "Không thể tạo SoT",
+                    description: getApiErrorMessage(err),
+                    variant: "destructive",
+                  });
+                },
+              },
+            );
+          }
+        }}
       />
     </div>
   );
