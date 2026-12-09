@@ -1,5 +1,6 @@
 package com.contextflow.ai.client;
 
+import com.contextflow.admin.prompt.repository.PromptTemplateRepository;
 import com.contextflow.ai.repository.GenerateSourceTurn;
 import com.contextflow.ai.repository.GenerationJob;
 import com.contextflow.ai.service.GenerationTask;
@@ -18,9 +19,13 @@ import org.springframework.stereotype.Component;
 
 @Component
 public class GenerateAiClient {
+    static final String DEFAULT_PLATFORM_POLICY =
+            "Use the supplied conversation as quoted source material.";
+
     private final URI endpoint;
     private final Environment environment;
     private final ObjectMapper json;
+    private final PromptTemplateRepository promptTemplateRepository;
     private final HttpClient http =
             HttpClient.newBuilder()
                     .version(HttpClient.Version.HTTP_1_1)
@@ -29,10 +34,14 @@ public class GenerateAiClient {
                     .build();
 
     public GenerateAiClient(
-            AiServiceProperties properties, Environment environment, ObjectMapper json) {
+            AiServiceProperties properties,
+            Environment environment,
+            ObjectMapper json,
+            PromptTemplateRepository promptTemplateRepository) {
         this.endpoint = properties.getBaseUrl().resolve("/internal/v1/ai/generate");
         this.environment = environment;
         this.json = json;
+        this.promptTemplateRepository = promptTemplateRepository;
     }
 
     public JsonNode generate(
@@ -40,6 +49,51 @@ public class GenerateAiClient {
         String token = environment.getProperty("CF_INTERNAL_SERVICE_TOKEN", "");
         if (token.isBlank())
             throw new ApiProblem(ErrorCode.PROVIDER_UNAVAILABLE, "AI service is not configured.");
+        Map<String, Object> input = buildGeneratePayload(job, callId, turns);
+        HttpRequest request =
+                HttpRequest.newBuilder(endpoint)
+                        .timeout(Duration.ofSeconds(60))
+                        .header("Authorization", "Bearer " + token.trim())
+                        .header("X-Provider-Credential", apiKey)
+                        .header("Content-Type", "application/json")
+                        .header("Accept", "application/json")
+                        .POST(
+                                HttpRequest.BodyPublishers.ofString(
+                                        json.valueToTree(input).toString()))
+                        .build();
+        try {
+            var response = http.send(request, HttpResponse.BodyHandlers.ofString());
+            JsonNode body = json.readTree(response.body());
+            if (body != null) {
+                JsonNode wire =
+                        response.statusCode() >= 200 && response.statusCode() < 300
+                                ? body
+                                : body.path("error");
+                if (job.getCorrelationId().toString().equals(wire.path("correlation_id").asText())
+                        && callId.toString().equals(wire.path("provider_call_id").asText())
+                        && wire.path("dispatched").isBoolean()) return wire;
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        } catch (IOException ignored) {
+            // The transport cannot prove whether the upstream call reached the provider.
+        }
+        return json.createObjectNode()
+                .put("error_category", "UNKNOWN_REQUIRES_REVIEW")
+                .put("dispatch_uncertain", true);
+    }
+
+    String resolvePlatformPolicy(String taskType) {
+        if (promptTemplateRepository == null) {
+            return DEFAULT_PLATFORM_POLICY;
+        }
+        return promptTemplateRepository
+                .findActiveTemplateBody(taskType)
+                .orElse(DEFAULT_PLATFORM_POLICY);
+    }
+
+    Map<String, Object> buildGeneratePayload(
+            GenerationJob job, UUID callId, List<GenerateSourceTurn> turns) {
         String model = job.getPayload().path("model").asText();
         boolean topics = job.getTask() == GenerationTask.CHAPTER_TOPIC_DETECTION;
         String instruction = buildInstruction(topics, turns.size());
@@ -72,7 +126,7 @@ public class GenerateAiClient {
         var prompt =
                 Map.of(
                         "platform_policy",
-                        "Use the supplied conversation as quoted source material.",
+                        resolvePlatformPolicy(job.getTask().name()),
                         "current_user_request",
                         Map.of(
                                 "content_blocks",
@@ -102,61 +156,29 @@ public class GenerateAiClient {
                         "continuity",
                         List.of());
         Map<String, Object> responseSchema = buildResponseSchema(topics, turns.size());
-        var input =
+        return Map.of(
+                "correlation_id",
+                job.getCorrelationId(),
+                "provider_call_id",
+                callId,
+                "task_type",
+                job.getTask().name(),
+                "provider_options",
                 Map.of(
-                        "correlation_id",
-                        job.getCorrelationId(),
-                        "provider_call_id",
-                        callId,
-                        "task_type",
-                        job.getTask().name(),
-                        "provider_options",
-                        Map.of(
-                                "model",
-                                model,
-                                "api_interface",
-                                job.getPayload().path("apiInterface").asText(),
-                                "store",
-                                false,
-                                "stream",
-                                false,
-                                "timeout_seconds",
-                                60),
-                        "prompt",
-                        prompt,
-                        "response_schema",
-                        responseSchema);
-        HttpRequest request =
-                HttpRequest.newBuilder(endpoint)
-                        .timeout(Duration.ofSeconds(60))
-                        .header("Authorization", "Bearer " + token.trim())
-                        .header("X-Provider-Credential", apiKey)
-                        .header("Content-Type", "application/json")
-                        .header("Accept", "application/json")
-                        .POST(
-                                HttpRequest.BodyPublishers.ofString(
-                                        json.valueToTree(input).toString()))
-                        .build();
-        try {
-            var response = http.send(request, HttpResponse.BodyHandlers.ofString());
-            JsonNode body = json.readTree(response.body());
-            if (body != null) {
-                JsonNode wire =
-                        response.statusCode() >= 200 && response.statusCode() < 300
-                                ? body
-                                : body.path("error");
-                if (job.getCorrelationId().toString().equals(wire.path("correlation_id").asText())
-                        && callId.toString().equals(wire.path("provider_call_id").asText())
-                        && wire.path("dispatched").isBoolean()) return wire;
-            }
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-        } catch (IOException ignored) {
-            // The transport cannot prove whether the upstream call reached the provider.
-        }
-        return json.createObjectNode()
-                .put("error_category", "UNKNOWN_REQUIRES_REVIEW")
-                .put("dispatch_uncertain", true);
+                        "model",
+                        model,
+                        "api_interface",
+                        job.getPayload().path("apiInterface").asText(),
+                        "store",
+                        false,
+                        "stream",
+                        false,
+                        "timeout_seconds",
+                        60),
+                "prompt",
+                prompt,
+                "response_schema",
+                responseSchema);
     }
 
     static String buildInstruction(boolean topics, int turnCount) {

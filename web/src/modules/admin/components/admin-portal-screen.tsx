@@ -31,8 +31,8 @@ import {
 import { AdminCredentialsPanel } from "./admin-credentials-panel";
 import { AdminJobsPanel } from "./admin-jobs-panel";
 import { AdminOverviewPanel } from "./admin-overview-panel";
+import { AdminPromptsPanel } from "./admin-prompts-panel";
 import { AdminQuotasPanel } from "./admin-quotas-panel";
-import { AdminRoadmapPanel } from "./admin-roadmap-panel";
 import { AdminSettingsPanel } from "./admin-settings-panel";
 import { AdminTaskModelsPanel } from "./admin-task-models-panel";
 import { AdminTemplatesPanel } from "./admin-templates-panel";
@@ -227,8 +227,8 @@ export function AdminPortalScreen({ initialTab }: AdminPortalScreenProps) {
           label: "Mẫu Prompt AI",
           icon: <Code2 size={16} />,
           active: tab === "prompts",
-          tag: "Nhánh 3",
-          tagVariant: "muted",
+          tag: "ADM-05",
+          tagVariant: "default",
           onSelect: () => handleTabChange("prompts"),
         },
       ],
@@ -297,17 +297,7 @@ export function AdminPortalScreen({ initialTab }: AdminPortalScreenProps) {
       ) : null}
 
       {tab === "prompts" ? (
-        <AdminRoadmapPanel
-          featureCode="ADM-05"
-          title="Quản lý Mẫu Prompt AI (ADM-05)"
-          branchName="feature/m4-admin-prompt-templates"
-          description="Phân hệ này sẽ được triển khai ở Nhánh 3 cùng phần đồng bộ Core Backend và AI Service."
-          highlights={[
-            "Quản lý phiên bản prompt (version) cho các task_type sinh văn bản.",
-            "Kích hoạt an toàn 1 phiên bản ACTIVE duy nhất cho mỗi task_type.",
-            "Nối Core Backend đọc bản prompt ACTIVE khi điều phối yêu cầu sang AI Service.",
-          ]}
-        />
+        <AdminPromptsPanel currentUserId={currentUser.id} />
       ) : null}
 
       {tab === "jobs" ? (

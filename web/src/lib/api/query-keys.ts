@@ -147,6 +147,8 @@ export const queryKeys = {
     ["user", userId, "admin", "embedding-outbox", filter ?? {}] as const,
   adminTemplates: (userId: string, templateType?: string) =>
     ["user", userId, "admin", "templates", templateType ?? "ALL"] as const,
+  adminPromptTemplates: (userId: string, taskType?: string) =>
+    ["user", userId, "admin", "prompt-templates", taskType ?? "ALL"] as const,
   templates: (userId: string, templateType?: string) =>
     ["user", userId, "templates", templateType ?? "ALL"] as const,
 };

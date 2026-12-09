@@ -55,7 +55,8 @@ class CondenseLiveSmokeTest {
                 new GenerateAiClient(
                         properties,
                         new MockEnvironment().withProperty("CF_INTERNAL_SERVICE_TOKEN", TOKEN),
-                        json);
+                        json,
+                        null);
         var job =
                 GenerationJob.builder()
                         .task(task)

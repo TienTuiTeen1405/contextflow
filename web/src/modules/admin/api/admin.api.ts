@@ -60,6 +60,12 @@ export type AdminTemplatePatchInput =
 export type RuleEnforcementLevel =
   components["schemas"]["RuleEnforcementLevel"];
 
+export type PromptTaskType = components["schemas"]["PromptTaskType"];
+export type AdminPromptTemplateView =
+  components["schemas"]["AdminPromptTemplateView"];
+export type AdminPromptTemplateCreateInput =
+  components["schemas"]["AdminPromptTemplateCreateInput"];
+
 export interface AdminUsersFilter {
   page?: number;
   size?: number;
@@ -304,4 +310,37 @@ export function deleteAdminTemplate(id: string): Promise<void> {
   return apiRequest<void>(`/api/v1/admin/templates/${encodeURIComponent(id)}`, {
     method: "DELETE",
   });
+}
+
+export function listAdminPromptTemplates(
+  taskType?: PromptTaskType,
+): Promise<AdminPromptTemplateView[]> {
+  return apiRequest<AdminPromptTemplateView[]>(
+    "/api/v1/admin/prompt-templates",
+    {
+      query: {
+        taskType: taskType || undefined,
+      },
+    },
+  );
+}
+
+export function createAdminPromptTemplate(
+  input: AdminPromptTemplateCreateInput,
+): Promise<AdminPromptTemplateView> {
+  return apiRequest<AdminPromptTemplateView>("/api/v1/admin/prompt-templates", {
+    method: "POST",
+    json: input,
+  });
+}
+
+export function activateAdminPromptTemplate(
+  id: string,
+): Promise<AdminPromptTemplateView> {
+  return apiRequest<AdminPromptTemplateView>(
+    `/api/v1/admin/prompt-templates/${encodeURIComponent(id)}/activate`,
+    {
+      method: "POST",
+    },
+  );
 }

@@ -1,5 +1,6 @@
 package com.contextflow.context.service.impl;
 
+import com.contextflow.admin.prompt.repository.PromptTemplateRepository;
 import com.contextflow.common.api.ApiProblem;
 import com.contextflow.common.api.ErrorCode;
 import com.contextflow.context.dto.ContextCompileRequest;
@@ -46,6 +47,7 @@ public class ContextReadSnapshotLoader {
                             SkillRecord::getId, Comparator.nullsLast(Comparator.naturalOrder()));
 
     private final ContextSourceRepository contextSourceRepository;
+    private final PromptTemplateRepository promptTemplateRepository;
 
     @Transactional(readOnly = true)
     public ContextReadSnapshot load(UUID userId, ContextCompileRequest request) {
@@ -118,6 +120,9 @@ public class ContextReadSnapshotLoader {
                         .orElse(ContextCompilerServiceImpl.DEFAULT_SOFT_CAP_TOKENS);
         CredentialTierSnapshotRecord tiers =
                 contextSourceRepository.findActiveCredentialTiers(userId);
+        String chatTaskType = request.getSubBranchId() == null ? "CHAT_MAIN" : "CHAT_SUB_BRANCH";
+        String activePlatformPolicy =
+                promptTemplateRepository.findActiveTemplateBody(chatTaskType).orElse(null);
 
         return ContextReadSnapshot.builder()
                 .project(project)
@@ -131,6 +136,7 @@ public class ContextReadSnapshotLoader {
                 .approvedAncestorSummaries(approvedAncestorSummaries)
                 .softCapTokens(softCapTokens)
                 .credentialTiers(tiers)
+                .activePlatformPolicy(activePlatformPolicy)
                 .build();
     }
 
