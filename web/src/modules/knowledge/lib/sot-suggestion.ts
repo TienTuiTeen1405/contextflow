@@ -16,7 +16,7 @@ export interface ParsedSotReply {
 }
 
 const COMPLETE_SOT_FENCE_RE =
-  /```sot-suggestion\r?\n([\s\S]*?)\r?\n```\s*$/i;
+  /```sot-suggestion[ \t]*\r?\n([\s\S]*?)\r?\n?[ \t]*```/i;
 const INCOMPLETE_SOT_FENCE_RE = /```sot-suggestion[\s\S]*$/i;
 
 function readNonEmptyString(value: unknown): string {
@@ -47,9 +47,11 @@ export function parseSotSuggestionFromReply(text: string): ParsedSotReply {
       const action =
         parsed.action === "SUPERSEDE" ? "SUPERSEDE" : "CREATE";
 
-      const cleanMarkdown = text
-        .slice(0, completeMatch.index)
-        .trimEnd();
+      const before = text.slice(0, completeMatch.index).trimEnd();
+      const after = text
+        .slice(completeMatch.index + completeMatch[0].length)
+        .trimStart();
+      const cleanMarkdown = [before, after].filter(Boolean).join("\n\n");
 
       return {
         cleanMarkdown,
@@ -126,4 +128,92 @@ export function findMatchingActiveSot(
   }
 
   return null;
+}
+
+export interface FallbackSotTurnInput {
+  sequenceNo: number;
+  userContentBlocks: ReadonlyArray<
+    | { type: "TEXT"; text: string }
+    | { type: "QUOTE_REF"; quoteRefId: string }
+  >;
+  assistantText: string;
+}
+
+function stripMarkdown(text: string): string {
+  return text
+    .replace(/```[^\r\n]*\r?\n?/g, "")
+    .replace(/```/g, "")
+    .replace(/`([^`]+)`/g, "$1")
+    .replace(/\*\*([^*]+)\*\*/g, "$1")
+    .replace(/__([^_]+)__/g, "$1")
+    .replace(/\*([^*\n]+)\*/g, "$1")
+    .replace(/^[ \t]*#{1,6}[ \t]+/gm, "")
+    .replace(/^[ \t]*(?:[-*]|\d+\.)[ \t]+/gm, "")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
+function truncateAtWord(text: string, maxLen: number): string {
+  const clean = text.trim();
+  if (clean.length <= maxLen) return clean;
+  const sliced = clean.slice(0, maxLen).trimEnd();
+  const lastSpace = sliced.lastIndexOf(" ");
+  const base =
+    lastSpace > Math.floor(maxLen * 0.5) ? sliced.slice(0, lastSpace) : sliced;
+  return `${base}...`;
+}
+
+export function buildFallbackSotDraftFromTurn(
+  turn: FallbackSotTurnInput,
+  scopeHint?: string | null,
+): Omit<SotSuggestionDraft, "action" | "targetTitle"> {
+  const userText = turn.userContentBlocks
+    .filter((block): block is { type: "TEXT"; text: string } => block.type === "TEXT")
+    .map((block) => block.text.trim())
+    .filter(Boolean)
+    .join("\n");
+
+  const assistantClean = stripMarkdown(
+    parseSotSuggestionFromReply(turn.assistantText).cleanMarkdown,
+  );
+  const userLines = userText
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+  const assistantParagraphs = assistantClean
+    .split(/\r?\n\s*\r?\n/)
+    .map((para) => para.trim())
+    .filter(Boolean);
+
+  let title = "";
+  if (userLines[0] && userLines[0].length >= 6 && !userLines[0].endsWith("?")) {
+    title = truncateAtWord(userLines[0], 90);
+  } else if (assistantParagraphs[0]) {
+    const firstSentence =
+      assistantParagraphs[0].split(/(?:[.!?]\s+|\r?\n)/)[0]?.trim() ||
+      assistantParagraphs[0];
+    title = truncateAtWord(firstSentence, 90);
+  } else {
+    title = `Quyết định từ Turn #${turn.sequenceNo}`;
+  }
+
+  const scopeDescription = scopeHint?.trim() || "Toàn dự án";
+
+  const assistantSnippet = assistantParagraphs.slice(0, 2).join("\n\n");
+  const decisionContent = assistantSnippet
+    ? truncateAtWord(assistantSnippet, 600)
+    : userText
+      ? truncateAtWord(userText, 600)
+      : `Quyết định được ghi nhận tại Turn #${turn.sequenceNo}.`;
+
+  const rationale = userText
+    ? `Chốt theo trao đổi tại Turn #${turn.sequenceNo}: "${truncateAtWord(userText.replace(/\s+/g, " "), 180)}"`
+    : `Chốt từ nội dung trao đổi tại Turn #${turn.sequenceNo}.`;
+
+  return {
+    title,
+    scopeDescription,
+    decisionContent,
+    rationale,
+  };
 }

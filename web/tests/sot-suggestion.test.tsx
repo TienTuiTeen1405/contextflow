@@ -118,6 +118,27 @@ test("parseSotSuggestionFromReply hides incomplete streaming fence and handles i
   expect(parsedMalformed.cleanMarkdown).toBe(malformed);
   expect(parsedMalformed.suggestion).toBeNull();
   expect(parsedMalformed.hasIncompleteSuggestionBlock).toBe(false);
+
+  const withTrailingSentence = [
+    "Đã chốt sử dụng **MySQL**.",
+    "",
+    "```sot-suggestion   ",
+    JSON.stringify({
+      action: "CREATE",
+      title: "Dùng MySQL",
+      scopeDescription: "Database",
+      decisionContent: "Sử dụng MySQL 8.",
+      rationale: "Ổn định.",
+    }),
+    "```",
+    "",
+    "Bạn có muốn thiết kế schema ngay không?",
+  ].join("\n");
+  const parsedTrailing = parseSotSuggestionFromReply(withTrailingSentence);
+  expect(parsedTrailing.suggestion?.title).toBe("Dùng MySQL");
+  expect(parsedTrailing.cleanMarkdown).toBe(
+    "Đã chốt sử dụng **MySQL**.\n\nBạn có muốn thiết kế schema ngay không?",
+  );
 });
 
 test("findMatchingActiveSot matches ACTIVE decision by targetTitle and avoids ambiguous matches", () => {
@@ -443,4 +464,129 @@ test("auto-commit SoT toggle persists to localStorage, syncs with SotPanel, and 
       .getByRole("switch", { name: "Tự động chốt" })
       .getAttribute("aria-checked"),
   ).toBe("false");
+}, 15000);
+
+test("Chốt làm SoT on a plain turn auto-fills all 4 fields and MAIN_TURN evidence", async () => {
+  vi.stubGlobal(
+    "matchMedia",
+    vi.fn(() => ({ matches: true })),
+  );
+  Element.prototype.scrollIntoView = vi.fn();
+
+  const turnId = "66666666-6666-4666-8666-666666666666";
+  const plainTurn: Turn = {
+    id: turnId,
+    projectId: "project-1",
+    conversationId: "conv-1",
+    mainStageId: "stage-1",
+    subBranchId: null,
+    chapterId: null,
+    sequenceNo: 18,
+    subBranchCount: 0,
+    sourceRevision: 1,
+    userContentBlocks: [
+      { type: "TEXT", text: "Chốt sử dụng PostgreSQL 16 cho hệ thống" },
+    ],
+    quotes: [],
+    mainReferences: [],
+    assistantText:
+      "**PostgreSQL 16** là lựa chọn chính thức cho toàn bộ dữ liệu quan hệ và vector search.",
+    createdAt: timestamp,
+  };
+
+  let postedBody: Record<string, unknown> | null = null;
+  vi.stubGlobal(
+    "fetch",
+    vi.fn<typeof globalThis.fetch>().mockImplementation(async (input, init) => {
+      const { pathname } = new URL(String(input));
+      if (pathname.endsWith("/credential")) return Response.json({ status: "NONE" });
+      if (pathname.endsWith("/stages/stage-1/turns")) {
+        return Response.json({ items: [plainTurn], hasMore: false });
+      }
+      if (pathname.endsWith("/context-indicator")) {
+        return Response.json({
+          scope: "MAIN_STAGE",
+          stageId: "stage-1",
+          subBranchId: null,
+          estimatedInputTokens: 120,
+          softCapTokens: 32000,
+          overBudget: false,
+          rolloverSuggested: false,
+          tier: "FREE",
+          effectivePrivacyTier: "FREE",
+          personalIntelligenceEnabled: true,
+          projectIntelligenceEnabled: true,
+          mandatoryRuleCount: 0,
+          overridableRuleCount: 0,
+          activeSkillCount: 0,
+          sotDecisionCount: 0,
+          kbCandidateCount: 0,
+          historyTurnCount: 1,
+          continuityTurnCount: 0,
+          degradedComponents: [],
+        });
+      }
+      if (pathname.endsWith("/sot-decisions") && init?.method === "POST") {
+        postedBody = JSON.parse(String(init.body)) as Record<string, unknown>;
+        return Response.json(
+          makeDecision({
+            id: "77777777-7777-4777-8777-777777777777",
+            title: String(postedBody.title ?? "SoT"),
+          }),
+          { status: 201 },
+        );
+      }
+      return Response.json({ items: [] });
+    }),
+  );
+
+  renderWithQuery(
+    <StageChatPanel
+      userId="user-1"
+      projectId="project-1"
+      conversationId="conv-1"
+      stageId="stage-1"
+      stageStatus="ACTIVE"
+      projectStatus="ACTIVE"
+      conversationStatus="ACTIVE"
+      onSelectBranch={vi.fn()}
+      onSelectStage={vi.fn()}
+    />,
+  );
+
+  const lockBtn = await screen.findByRole("button", { name: "Chốt làm SoT" });
+  fireEvent.click(lockBtn);
+
+  const dialog = await screen.findByRole("dialog");
+  expect(
+    within(dialog).getByDisplayValue("Chốt sử dụng PostgreSQL 16 cho hệ thống"),
+  ).toBeTruthy();
+  expect(within(dialog).getByDisplayValue("Toàn dự án")).toBeTruthy();
+  expect(
+    within(dialog).getByDisplayValue(
+      "PostgreSQL 16 là lựa chọn chính thức cho toàn bộ dữ liệu quan hệ và vector search.",
+    ),
+  ).toBeTruthy();
+  expect(within(dialog).getByText("Turn #18")).toBeTruthy();
+
+  fireEvent.click(within(dialog).getByRole("checkbox"));
+  fireEvent.click(
+    within(dialog).getByRole("button", { name: "Xác nhận tạo SoT" }),
+  );
+
+  await waitFor(() => expect(postedBody).not.toBeNull());
+  expect(postedBody).toMatchObject({
+    userConfirmed: true,
+    title: "Chốt sử dụng PostgreSQL 16 cho hệ thống",
+    scopeDescription: "Toàn dự án",
+    decisionContent:
+      "PostgreSQL 16 là lựa chọn chính thức cho toàn bộ dữ liệu quan hệ và vector search.",
+    evidences: [
+      {
+        evidenceKind: "MAIN_TURN",
+        evidenceSourceId: turnId,
+        displayLabel: "Turn #18",
+      },
+    ],
+  });
 }, 15000);

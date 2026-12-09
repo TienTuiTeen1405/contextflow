@@ -26,8 +26,10 @@ export {
   type SotQuickTurnOption,
 } from "./components/sot-panel";
 export {
+  buildFallbackSotDraftFromTurn,
   findMatchingActiveSot,
   parseSotSuggestionFromReply,
+  type FallbackSotTurnInput,
   type ParsedSotReply,
   type SotSuggestionDraft,
 } from "./lib/sot-suggestion";

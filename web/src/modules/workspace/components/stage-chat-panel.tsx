@@ -27,6 +27,7 @@ import { MarkdownContent } from "@/components/ui/markdown-content";
 import { createIdempotencyKey, getApiErrorMessage } from "@/lib/api/client";
 import { PrivacyDisclosureModal } from "@/modules/account";
 import {
+  buildFallbackSotDraftFromTurn,
   findMatchingActiveSot,
   parseSotSuggestionFromReply,
   PromoteQuoteDialog,
@@ -112,11 +113,13 @@ function TurnItem({
   onToggleAutoCommitSot,
   sotDismissed = false,
   canEditSot = false,
+  scopeHint,
   sourceKind = "MAIN_TURN",
   actions,
 }: {
   turn: Turn;
   sourceKind?: QuoteSourceKind;
+  scopeHint?: string;
   actions?: React.ReactNode;
   onOpenDualPane: (sourceKind: QuoteSourceKind, sourceId: string) => void;
   onPromoteQuote: (quote: PromoteQuoteTarget) => void;
@@ -165,12 +168,15 @@ function TurnItem({
 
   const openSotWithTurn = () => {
     if (!onOpenSotDraft) return;
+    const fallback = buildFallbackSotDraftFromTurn(turn, scopeHint);
     onOpenSotDraft(turn.id, {
       action: suggestion?.action ?? "CREATE",
-      title: suggestion?.title ?? "",
-      scopeDescription: suggestion?.scopeDescription ?? "",
-      decisionContent: suggestion?.decisionContent ?? "",
-      rationale: suggestion?.rationale ?? "",
+      title: suggestion?.title || fallback.title,
+      scopeDescription:
+        suggestion?.scopeDescription || fallback.scopeDescription,
+      decisionContent:
+        suggestion?.decisionContent || fallback.decisionContent,
+      rationale: suggestion?.rationale || fallback.rationale,
       targetTitle: suggestion?.targetTitle ?? null,
       evidences: [
         {
@@ -664,6 +670,7 @@ export function StageChatPanel({
     !(streamState.status === "completed" && completedTurnAlreadyInHistory);
   const canEditSot =
     projectStatus === "ACTIVE" && conversationStatus === "ACTIVE";
+  const sotScopeHint = branch ? `Nhánh phụ: ${branch.title}` : "Toàn dự án";
   const activeSotDecisions = (activeSotList?.items ?? []).filter(
     (d) => d.status === "ACTIVE",
   );
@@ -1058,6 +1065,7 @@ export function StageChatPanel({
                   onOpenDualPane={openDualPane}
                   onPromoteQuote={setPromoteTarget}
                   canEditSot={canEditSot}
+                  scopeHint="Toàn dự án"
                   activeSotDecisions={activeSotDecisions}
                   confirmedSot={
                     confirmedSotTurns[anchor.id] ??
@@ -1203,6 +1211,7 @@ export function StageChatPanel({
                   onOpenDualPane={openDualPane}
                   onPromoteQuote={setPromoteTarget}
                   canEditSot={canEditSot}
+                  scopeHint={sotScopeHint}
                   activeSotDecisions={activeSotDecisions}
                   confirmedSot={
                     confirmedSotTurns[turn.id] ??
