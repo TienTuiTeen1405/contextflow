@@ -98,6 +98,7 @@ export interface UseChatStreamOptions {
   projectId: string;
   conversationId: string;
   stageId: string;
+  subBranchId?: string;
 }
 
 function isAbortError(error: unknown): boolean {
@@ -124,6 +125,7 @@ export function useChatStream({
   projectId,
   conversationId,
   stageId,
+  subBranchId,
 }: UseChatStreamOptions) {
   const queryClient = useQueryClient();
   const [state, setState] = useState<ChatStreamState>(INITIAL_STREAM_STATE);
@@ -145,7 +147,9 @@ export function useChatStream({
 
   const invalidateStageQueries = useCallback(() => {
     void queryClient.invalidateQueries({
-      queryKey: ["user", userId, "project", projectId, "stage", stageId, "turns"],
+      queryKey: subBranchId
+        ? queryKeys.branchTurns(userId, projectId, conversationId, subBranchId)
+        : ["user", userId, "project", projectId, "stage", stageId, "turns"],
     });
     void queryClient.invalidateQueries({
       queryKey: queryKeys.contextIndicator(
@@ -153,12 +157,13 @@ export function useChatStream({
         projectId,
         stageId,
         conversationId,
+        subBranchId,
       ),
     });
     void queryClient.invalidateQueries({
       queryKey: ["user", userId, "usage-summary"],
     });
-  }, [conversationId, projectId, queryClient, stageId, userId]);
+  }, [conversationId, projectId, queryClient, stageId, subBranchId, userId]);
 
   useEffect(() => {
     return () => {
@@ -433,7 +438,7 @@ export function useChatStream({
         projectId,
         conversationId,
         mainStageId: stageId,
-        subBranchId: null,
+        subBranchId: subBranchId ?? null,
         userContentBlocks,
         quotes: normalizedPayload.quotes,
         mainReferences: normalizedPayload.mainReferences,
@@ -496,7 +501,7 @@ export function useChatStream({
         return false;
       }
     },
-    [conversationId, openEventStream, projectId, stageId],
+    [conversationId, openEventStream, projectId, stageId, subBranchId],
   );
 
   const cancelActiveRequest = useCallback(async () => {
@@ -516,7 +521,9 @@ export function useChatStream({
           ...prev,
           status: result.status === "COMPLETED" ? "completed" : "cancelled",
           cancelReason:
-            result.status === "CANCELLED" ? "USER_CANCELLED" : prev.cancelReason,
+            result.status === "CANCELLED"
+              ? "USER_CANCELLED"
+              : prev.cancelReason,
           errorMessage: null,
           syncNotice: null,
           recoveryAction: null,
@@ -568,7 +575,8 @@ export function useChatStream({
 
   const confirmDisclosureAndRetry = useCallback(
     async (disclosureVersion: string): Promise<boolean> => {
-      const cred = credentialQuery.data ?? (await credentialQuery.refetch()).data;
+      const cred =
+        credentialQuery.data ?? (await credentialQuery.refetch()).data;
 
       if (!cred?.credentialId || cred.credentialVersion === undefined) {
         setState((prev) => ({

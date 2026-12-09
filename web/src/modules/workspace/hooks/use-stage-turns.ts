@@ -31,6 +31,7 @@ export function useContextIndicator(
   projectId: string,
   conversationId: string | undefined,
   stageId: string | undefined,
+  subBranchId?: string,
 ) {
   return useQuery({
     queryKey: queryKeys.contextIndicator(
@@ -38,8 +39,10 @@ export function useContextIndicator(
       projectId,
       stageId ?? "none",
       conversationId,
+      subBranchId,
     ),
-    queryFn: () => getContextIndicator(projectId, conversationId!, stageId!),
+    queryFn: () =>
+      getContextIndicator(projectId, conversationId!, stageId!, subBranchId),
     enabled: Boolean(userId && projectId && conversationId && stageId),
   });
 }

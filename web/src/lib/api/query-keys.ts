@@ -57,6 +57,7 @@ export const queryKeys = {
     projectId: string,
     stageId: string,
     conversationId?: string,
+    subBranchId?: string,
   ) =>
     [
       "user",
@@ -67,6 +68,59 @@ export const queryKeys = {
       stageId,
       "context-indicator",
       conversationId ?? "default",
+      subBranchId ?? "main",
+    ] as const,
+  branchTurns: (
+    userId: string,
+    projectId: string,
+    conversationId: string,
+    branchId: string,
+  ) =>
+    [
+      "user",
+      userId,
+      "project",
+      projectId,
+      "conversation",
+      conversationId,
+      "branch",
+      branchId,
+      "turns",
+    ] as const,
+  condenseJob: (
+    userId: string,
+    projectId: string,
+    conversationId: string,
+    branchId: string,
+    jobId: string,
+  ) =>
+    [
+      "user",
+      userId,
+      "project",
+      projectId,
+      "conversation",
+      conversationId,
+      "branch",
+      branchId,
+      "condense",
+      jobId,
+    ] as const,
+  workspaceJob: (
+    userId: string,
+    projectId: string,
+    conversationId: string,
+    jobId: string,
+  ) =>
+    [
+      "user",
+      userId,
+      "project",
+      projectId,
+      "conversation",
+      conversationId,
+      "job",
+      jobId,
     ] as const,
   sotDecisions: (
     userId: string,
