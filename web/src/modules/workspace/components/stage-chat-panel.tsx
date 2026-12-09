@@ -41,6 +41,9 @@ import type {
 } from "../api/chat.api";
 import { useChatStream } from "../hooks/use-chat-stream";
 import { useContextIndicator, useStageTurns } from "../hooks/use-stage-turns";
+import type { SubBranchOutline } from "../api/branch.api";
+import { useBranchTurns } from "../hooks/use-branches";
+import { BranchActionDialog, type BranchAction } from "./branch-action-dialog";
 import { ContextIndicatorBar } from "./context-indicator-bar";
 import {
   isSameMainReference,
@@ -54,6 +57,10 @@ export interface StageChatPanelProps {
   conversationId: string;
   stageId: string;
   stageStatus: string;
+  conversationStatus: string;
+  branch?: SubBranchOutline;
+  onSelectBranch: (branch?: SubBranchOutline) => void;
+  onSelectStage: (stageId: string) => void;
   pendingQuotes?: QuoteInput[];
   onRemovePendingQuote?: (quoteRefId: string) => void;
   onClearPendingQuotes?: () => void;
@@ -73,8 +80,12 @@ function TurnItem({
   turn,
   onOpenDualPane,
   onPromoteQuote,
+  sourceKind = "MAIN_TURN",
+  actions,
 }: {
   turn: Turn;
+  sourceKind?: QuoteSourceKind;
+  actions?: React.ReactNode;
   onOpenDualPane: (sourceKind: QuoteSourceKind, sourceId: string) => void;
   onPromoteQuote: (quote: PromoteQuoteTarget) => void;
 }) {
@@ -116,7 +127,9 @@ function TurnItem({
                         className="shrink-0 text-primary"
                         aria-hidden="true"
                       />
-                      <span>Trích dẫn ({quote?.sourceKind ?? "QUOTE_REF"})</span>
+                      <span>
+                        Trích dẫn ({quote?.sourceKind ?? "QUOTE_REF"})
+                      </span>
                     </span>
                     {quote ? (
                       <Badge
@@ -197,7 +210,9 @@ function TurnItem({
 
         <div className="min-w-0 flex-1 space-y-2">
           <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-            <span className="font-semibold text-foreground">ContextFlow AI</span>
+            <span className="font-semibold text-foreground">
+              ContextFlow AI
+            </span>
             <Badge variant="outline" className="font-mono text-[11px]">
               Turn #{turn.sequenceNo}
             </Badge>
@@ -217,12 +232,13 @@ function TurnItem({
               type="button"
               variant="ghost"
               size="sm"
-              onClick={() => onOpenDualPane("MAIN_TURN", turn.id)}
+              onClick={() => onOpenDualPane(sourceKind, turn.id)}
               className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground"
             >
               <SplitSquareHorizontal size={12} aria-hidden="true" />
               Xem Dual-Pane
             </Button>
+            {actions}
           </div>
         </div>
       </div>
@@ -236,17 +252,23 @@ export function StageChatPanel({
   conversationId,
   stageId,
   stageStatus,
+  conversationStatus,
+  branch,
+  onSelectBranch,
+  onSelectStage,
   pendingQuotes = [],
   onRemovePendingQuote,
   onClearPendingQuotes,
 }: StageChatPanelProps) {
+  const [branchAction, setBranchAction] = useState<BranchAction>();
   const [draftText, setDraftText] = useState("");
   const [mainPickerOpen, setMainPickerOpen] = useState(false);
   const [pendingMainRefs, setPendingMainRefs] = useState<SelectedMainRefItem[]>(
     [],
   );
-  const [promoteTarget, setPromoteTarget] =
-    useState<PromoteQuoteTarget | null>(null);
+  const [promoteTarget, setPromoteTarget] = useState<PromoteQuoteTarget | null>(
+    null,
+  );
 
   const openDualPane = useWorkspaceUi((state) => state.openDualPane);
   const toggleRightPanelTab = useWorkspaceUi(
@@ -263,13 +285,29 @@ export function StageChatPanel({
     data: turnsPage,
     isLoading: turnsLoading,
     error: turnsError,
-  } = useStageTurns(userId, projectId, stageId, { limit: 50 });
+  } = useStageTurns(userId, projectId, branch ? undefined : stageId, {
+    limit: 50,
+  });
+  const branchTurns = useBranchTurns(
+    userId,
+    projectId,
+    conversationId,
+    stageId,
+    branch?.id,
+  );
+  const anchor = branchTurns.data?.pages[0]?.anchor;
 
   const {
     data: indicator,
     isLoading: indicatorLoading,
     error: indicatorError,
-  } = useContextIndicator(userId, projectId, conversationId, stageId);
+  } = useContextIndicator(
+    userId,
+    projectId,
+    conversationId,
+    stageId,
+    branch?.id,
+  );
 
   const {
     state: streamState,
@@ -287,14 +325,25 @@ export function StageChatPanel({
     projectId,
     conversationId,
     stageId,
+    subBranchId: branch?.id,
   });
 
-  const turns = turnsPage?.items ?? [];
+  const turns = branch
+    ? (branchTurns.data?.pages.flatMap((page) => page.items) ?? [])
+    : (turnsPage?.items ?? []);
+  const historyError = branch ? branchTurns.error : turnsError;
   const isBusy =
     streamState.status === "submitting" ||
     streamState.status === "streaming" ||
     streamState.status === "cancelling";
-  const isStageActive = stageStatus === "ACTIVE";
+  const canEdit =
+    conversationStatus === "ACTIVE" &&
+    ["ACTIVE", "LOCKED_READONLY"].includes(stageStatus);
+  const isStageActive =
+    canEdit &&
+    (branch
+      ? !branch.status || branch.status === "ACTIVE"
+      : stageStatus === "ACTIVE");
   const completedTurnAlreadyInHistory = Boolean(
     streamState.completedMeta?.turnId &&
       turns.some((turn) => turn.id === streamState.completedMeta?.turnId),
@@ -378,7 +427,99 @@ export function StageChatPanel({
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-surface">
+      {branchAction && (
+        <BranchActionDialog
+          action={branchAction}
+          userId={userId}
+          projectId={projectId}
+          conversationId={conversationId}
+          stageId={stageId}
+          branch={branch}
+          turns={turns}
+          onClose={() => setBranchAction(undefined)}
+          onSelectBranch={onSelectBranch}
+          onSelectStage={onSelectStage}
+        />
+      )}
       <div className="shrink-0">
+        <div className="mx-auto flex max-w-4xl flex-wrap items-center gap-2 px-4 pt-2 sm:px-6">
+          {branch ? (
+            <>
+              <Badge variant="secondary">Nhánh phụ</Badge>
+              <span className="max-w-full truncate text-sm font-medium">
+                {branch.title}
+              </span>
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => onSelectBranch()}
+              >
+                Về Main
+              </Button>
+              {canEdit && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => setBranchAction({ kind: "edit" })}
+                >
+                  Chỉnh sửa
+                </Button>
+              )}
+              {canEdit && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => setBranchAction({ kind: "delete" })}
+                >
+                  Xóa nhánh
+                </Button>
+              )}
+              {isStageActive && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  disabled={!turns.length}
+                  onClick={() => setBranchAction({ kind: "merge" })}
+                >
+                  Lưu vào KB
+                </Button>
+              )}
+              {isStageActive && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => setBranchAction({ kind: "condense" })}
+                >
+                  Cô đọng vào KB
+                </Button>
+              )}
+              <p className="basis-full text-xs text-muted-foreground">
+                Nội dung nhánh phụ chỉ vào KB khi bạn xác nhận lưu.
+              </p>
+            </>
+          ) : (
+            canEdit && (
+              <>
+                {isStageActive && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => setBranchAction({ kind: "rollover" })}
+                  >
+                    Rollover
+                  </Button>
+                )}
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => setBranchAction({ kind: "macro-fork" })}
+                >
+                  Macro-Fork
+                </Button>
+              </>
+            )
+          )}
+        </div>
         <ContextIndicatorBar
           indicator={indicator}
           isLoading={indicatorLoading}
@@ -390,7 +531,7 @@ export function StageChatPanel({
             <AlertBanner
               variant="warning"
               title="Stage hiện đang ở chế độ chỉ đọc"
-              description={`Trạng thái stage: ${stageStatus}. Không thể gửi thêm tin nhắn mới trên stage này.`}
+              description={`Trạng thái: ${branch?.status ?? stageStatus}. Không thể gửi thêm tin nhắn trong phạm vi này.`}
             />
           </div>
         ) : null}
@@ -398,16 +539,33 @@ export function StageChatPanel({
 
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 px-4 py-6 sm:px-6">
-          {turnsLoading ? (
+          {anchor && (
+            <details
+              open
+              className="rounded-xl border border-border bg-background px-4 py-3"
+            >
+              <summary className="cursor-pointer text-sm font-medium">
+                Lượt neo từ Main · #{anchor.sequenceNo}
+              </summary>
+              <div className="mt-4">
+                <TurnItem
+                  turn={anchor}
+                  onOpenDualPane={openDualPane}
+                  onPromoteQuote={setPromoteTarget}
+                />
+              </div>
+            </details>
+          )}
+          {(branch ? branchTurns.isLoading : turnsLoading) ? (
             <div className="space-y-4">
               <Skeleton className="ml-auto h-20 w-2/3 rounded-2xl" />
               <Skeleton className="h-32 w-full rounded-2xl" />
             </div>
-          ) : turnsError ? (
+          ) : historyError && turns.length === 0 ? (
             <AlertBanner
               variant="destructive"
               title="Không thể tải lịch sử hội thoại"
-              description={getApiErrorMessage(turnsError)}
+              description={getApiErrorMessage(historyError)}
             />
           ) : turns.length === 0 && !showPendingBubble ? (
             <div className="flex min-h-[42vh] flex-col items-center justify-center px-4 py-10 text-center">
@@ -415,7 +573,9 @@ export function StageChatPanel({
                 <Sparkles size={22} aria-hidden="true" />
               </div>
               <h2 className="text-xl font-semibold text-foreground">
-                Sẵn sàng trao đổi trên Main Stage
+                {branch
+                  ? "Bắt đầu trao đổi trong nhánh phụ"
+                  : "Sẵn sàng trao đổi trên Main Stage"}
               </h2>
               <p className="mt-2 max-w-md text-sm leading-relaxed text-muted-foreground">
                 Đặt câu hỏi bên dưới, gắn tham chiếu{" "}
@@ -465,6 +625,48 @@ export function StageChatPanel({
                 <TurnItem
                   key={turn.id}
                   turn={turn}
+                  sourceKind={branch ? "SUB_BRANCH_TURN" : "MAIN_TURN"}
+                  actions={
+                    isStageActive &&
+                    (branch ? (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() =>
+                          setBranchAction({ kind: "deleteTurn", turn })
+                        }
+                      >
+                        Xóa lượt
+                      </Button>
+                    ) : (
+                      <>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() =>
+                            setBranchAction({ kind: "create", turn })
+                          }
+                        >
+                          Tạo nhánh phụ
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          disabled={
+                            !turns.some(
+                              (candidate) =>
+                                candidate.sequenceNo > turn.sequenceNo,
+                            )
+                          }
+                          onClick={() =>
+                            setBranchAction({ kind: "retroactive", turn })
+                          }
+                        >
+                          Tách nhánh hồi tố
+                        </Button>
+                      </>
+                    ))
+                  }
                   onOpenDualPane={openDualPane}
                   onPromoteQuote={setPromoteTarget}
                 />
@@ -472,6 +674,26 @@ export function StageChatPanel({
             </div>
           )}
 
+          {branchTurns.hasNextPage && (
+            <Button
+              className="self-center"
+              variant="outline"
+              size="sm"
+              disabled={branchTurns.isFetchingNextPage}
+              onClick={() => void branchTurns.fetchNextPage()}
+            >
+              {branchTurns.isFetchingNextPage
+                ? "Đang tải…"
+                : "Tải thêm lượt trao đổi"}
+            </Button>
+          )}
+          {branchTurns.isFetchNextPageError && (
+            <AlertBanner
+              variant="destructive"
+              title="Không thể tải thêm"
+              description={getApiErrorMessage(branchTurns.error)}
+            />
+          )}
           {streamState.degradedEvent ? (
             <AlertBanner
               variant="warning"
@@ -509,7 +731,7 @@ export function StageChatPanel({
                   ? `Mixed-Tier: tác vụ nền (${streamState.startedMeta.platformTasksInUnpaidTier.join(", ") || "platform"}) chạy trên tier không trả phí.`
                   : null,
                 streamState.startedMeta.rolloverSuggested
-                  ? "Ngữ cảnh đã gần ngưỡng soft cap — nên cân nhắc Rollover sang Stage mới (Mốc 2)."
+                  ? "Ngữ cảnh đã gần ngưỡng soft cap — nên cân nhắc Rollover sang Stage mới."
                   : null,
               ]
                 .filter(Boolean)
@@ -569,7 +791,8 @@ export function StageChatPanel({
                           {streamState.startedMeta.estimatedInputTokens.toLocaleString(
                             "vi-VN",
                           )}{" "}
-                          tokens · {streamState.startedMeta.effectivePrivacyTier}
+                          tokens ·{" "}
+                          {streamState.startedMeta.effectivePrivacyTier}
                         </span>
                       ) : null}
                       {streamState.status === "streaming" &&

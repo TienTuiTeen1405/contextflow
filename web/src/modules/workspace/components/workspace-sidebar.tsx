@@ -27,6 +27,8 @@ import type {
   StageView,
 } from "../api/conversation.api";
 
+import type { SubBranchOutline } from "../api/branch.api";
+
 type ProjectView = components["schemas"]["ProjectView"];
 
 export interface WorkspaceSidebarProps {
@@ -39,6 +41,9 @@ export interface WorkspaceSidebarProps {
   outlineError: unknown;
   activeStage: StageView | null;
   onSelectConversation: (conversation: ConversationView) => void;
+  activeBranch?: SubBranchOutline;
+  onManageChapters?: () => void;
+  onSelectBranch: (branch: SubBranchOutline) => void;
   onSelectStage: (stageId: string) => void;
   onNewConversation: () => void;
   onEditConversation: (conversation: ConversationView) => void;
@@ -55,6 +60,9 @@ export function WorkspaceSidebar({
   outlineError,
   activeStage,
   onSelectConversation,
+  activeBranch,
+  onSelectBranch,
+  onManageChapters,
   onSelectStage,
   onNewConversation,
   onEditConversation,
@@ -279,19 +287,41 @@ export function WorkspaceSidebar({
                   <div className="space-y-1 border-t border-border/70 pt-2">
                     <div className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
                       <BookOpen size={12} aria-hidden="true" />
-                      Chapters ({outline.chapters.length})
+                      Chương (
+                      {
+                        outline.chapters.filter(
+                          (chapter) => chapter.mainStageId === activeStage?.id,
+                        ).length
+                      }
+                      )
                     </div>
-                    {outline.chapters.length === 0 ? (
+                    {onManageChapters && (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={onManageChapters}
+                      >
+                        Quản lý chương
+                      </Button>
+                    )}
+                    {outline.chapters.every(
+                      (chapter) => chapter.mainStageId !== activeStage?.id,
+                    ) ? (
                       <p className="text-[11px] text-muted-foreground">
-                        Chưa có chapter (Mốc 2).
+                        Main Stage này chưa có chương.
                       </p>
                     ) : (
                       <ul className="space-y-1 text-xs text-muted-foreground">
-                        {outline.chapters.map((ch) => (
-                          <li key={ch.id} className="truncate">
-                            {ch.displayOrder}. {ch.title}
-                          </li>
-                        ))}
+                        {outline.chapters
+                          .filter(
+                            (chapter) =>
+                              chapter.mainStageId === activeStage?.id,
+                          )
+                          .map((ch) => (
+                            <li key={ch.id} className="truncate">
+                              {ch.displayOrder}. {ch.title}
+                            </li>
+                          ))}
                       </ul>
                     )}
                   </div>
@@ -303,13 +333,25 @@ export function WorkspaceSidebar({
                     </div>
                     {outline.subBranches.length === 0 ? (
                       <p className="text-[11px] text-muted-foreground">
-                        Chưa có nhánh phụ (Mốc 2).
+                        Chưa có nhánh phụ.
                       </p>
                     ) : (
                       <ul className="space-y-1 text-xs text-muted-foreground">
                         {outline.subBranches.map((sb) => (
-                          <li key={sb.id} className="truncate">
-                            {sb.title}
+                          <li key={sb.id}>
+                            <Button
+                              type="button"
+                              variant={
+                                activeBranch?.id === sb.id
+                                  ? "secondary"
+                                  : "ghost"
+                              }
+                              className="w-full justify-start"
+                              aria-pressed={activeBranch?.id === sb.id}
+                              onClick={() => onSelectBranch(sb)}
+                            >
+                              <span className="truncate">{sb.title}</span>
+                            </Button>
                           </li>
                         ))}
                       </ul>

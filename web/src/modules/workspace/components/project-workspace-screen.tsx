@@ -1,5 +1,7 @@
 "use client";
 
+import { ChaptersDialog } from "./chapters-dialog";
+import type { SubBranchOutline } from "../api/branch.api";
 import { useEffect, useState, type FormEvent } from "react";
 import {
   MessageSquareText,
@@ -66,10 +68,7 @@ function ConversationFormDialog({
   onOpenChange: (open: boolean) => void;
   editingConversation: ConversationView | null;
   isSubmitting: boolean;
-  onSubmit: (values: {
-    title: string;
-    status: ProjectWritableStatus;
-  }) => void;
+  onSubmit: (values: { title: string; status: ProjectWritableStatus }) => void;
 }) {
   const [title, setTitle] = useState(editingConversation?.title ?? "");
   const [status, setStatus] = useState<ProjectWritableStatus>(
@@ -182,6 +181,11 @@ export function ProjectWorkspaceScreen({
   const [selectedConversationId, setSelectedConversationId] = useState<
     string | null
   >(null);
+  const [chaptersOpen, setChaptersOpen] = useState(false);
+  const [branchStatuses, setBranchStatuses] = useState<
+    Record<string, SubBranchOutline["status"]>
+  >({});
+  const [selectedBranchId, setSelectedBranchId] = useState<string>();
   const [selectedStageId, setSelectedStageId] = useState<string | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingConversation, setEditingConversation] =
@@ -240,6 +244,14 @@ export function ProjectWorkspaceScreen({
     stages[0] ??
     null;
 
+  const branchOutline = outline?.subBranches.find(
+    (branch) =>
+      branch.id === selectedBranchId && branch.mainStageId === activeStage?.id,
+  );
+  const activeBranch = branchOutline && {
+    ...branchOutline,
+    status: branchStatuses[branchOutline.id],
+  };
   const { data: stageTurnsPage } = useStageTurns(
     user?.id,
     projectId,
@@ -250,7 +262,7 @@ export function ProjectWorkspaceScreen({
     id: turn.id,
     sequenceNo: turn.sequenceNo,
   }));
-  const activeScopeKey = `${activeConversation?.id ?? ""}:${activeStage?.id ?? ""}`;
+  const activeScopeKey = `${activeConversation?.id ?? ""}:${activeStage?.id ?? ""}:${activeBranch?.id ?? "main"}`;
   const pendingQuotes =
     pendingQuotesState.scopeKey === activeScopeKey
       ? pendingQuotesState.items
@@ -302,13 +314,30 @@ export function ProjectWorkspaceScreen({
   };
 
   const handleSelectConversation = (conv: ConversationView) => {
+    setChaptersOpen(false);
+    setSelectedBranchId(undefined);
     setSelectedConversationId(conv.id);
     setSelectedStageId(conv.mainStageId);
     setMobileLeftOpen(false);
   };
 
   const handleSelectStage = (stageId: string) => {
+    setChaptersOpen(false);
+    setSelectedBranchId(undefined);
     setSelectedStageId(stageId);
+    setMobileLeftOpen(false);
+  };
+
+  const handleSelectBranch = (branch?: SubBranchOutline) => {
+    if (branch) {
+      setSelectedStageId(branch.mainStageId);
+      if (branch.status)
+        setBranchStatuses((statuses) => ({
+          ...statuses,
+          [branch.id]: branch.status,
+        }));
+    }
+    setSelectedBranchId(branch?.id);
     setMobileLeftOpen(false);
   };
 
@@ -324,6 +353,18 @@ export function ProjectWorkspaceScreen({
       activeStage={activeStage}
       onSelectConversation={handleSelectConversation}
       onSelectStage={handleSelectStage}
+      activeBranch={activeBranch}
+      onSelectBranch={handleSelectBranch}
+      onManageChapters={
+        activeStage &&
+        ["ACTIVE", "LOCKED_READONLY"].includes(activeStage.status) &&
+        activeConversation?.status === "ACTIVE"
+          ? () => {
+              setMobileLeftOpen(false);
+              setChaptersOpen(true);
+            }
+          : undefined
+      }
       onNewConversation={openNewConversationDialog}
       onEditConversation={openEditConversationDialog}
       onCloseMobile={isMobile ? () => setMobileLeftOpen(false) : undefined}
@@ -340,7 +381,7 @@ export function ProjectWorkspaceScreen({
         if (convId) {
           setSelectedConversationId(convId);
         }
-        setSelectedStageId(stageId);
+        handleSelectStage(stageId);
       }}
       onAttachQuote={(quote) => {
         if (!activeConversation || !activeStage) return;
@@ -392,14 +433,10 @@ export function ProjectWorkspaceScreen({
               size="icon"
               aria-expanded={leftPanelOpen}
               aria-label={
-                leftPanelOpen
-                  ? "Thu gọn thanh hội thoại"
-                  : "Mở thanh hội thoại"
+                leftPanelOpen ? "Thu gọn thanh hội thoại" : "Mở thanh hội thoại"
               }
               title={
-                leftPanelOpen
-                  ? "Thu gọn thanh hội thoại"
-                  : "Mở thanh hội thoại"
+                leftPanelOpen ? "Thu gọn thanh hội thoại" : "Mở thanh hội thoại"
               }
               onClick={toggleLeftPanel}
               className="hidden h-8 w-8 shrink-0 lg:inline-flex"
@@ -500,12 +537,16 @@ export function ProjectWorkspaceScreen({
         <div className="min-h-0 flex-1">
           {activeConversation && activeStage ? (
             <StageChatPanel
-              key={`${activeConversation.id}-${activeStage.id}`}
+              key={activeScopeKey}
               userId={userId}
               projectId={projectId}
               conversationId={activeConversation.id}
               stageId={activeStage.id}
               stageStatus={activeStage.status}
+              conversationStatus={activeConversation.status}
+              branch={activeBranch}
+              onSelectBranch={handleSelectBranch}
+              onSelectStage={handleSelectStage}
               pendingQuotes={pendingQuotes}
               onRemovePendingQuote={(quoteRefId) =>
                 setPendingQuotesState((prev) => ({
@@ -570,6 +611,16 @@ export function ProjectWorkspaceScreen({
         onToggleTab={toggleRightPanelTab}
       />
 
+      {chaptersOpen && activeStage && activeConversation && (
+        <ChaptersDialog
+          key={activeStage.id}
+          userId={userId}
+          projectId={projectId}
+          conversationId={activeConversation.id}
+          stageId={activeStage.id}
+          onClose={() => setChaptersOpen(false)}
+        />
+      )}
       <ConversationFormDialog
         key={`${editingConversation?.id ?? "new-conv"}-${String(dialogOpen)}`}
         open={dialogOpen}
