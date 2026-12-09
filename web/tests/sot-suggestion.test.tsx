@@ -1,12 +1,17 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import type { SotDecisionView } from "@/modules/knowledge/api/sot.api";
+import { SotPanel } from "@/modules/knowledge/components/sot-panel";
 import {
   findMatchingActiveSot,
   parseSotSuggestionFromReply,
 } from "@/modules/knowledge/lib/sot-suggestion";
 import type { Turn } from "@/modules/workspace/api/chat.api";
 import { StageChatPanel } from "@/modules/workspace/components/stage-chat-panel";
+import {
+  AUTO_COMMIT_SOT_STORAGE_KEY,
+  useWorkspaceUi,
+} from "@/store/workspace-ui.store";
 import { renderWithQuery } from "./render-with-query";
 
 const timestamp = "2026-12-09T10:00:00Z";
@@ -32,7 +37,41 @@ function makeDecision(
   };
 }
 
+function makeSuggestionTurn(turnId: string): Turn {
+  return {
+    id: turnId,
+    projectId: "project-1",
+    conversationId: "conv-1",
+    mainStageId: "stage-1",
+    subBranchId: null,
+    chapterId: null,
+    sequenceNo: 1,
+    subBranchCount: 0,
+    sourceRevision: 1,
+    userContentBlocks: [{ type: "TEXT", text: "Chốt dùng MySQL nhé" }],
+    quotes: [],
+    mainReferences: [],
+    assistantText: [
+      "Đã ghi nhận lựa chọn **MySQL**.",
+      "",
+      "```sot-suggestion",
+      JSON.stringify({
+        action: "CREATE",
+        title: "Cơ sở dữ liệu MySQL",
+        scopeDescription: "Toàn dự án",
+        decisionContent: "Sử dụng MySQL làm cơ sở dữ liệu chính.",
+        rationale: "Phù hợp đội ngũ và hosting.",
+      }),
+      "```",
+    ].join("\n"),
+    createdAt: timestamp,
+  };
+}
+
 afterEach(() => {
+  window.localStorage.removeItem(AUTO_COMMIT_SOT_STORAGE_KEY);
+  useWorkspaceUi.setState({ autoCommitSot: false });
+  useWorkspaceUi.getState().resetWorkspaceUi();
   vi.unstubAllGlobals();
 });
 
@@ -121,7 +160,7 @@ test("findMatchingActiveSot matches ACTIVE decision by targetTitle and avoids am
   expect(ambiguous).toBeNull();
 });
 
-test("StageChatPanel renders SoT suggestion card and submits confirmed SoT with MAIN_TURN evidence", async () => {
+test("1-click Chốt ngay commits SoT directly without modal and supports Hoàn tác", async () => {
   vi.stubGlobal(
     "matchMedia",
     vi.fn(() => ({ matches: true })),
@@ -129,45 +168,17 @@ test("StageChatPanel renders SoT suggestion card and submits confirmed SoT with 
   Element.prototype.scrollIntoView = vi.fn();
 
   const turnId = "11111111-1111-4111-8111-111111111111";
-  const suggestionReply = [
-    "Đã ghi nhận lựa chọn **MySQL**.",
-    "",
-    "```sot-suggestion",
-    JSON.stringify({
-      action: "CREATE",
-      title: "Cơ sở dữ liệu MySQL",
-      scopeDescription: "Toàn dự án",
-      decisionContent: "Sử dụng MySQL làm cơ sở dữ liệu chính.",
-      rationale: "Phù hợp đội ngũ và hosting.",
-    }),
-    "```",
-  ].join("\n");
-
-  const turn: Turn = {
-    id: turnId,
-    projectId: "project-1",
-    conversationId: "conv-1",
-    mainStageId: "stage-1",
-    subBranchId: null,
-    chapterId: null,
-    sequenceNo: 1,
-    subBranchCount: 0,
-    sourceRevision: 1,
-    userContentBlocks: [{ type: "TEXT", text: "Chốt dùng MySQL nhé" }],
-    quotes: [],
-    mainReferences: [],
-    assistantText: suggestionReply,
-    createdAt: timestamp,
-  };
+  const createdDecisionId = "22222222-2222-4222-8222-222222222222";
+  const turn = makeSuggestionTurn(turnId);
 
   let postedBody: Record<string, unknown> | null = null;
-  const fetchMock = vi
-    .fn<typeof globalThis.fetch>()
-    .mockImplementation(async (input, init) => {
+  let revokedDecisionId: string | null = null;
+
+  vi.stubGlobal(
+    "fetch",
+    vi.fn<typeof globalThis.fetch>().mockImplementation(async (input, init) => {
       const { pathname } = new URL(String(input));
-      if (pathname.endsWith("/credential")) {
-        return Response.json({ status: "NONE" });
-      }
+      if (pathname.endsWith("/credential")) return Response.json({ status: "NONE" });
       if (pathname.endsWith("/stages/stage-1/turns")) {
         return Response.json({ items: [turn], hasMore: false });
       }
@@ -198,22 +209,28 @@ test("StageChatPanel renders SoT suggestion card and submits confirmed SoT with 
         postedBody = JSON.parse(String(init.body)) as Record<string, unknown>;
         return Response.json(
           makeDecision({
-            id: "22222222-2222-4222-8222-222222222222",
+            id: createdDecisionId,
             title: "Cơ sở dữ liệu MySQL",
           }),
           { status: 201 },
         );
       }
-      if (pathname.endsWith("/sot-decisions")) {
-        return Response.json({ items: [] });
-      }
-      if (pathname.endsWith("/knowledge-items")) {
-        return Response.json({ items: [] });
+      if (
+        pathname.endsWith(`/sot-decisions/${createdDecisionId}/revoke`) &&
+        init?.method === "POST"
+      ) {
+        revokedDecisionId = createdDecisionId;
+        return Response.json(
+          makeDecision({
+            id: createdDecisionId,
+            title: "Cơ sở dữ liệu MySQL",
+            status: "REVOKED",
+          }),
+        );
       }
       return Response.json({ items: [] });
-    });
-
-  vi.stubGlobal("fetch", fetchMock);
+    }),
+  );
 
   renderWithQuery(
     <StageChatPanel
@@ -231,23 +248,11 @@ test("StageChatPanel renders SoT suggestion card and submits confirmed SoT with 
 
   await screen.findByText("Gợi ý chốt Source of Truth");
   expect(screen.queryByText(/sot-suggestion/i)).toBeNull();
-  expect(screen.getByText("Cơ sở dữ liệu MySQL")).toBeTruthy();
 
-  fireEvent.click(screen.getByRole("button", { name: "Xác nhận chốt SoT" }));
-
-  const dialog = await screen.findByRole("dialog");
-  const titleInput = within(dialog).getByDisplayValue(
-    "Cơ sở dữ liệu MySQL",
-  ) as HTMLInputElement;
-  expect(titleInput).toBeTruthy();
-  expect(within(dialog).getByText("Turn #1")).toBeTruthy();
-
-  const confirmCheckbox = screen.getByRole("checkbox");
-  fireEvent.click(confirmCheckbox);
-
-  fireEvent.click(screen.getByRole("button", { name: "Xác nhận tạo SoT" }));
+  fireEvent.click(screen.getByRole("button", { name: "Chốt ngay" }));
 
   await waitFor(() => expect(postedBody).not.toBeNull());
+  expect(screen.queryByRole("dialog")).toBeNull();
   expect(postedBody).toMatchObject({
     userConfirmed: true,
     title: "Cơ sở dữ liệu MySQL",
@@ -262,4 +267,180 @@ test("StageChatPanel renders SoT suggestion card and submits confirmed SoT with 
       },
     ],
   });
+
+  const revokeBtn = await screen.findByRole("button", { name: "Hoàn tác" });
+  fireEvent.click(revokeBtn);
+
+  await waitFor(() => expect(revokedDecisionId).toBe(createdDecisionId));
+  await screen.findByRole("button", { name: "Chốt ngay" });
+}, 15000);
+
+test("Sửa opens SotFormDialog pre-filled with suggestion and MAIN_TURN evidence", async () => {
+  vi.stubGlobal(
+    "matchMedia",
+    vi.fn(() => ({ matches: true })),
+  );
+  Element.prototype.scrollIntoView = vi.fn();
+
+  const turnId = "33333333-3333-4333-8333-333333333333";
+  const turn = makeSuggestionTurn(turnId);
+  let postedBody: Record<string, unknown> | null = null;
+
+  vi.stubGlobal(
+    "fetch",
+    vi.fn<typeof globalThis.fetch>().mockImplementation(async (input, init) => {
+      const { pathname } = new URL(String(input));
+      if (pathname.endsWith("/credential")) return Response.json({ status: "NONE" });
+      if (pathname.endsWith("/stages/stage-1/turns")) {
+        return Response.json({ items: [turn], hasMore: false });
+      }
+      if (pathname.endsWith("/context-indicator")) {
+        return Response.json({
+          scope: "MAIN_STAGE",
+          stageId: "stage-1",
+          subBranchId: null,
+          estimatedInputTokens: 120,
+          softCapTokens: 32000,
+          overBudget: false,
+          rolloverSuggested: false,
+          tier: "FREE",
+          effectivePrivacyTier: "FREE",
+          personalIntelligenceEnabled: true,
+          projectIntelligenceEnabled: true,
+          mandatoryRuleCount: 0,
+          overridableRuleCount: 0,
+          activeSkillCount: 0,
+          sotDecisionCount: 0,
+          kbCandidateCount: 0,
+          historyTurnCount: 1,
+          continuityTurnCount: 0,
+          degradedComponents: [],
+        });
+      }
+      if (pathname.endsWith("/sot-decisions") && init?.method === "POST") {
+        postedBody = JSON.parse(String(init.body)) as Record<string, unknown>;
+        return Response.json(
+          makeDecision({
+            id: "44444444-4444-4444-8444-444444444444",
+            title: "Cơ sở dữ liệu MySQL",
+          }),
+          { status: 201 },
+        );
+      }
+      return Response.json({ items: [] });
+    }),
+  );
+
+  renderWithQuery(
+    <StageChatPanel
+      userId="user-1"
+      projectId="project-1"
+      conversationId="conv-1"
+      stageId="stage-1"
+      stageStatus="ACTIVE"
+      projectStatus="ACTIVE"
+      conversationStatus="ACTIVE"
+      onSelectBranch={vi.fn()}
+      onSelectStage={vi.fn()}
+    />,
+  );
+
+  await screen.findByText("Gợi ý chốt Source of Truth");
+  fireEvent.click(screen.getByRole("button", { name: "Sửa" }));
+
+  const dialog = await screen.findByRole("dialog");
+  expect(within(dialog).getByDisplayValue("Cơ sở dữ liệu MySQL")).toBeTruthy();
+  expect(within(dialog).getByText("Turn #1")).toBeTruthy();
+
+  fireEvent.click(within(dialog).getByRole("checkbox"));
+  fireEvent.click(within(dialog).getByRole("button", { name: "Xác nhận tạo SoT" }));
+
+  await waitFor(() => expect(postedBody).not.toBeNull());
+  expect(postedBody).toMatchObject({
+    userConfirmed: true,
+    title: "Cơ sở dữ liệu MySQL",
+  });
+}, 15000);
+
+test("auto-commit SoT toggle persists to localStorage, syncs with SotPanel, and does not commit historical turns", async () => {
+  vi.stubGlobal(
+    "matchMedia",
+    vi.fn(() => ({ matches: true })),
+  );
+  Element.prototype.scrollIntoView = vi.fn();
+  window.localStorage.setItem(AUTO_COMMIT_SOT_STORAGE_KEY, "true");
+
+  const turnId = "55555555-5555-4555-8555-555555555555";
+  const turn = makeSuggestionTurn(turnId);
+  let postCount = 0;
+
+  vi.stubGlobal(
+    "fetch",
+    vi.fn<typeof globalThis.fetch>().mockImplementation(async (input, init) => {
+      const { pathname } = new URL(String(input));
+      if (pathname.endsWith("/credential")) return Response.json({ status: "NONE" });
+      if (pathname.endsWith("/stages/stage-1/turns")) {
+        return Response.json({ items: [turn], hasMore: false });
+      }
+      if (pathname.endsWith("/context-indicator")) {
+        return Response.json({
+          scope: "MAIN_STAGE",
+          stageId: "stage-1",
+          subBranchId: null,
+          estimatedInputTokens: 120,
+          softCapTokens: 32000,
+          overBudget: false,
+          rolloverSuggested: false,
+          tier: "FREE",
+          effectivePrivacyTier: "FREE",
+          personalIntelligenceEnabled: true,
+          projectIntelligenceEnabled: true,
+          mandatoryRuleCount: 0,
+          overridableRuleCount: 0,
+          activeSkillCount: 0,
+          sotDecisionCount: 0,
+          kbCandidateCount: 0,
+          historyTurnCount: 1,
+          continuityTurnCount: 0,
+          degradedComponents: [],
+        });
+      }
+      if (pathname.endsWith("/sot-decisions") && init?.method === "POST") {
+        postCount += 1;
+        return Response.json({ items: [] }, { status: 201 });
+      }
+      return Response.json({ items: [] });
+    }),
+  );
+
+  renderWithQuery(
+    <div>
+      <StageChatPanel
+        userId="user-1"
+        projectId="project-1"
+        conversationId="conv-1"
+        stageId="stage-1"
+        stageStatus="ACTIVE"
+        projectStatus="ACTIVE"
+        conversationStatus="ACTIVE"
+        onSelectBranch={vi.fn()}
+        onSelectStage={vi.fn()}
+      />
+      <SotPanel userId="user-1" projectId="project-1" />
+    </div>,
+  );
+
+  await screen.findByText("Gợi ý chốt Source of Truth");
+  expect(postCount).toBe(0);
+
+  const panelToggle = screen.getByRole("switch", { name: "Tự động chốt SoT" });
+  expect(panelToggle.getAttribute("aria-checked")).toBe("true");
+
+  fireEvent.click(panelToggle);
+  expect(window.localStorage.getItem(AUTO_COMMIT_SOT_STORAGE_KEY)).toBe("false");
+  expect(
+    screen
+      .getByRole("switch", { name: "Tự động chốt" })
+      .getAttribute("aria-checked"),
+  ).toBe("false");
 }, 15000);

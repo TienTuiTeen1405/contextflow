@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   Ban,
   CheckCircle2,
@@ -538,6 +538,15 @@ export function SotPanel({
 }: SotPanelProps) {
   const { toast } = useToast();
   const openDualPane = useWorkspaceUi((state) => state.openDualPane);
+  const autoCommitSot = useWorkspaceUi((state) => state.autoCommitSot);
+  const setAutoCommitSot = useWorkspaceUi((state) => state.setAutoCommitSot);
+  const hydrateAutoCommitSot = useWorkspaceUi(
+    (state) => state.hydrateAutoCommitSot,
+  );
+
+  useEffect(() => {
+    hydrateAutoCommitSot();
+  }, [hydrateAutoCommitSot]);
 
   const [includeHistorical, setIncludeHistorical] = useState(false);
   const [formOpen, setFormOpen] = useState(false);
@@ -576,13 +585,22 @@ export function SotPanel({
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <label className="flex items-center gap-2 text-xs text-muted-foreground">
-          <Switch
-            checked={includeHistorical}
-            onCheckedChange={setIncludeHistorical}
-          />
-          <span>Hiện lịch sử (Superseded/Revoked)</span>
-        </label>
+        <div className="flex flex-wrap items-center gap-3">
+          <label className="flex items-center gap-2 text-xs text-muted-foreground">
+            <Switch
+              checked={includeHistorical}
+              onCheckedChange={setIncludeHistorical}
+            />
+            <span>Hiện lịch sử (Superseded/Revoked)</span>
+          </label>
+          <label className="flex items-center gap-2 text-xs text-muted-foreground">
+            <Switch
+              checked={autoCommitSot}
+              onCheckedChange={setAutoCommitSot}
+            />
+            <span>Tự động chốt SoT</span>
+          </label>
+        </div>
 
         <Button
           size="sm"
@@ -595,6 +613,11 @@ export function SotPanel({
           Tạo SoT
         </Button>
       </div>
+      {autoCommitSot ? (
+        <p className="text-[11px] text-muted-foreground">
+          Đề xuất SoT rõ ràng từ lượt chat mới sẽ tự lưu và có nút Hoàn tác.
+        </p>
+      ) : null}
 
       {isLoading ? (
         <div className="space-y-2.5">
