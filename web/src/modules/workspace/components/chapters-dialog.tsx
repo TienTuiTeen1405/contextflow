@@ -77,6 +77,7 @@ export function ChaptersDialog({
   );
   const jobRunning = Boolean(
     job &&
+      !activeJob.error &&
       (!activeJob.data ||
         ["PENDING", "PROCESSING"].includes(activeJob.data.status)),
   );

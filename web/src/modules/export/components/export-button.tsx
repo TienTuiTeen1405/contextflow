@@ -89,6 +89,17 @@ export function ExportButton({
   const busy = create.isPending || download.isPending;
   const error = create.error ?? job.error ?? download.error;
   const status = job.data?.status;
+  const jobRunning = status === "PENDING" || status === "PROCESSING";
+  const resetExport = () => {
+    create.reset();
+    download.reset();
+    setJobId(undefined);
+  };
+  const handleDismiss = () => {
+    if (busy) return;
+    if (!jobRunning) resetExport();
+    setOpen(false);
+  };
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (!jobId && !busy) create.mutate();
@@ -111,7 +122,7 @@ export function ExportButton({
       <Dialog
         open={open}
         onOpenChange={(next) => {
-          if (!busy) setOpen(next);
+          if (!next) handleDismiss();
         }}
       >
         <DialogHeader>
@@ -188,7 +199,7 @@ export function ExportButton({
               type="button"
               variant="outline"
               disabled={busy}
-              onClick={() => setOpen(false)}
+              onClick={handleDismiss}
             >
               Đóng
             </Button>
@@ -197,23 +208,16 @@ export function ExportButton({
                 {create.isPending ? "Đang gửi…" : "Tạo tệp"}
               </Button>
             )}
-            {jobId &&
-              (job.error ||
-                (status &&
-                  status !== "PENDING" &&
-                  status !== "PROCESSING")) && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={busy}
-                  onClick={() => {
-                    download.reset();
-                    setJobId(undefined);
-                  }}
-                >
-                  Xuất tệp khác
-                </Button>
-              )}
+            {jobId && (job.error || (status && !jobRunning)) && (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={busy}
+                onClick={resetExport}
+              >
+                Xuất tệp khác
+              </Button>
+            )}
             {job.data?.status === "COMPLETED" && (
               <Button
                 type="button"

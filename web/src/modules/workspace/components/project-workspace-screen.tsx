@@ -162,9 +162,6 @@ export function ProjectWorkspaceScreen({
     (state) => state.toggleRightPanelTab,
   );
   const dualPaneSource = useWorkspaceUi((state) => state.dualPaneSource);
-  const commandPaletteOpen = useWorkspaceUi(
-    (state) => state.commandPaletteOpen,
-  );
   const setCommandPaletteOpen = useWorkspaceUi(
     (state) => state.setCommandPaletteOpen,
   );
@@ -214,10 +211,8 @@ export function ProjectWorkspaceScreen({
     const handleKeyDown = (event: KeyboardEvent) => {
       if (
         event.key !== "Escape" ||
-        commandPaletteOpen ||
-        dialogOpen ||
-        deletionTarget ||
-        chaptersOpen
+        event.defaultPrevented ||
+        document.querySelector('[role="dialog"]')
       )
         return;
       if (mobileLeftOpen) {
@@ -232,15 +227,7 @@ export function ProjectWorkspaceScreen({
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [
-    commandPaletteOpen,
-    dialogOpen,
-    deletionTarget,
-    chaptersOpen,
-    mobileLeftOpen,
-    rightPanelOpen,
-    setRightPanelOpen,
-  ]);
+  }, [mobileLeftOpen, rightPanelOpen, setRightPanelOpen]);
 
   const conversations = conversationsPage?.items ?? [];
   const activeConversation =
@@ -260,6 +247,10 @@ export function ProjectWorkspaceScreen({
     stages.find((s) => s.id === activeConversation?.mainStageId) ??
     stages[0] ??
     null;
+  const canManageChapters =
+    activeStage?.status === "ACTIVE" &&
+    activeConversation?.status === "ACTIVE" &&
+    project?.status === "ACTIVE";
 
   const branchOutline = outline?.subBranches.find(
     (branch) =>
@@ -386,10 +377,7 @@ export function ProjectWorkspaceScreen({
       activeBranch={activeBranch}
       onSelectBranch={handleSelectBranch}
       onManageChapters={
-        activeStage &&
-        ["ACTIVE", "LOCKED_READONLY"].includes(activeStage.status) &&
-        activeConversation?.status === "ACTIVE" &&
-        project?.status === "ACTIVE"
+        canManageChapters
           ? () => {
               setMobileLeftOpen(false);
               setChaptersOpen(true);
@@ -636,11 +624,8 @@ export function ProjectWorkspaceScreen({
               conversationId={activeConversation.id}
               stageId={activeStage.id}
               stageStatus={activeStage.status}
-              conversationStatus={
-                project?.status === "ACTIVE"
-                  ? activeConversation.status
-                  : "LOCKED_READONLY"
-              }
+              projectStatus={project?.status ?? "LOCKED_READONLY"}
+              conversationStatus={activeConversation.status}
               branch={activeBranch}
               onSelectBranch={handleSelectBranch}
               onSelectStage={handleSelectStage}
@@ -708,7 +693,7 @@ export function ProjectWorkspaceScreen({
         onToggleTab={toggleRightPanelTab}
       />
 
-      {chaptersOpen && activeStage && activeConversation && (
+      {chaptersOpen && canManageChapters && (
         <ChaptersDialog
           key={activeStage.id}
           userId={userId}

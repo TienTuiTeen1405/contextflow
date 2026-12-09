@@ -98,12 +98,17 @@ export function BranchActionDialog({
   );
   const review = job.data?.status === "REVIEW_REQUIRED";
   const draftText = draft ?? job.data?.draft ?? "";
+  const archivedBranch = kind === "edit" && branch?.status === "ARCHIVED";
+  const titleChanged = !archivedBranch && title.trim() !== branch?.title;
   const needsTitle =
     kind === "create" || kind === "edit" || kind === "retroactive";
   const needsSelection =
     kind === "merge" ||
     kind === "retroactive" ||
     (kind === "condense" && mode === "CHERRY_PICK");
+  const validEdit =
+    kind !== "edit" ||
+    (archivedBranch ? status === "ACTIVE" : Boolean(status || titleChanged));
   const selectable =
     kind === "retroactive" && "turn" in action
       ? turns.filter((turn) => turn.sequenceNo > action.turn.sequenceNo)
@@ -125,7 +130,7 @@ export function BranchActionDialog({
           break;
         case "edit":
           nextBranch = await api.patch(branchId, {
-            ...(cleanTitle !== branch?.title ? { title: cleanTitle } : {}),
+            ...(titleChanged ? { title: cleanTitle } : {}),
             ...(status ? { status } : {}),
           });
           break;
@@ -222,9 +227,15 @@ export function BranchActionDialog({
     },
   });
 
+  const canSubmit =
+    !mutation.isPending &&
+    validEdit &&
+    (!needsTitle || archivedBranch || Boolean(title.trim())) &&
+    (!needsSelection || selected.length > 0) &&
+    (!jobId || (review && Boolean(draftText.trim())));
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (!mutation.isPending) mutation.mutate();
+    if (canSubmit) mutation.mutate();
   };
   const isDestructive = kind === "delete" || kind === "deleteTurn";
   const jobEnded =
@@ -265,9 +276,16 @@ export function BranchActionDialog({
                   </span>
                   <Input
                     value={title}
-                    required={needsTitle}
+                    required={needsTitle && !archivedBranch}
+                    disabled={archivedBranch}
                     onChange={(event) => setTitle(event.target.value)}
                   />
+                  {archivedBranch && (
+                    <span className="text-muted-foreground">
+                      Khôi phục nhánh sang trạng thái hoạt động trước khi đổi
+                      tên.
+                    </span>
+                  )}
                 </label>
               )}
               {kind === "edit" && (
@@ -283,7 +301,9 @@ export function BranchActionDialog({
                   >
                     <option value="">Giữ nguyên</option>
                     <option value="ACTIVE">Đang hoạt động</option>
-                    <option value="ARCHIVED">Lưu trữ</option>
+                    {!archivedBranch && (
+                      <option value="ARCHIVED">Lưu trữ</option>
+                    )}
                   </Select>
                 </label>
               )}
@@ -381,13 +401,7 @@ export function BranchActionDialog({
           <Button
             type="submit"
             variant={isDestructive ? "destructive" : "default"}
-            disabled={
-              mutation.isPending ||
-              (kind === "edit" && !status && title.trim() === branch?.title) ||
-              (needsTitle && !title.trim()) ||
-              (needsSelection && !selected.length) ||
-              Boolean(jobId && (!review || !draftText.trim()))
-            }
+            disabled={!canSubmit}
           >
             {mutation.isPending
               ? "Đang xử lý…"

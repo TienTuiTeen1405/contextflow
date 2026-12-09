@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertBanner, useToast } from "@/components/feedback";
 import {
   Badge,
@@ -15,7 +15,11 @@ import {
   Input,
   Textarea,
 } from "@/components/ui";
-import { getApiErrorMessage, hasApiErrorCode } from "@/lib/api/client";
+import {
+  getApiErrorMessage,
+  hasApiErrorCode,
+  isApiError,
+} from "@/lib/api/client";
 import { clearProjectQueries, queryKeys } from "@/lib/api/query-keys";
 import { useIdempotencyKey } from "@/lib/api/use-idempotency-key";
 import {
@@ -43,15 +47,29 @@ const stageLabels: Record<DeletionStage["stageStatus"], string> = {
   SKIPPED: "Đã bỏ qua",
 };
 
+const terminalMessages = {
+  COMPLETED: "Đã xóa dữ liệu hội thoại",
+  CANCELLED: "Đã hủy phiên xóa",
+  ABORTED: "Phiên xóa đã dừng",
+} satisfies Partial<Record<DeletionSession["status"], string>>;
+
+function isTerminal(
+  status: DeletionSession["status"] | undefined,
+): status is keyof typeof terminalMessages {
+  return status !== undefined && Object.hasOwn(terminalMessages, status);
+}
+
 function StageReview({
   stage,
-  disabled,
+  mutable,
+  pending,
   onConfirm,
   onSkip,
   onRetry,
 }: {
   stage: DeletionStage;
-  disabled: boolean;
+  mutable: boolean;
+  pending: boolean;
   onConfirm: (units: DeletionKnowledgeUnit[]) => void;
   onSkip: () => void;
   onRetry: () => void;
@@ -88,81 +106,90 @@ function StageReview({
       {stage.errorCode && (
         <p className="text-sm text-muted-foreground">{stage.errorCode}</p>
       )}
-      {!disabled && stage.stageStatus === "REVIEW_REQUIRED" && (
-        <>
-          {units.map(({ index, title, content }) => (
-            <div
-              key={index}
-              className="space-y-2 rounded-lg border border-border p-3"
-            >
-              <label className="block space-y-1 text-sm">
-                <span>Tiêu đề mục {index + 1}</span>
-                <Input
-                  value={title}
-                  maxLength={200}
-                  onChange={(event) =>
-                    update(index, { title: event.target.value })
-                  }
-                />
-              </label>
-              <label className="block space-y-1 text-sm">
-                <span>Nội dung</span>
-                <Textarea
-                  value={content}
-                  rows={3}
-                  onChange={(event) =>
-                    update(index, { content: event.target.value })
-                  }
-                />
-              </label>
+      {mutable && (
+        <fieldset disabled={pending} className="min-w-0 space-y-3">
+          {stage.stageStatus === "REVIEW_REQUIRED" && (
+            <>
+              {units.map(({ index, title, content }) => (
+                <div
+                  key={index}
+                  className="space-y-2 rounded-lg border border-border p-3"
+                >
+                  <label className="block space-y-1 text-sm">
+                    <span>Tiêu đề mục {index + 1}</span>
+                    <Input
+                      value={title}
+                      maxLength={200}
+                      onChange={(event) =>
+                        update(index, { title: event.target.value })
+                      }
+                    />
+                  </label>
+                  <label className="block space-y-1 text-sm">
+                    <span>Nội dung</span>
+                    <Textarea
+                      value={content}
+                      rows={3}
+                      onChange={(event) =>
+                        update(index, { content: event.target.value })
+                      }
+                    />
+                  </label>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() =>
+                      setUnits((previous) =>
+                        previous.filter((unit) => unit.index !== index),
+                      )
+                    }
+                  >
+                    Bỏ mục này
+                  </Button>
+                </div>
+              ))}
               <Button
-                variant="ghost"
                 size="sm"
+                disabled={!canSave}
                 onClick={() =>
-                  setUnits((previous) =>
-                    previous.filter((unit) => unit.index !== index),
+                  onConfirm(
+                    units.map(({ title, content }) => ({
+                      title: title.trim(),
+                      content: content.trim(),
+                    })),
                   )
                 }
               >
-                Bỏ mục này
+                Duyệt và lưu vào KB
+              </Button>
+            </>
+          )}
+          {stage.stageStatus === "FAILED" && (
+            <Button size="sm" variant="outline" onClick={onRetry}>
+              Thử lại cô đọng
+            </Button>
+          )}
+          {!resolved && (
+            <div className="space-y-2 border-t border-border pt-2">
+              <label className="flex min-h-11 items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={skip}
+                  onChange={(event) => setSkip(event.target.checked)}
+                />
+                Tôi chấp nhận xóa Stage này mà chưa lưu bản cô đọng vào KB.
+              </label>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={!skip}
+                onClick={onSkip}
+              >
+                Bỏ qua cô đọng
               </Button>
             </div>
-          ))}
-          <Button
-            size="sm"
-            disabled={!canSave}
-            onClick={() =>
-              onConfirm(
-                units.map(({ title, content }) => ({
-                  title: title.trim(),
-                  content: content.trim(),
-                })),
-              )
-            }
-          >
-            Duyệt và lưu vào KB
-          </Button>
-        </>
-      )}
-      {!disabled && stage.stageStatus === "FAILED" && (
-        <Button size="sm" variant="outline" onClick={onRetry}>
-          Thử lại cô đọng
-        </Button>
-      )}
-      {!disabled && !resolved && (
-        <div className="space-y-2 border-t border-border pt-2">
-          <label className="flex min-h-11 items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={skip}
-              onChange={(event) => setSkip(event.target.checked)}
-            />
-            Tôi chấp nhận xóa Stage này mà chưa lưu bản cô đọng vào KB.
-          </label>
-          <Button size="sm" variant="outline" disabled={!skip} onClick={onSkip}>
-            Bỏ qua cô đọng
-          </Button>
-        </div>
+          )}
+        </fieldset>
       )}
     </section>
   );
@@ -190,14 +217,30 @@ export function DeletionSessionDialog({
   const [sessionId, setSessionId] = useState(target.sessionId);
   const [confirm, setConfirm] = useState(false);
   const session = useDeletionSession(userId, projectId, sessionId);
-  const refreshWorkspace = async () => {
+  const status = session.data?.status;
+  const terminal = isTerminal(status);
+  const missing = isApiError(session.error) && session.error.status === 404;
+  const reconciledSession = useRef<string>(undefined);
+  const refreshWorkspace = useCallback(() => {
     const projectKey = queryKeys.project(userId, projectId);
-    await queryClient.invalidateQueries({
+    return queryClient.invalidateQueries({
       predicate: (query) =>
         projectKey.every((part, index) => query.queryKey[index] === part) &&
         query.queryKey[projectKey.length] !== "deletion-session",
     });
-  };
+  }, [projectId, queryClient, userId]);
+
+  useEffect(() => {
+    if (
+      !sessionId ||
+      !terminal ||
+      reconciledSession.current === sessionId
+    )
+      return;
+    reconciledSession.current = sessionId;
+    void refreshWorkspace();
+  }, [refreshWorkspace, sessionId, terminal]);
+
   const mutation = useMutation({
     mutationFn: (request: () => Promise<DeletionSession>) => request(),
     onMutate: () =>
@@ -205,6 +248,8 @@ export function DeletionSessionDialog({
         queryKey: queryKeys.deletionSession(userId, projectId, sessionId ?? ""),
       }),
     onSuccess: async (updated) => {
+      if (isTerminal(updated.status))
+        reconciledSession.current = updated.sessionId;
       queryClient.setQueryData(
         queryKeys.deletionSession(userId, projectId, updated.sessionId),
         updated,
@@ -218,17 +263,9 @@ export function DeletionSessionDialog({
         });
       }
       await refreshWorkspace();
-      const message =
-        updated.status === "COMPLETED"
-          ? "Đã xóa dữ liệu hội thoại"
-          : updated.status === "CANCELLED"
-            ? "Đã hủy phiên xóa"
-            : updated.status === "ABORTED"
-              ? "Phiên xóa đã dừng"
-              : undefined;
-      if (message) {
+      if (isTerminal(updated.status)) {
         toast({
-          title: message,
+          title: terminalMessages[updated.status],
           variant: updated.status === "ABORTED" ? "warning" : "success",
         });
         onFinished(updated.sessionId);
@@ -242,18 +279,21 @@ export function DeletionSessionDialog({
       }
     },
   });
-  const status = session.data?.status;
-  const terminal =
-    status === "COMPLETED" || status === "CANCELLED" || status === "ABORTED";
-  const mutable = status === "PREPARING" || status === "READY_FOR_CONFIRM";
+  const mutable =
+    !missing && (status === "PREPARING" || status === "READY_FOR_CONFIRM");
   const pending = mutation.isPending;
   const error = mutation.error ?? session.error;
+  const handleDismiss = () => {
+    if (pending) return;
+    if (sessionId && (terminal || missing)) onFinished(sessionId);
+    else onClose();
+  };
 
   return (
     <Dialog
       open
       onOpenChange={(open) => {
-        if (!open && !pending) onClose();
+        if (!open) handleDismiss();
       }}
       className="max-h-[90dvh] max-w-2xl overflow-y-auto"
     >
@@ -283,7 +323,7 @@ export function DeletionSessionDialog({
             Đang tải phiên xóa…
           </p>
         )}
-        {session.error && (
+        {session.error && !missing && (
           <Button variant="outline" onClick={() => void session.refetch()}>
             Tải lại trạng thái
           </Button>
@@ -293,7 +333,8 @@ export function DeletionSessionDialog({
             <StageReview
               key={`${stage.stageId}:${stage.stageStatus}:${stage.condensationJobId ?? ""}`}
               stage={stage}
-              disabled={!mutable || pending}
+              mutable={mutable}
+              pending={pending}
               onConfirm={(units) =>
                 mutation.mutate(() =>
                   api.confirm(sessionId, stage.stageId, units),
@@ -331,13 +372,7 @@ export function DeletionSessionDialog({
         )}
       </DialogBody>
       <DialogFooter className="flex-wrap">
-        <Button
-          variant="outline"
-          disabled={pending}
-          onClick={() =>
-            terminal && sessionId ? onFinished(sessionId) : onClose()
-          }
-        >
+        <Button variant="outline" disabled={pending} onClick={handleDismiss}>
           Đóng
         </Button>
         {!sessionId && (

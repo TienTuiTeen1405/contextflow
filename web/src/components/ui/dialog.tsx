@@ -44,6 +44,7 @@ export function Dialog({
     if (!open) return;
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
+        event.preventDefault();
         onOpenChange(false);
       }
     };

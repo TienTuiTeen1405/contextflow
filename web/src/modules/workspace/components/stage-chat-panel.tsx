@@ -57,6 +57,7 @@ export interface StageChatPanelProps {
   conversationId: string;
   stageId: string;
   stageStatus: string;
+  projectStatus: string;
   conversationStatus: string;
   branch?: SubBranchOutline;
   onSelectBranch: (branch?: SubBranchOutline) => void;
@@ -252,6 +253,7 @@ export function StageChatPanel({
   conversationId,
   stageId,
   stageStatus,
+  projectStatus,
   conversationStatus,
   branch,
   onSelectBranch,
@@ -336,9 +338,20 @@ export function StageChatPanel({
     streamState.status === "submitting" ||
     streamState.status === "streaming" ||
     streamState.status === "cancelling";
+  const stageAvailable =
+    stageStatus === "ACTIVE" || stageStatus === "LOCKED_READONLY";
   const canEdit =
+    projectStatus === "ACTIVE" &&
     conversationStatus === "ACTIVE" &&
-    ["ACTIVE", "LOCKED_READONLY"].includes(stageStatus);
+    stageAvailable;
+  const blockedStatus =
+    projectStatus !== "ACTIVE"
+      ? projectStatus
+      : conversationStatus !== "ACTIVE"
+        ? conversationStatus
+        : stageAvailable && branch?.status
+          ? branch.status
+          : stageStatus;
   const isStageActive =
     canEdit &&
     (branch
@@ -488,6 +501,7 @@ export function StageChatPanel({
                 <Button
                   size="sm"
                   variant="ghost"
+                  disabled={!turns.length}
                   onClick={() => setBranchAction({ kind: "condense" })}
                 >
                   Cô đọng vào KB
@@ -530,8 +544,8 @@ export function StageChatPanel({
           <div className="mx-auto w-full max-w-4xl px-4 pt-3 sm:px-6">
             <AlertBanner
               variant="warning"
-              title="Stage hiện đang ở chế độ chỉ đọc"
-              description={`Trạng thái: ${branch?.status ?? stageStatus}. Không thể gửi thêm tin nhắn trong phạm vi này.`}
+              title="Phạm vi chat đang ở chế độ chỉ đọc"
+              description={`Trạng thái: ${blockedStatus}. Không thể gửi thêm tin nhắn trong phạm vi này.`}
             />
           </div>
         ) : null}
@@ -1022,7 +1036,7 @@ export function StageChatPanel({
               placeholder={
                 isStageActive
                   ? "Nhắn tin cho ContextFlow AI..."
-                  : "Stage hiện không ở trạng thái ACTIVE."
+                  : "Phạm vi chat hiện chỉ đọc."
               }
               disabled={!isStageActive || isBusy}
               className="max-h-[200px] min-h-[52px] w-full resize-none bg-transparent px-4 pt-3 pb-1.5 text-[15px] leading-relaxed text-foreground placeholder:text-muted-foreground focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
