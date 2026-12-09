@@ -10,6 +10,7 @@ import com.contextflow.ai.service.TaskModelConfig;
 import com.contextflow.credential.dto.DeclaredTier;
 import com.contextflow.credential.service.CredentialDispatchService;
 import com.contextflow.credential.service.DecryptedCredentialSnapshot;
+import com.contextflow.knowledge.service.KnowledgeIngestionService;
 import com.contextflow.sot.dto.SotDecisionCreateRequest;
 import com.contextflow.sot.entity.SotDecision;
 import com.contextflow.sot.repository.SotDecisionRepository;
@@ -30,6 +31,7 @@ class SotAutoDistillationServiceTest {
     private CredentialDispatchService credentialDispatchService;
     private ContinuityEpochService continuityEpochService;
     private GenerateAiClient generateAiClient;
+    private KnowledgeIngestionService knowledgeIngestionService;
     private SotAutoDistillationService service;
 
     @BeforeEach
@@ -39,6 +41,7 @@ class SotAutoDistillationServiceTest {
         credentialDispatchService = mock(CredentialDispatchService.class);
         continuityEpochService = mock(ContinuityEpochService.class);
         generateAiClient = mock(GenerateAiClient.class);
+        knowledgeIngestionService = mock(KnowledgeIngestionService.class);
         service =
                 new SotAutoDistillationService(
                         sotDecisionRepository,
@@ -46,6 +49,7 @@ class SotAutoDistillationServiceTest {
                         credentialDispatchService,
                         continuityEpochService,
                         generateAiClient,
+                        knowledgeIngestionService,
                         true);
 
         when(credentialDispatchService.resolveActivePlatformCredentialForDispatch())
@@ -65,8 +69,9 @@ class SotAutoDistillationServiceTest {
     }
 
     @Test
-    void createsCleanSotDecisionWhenSystemAiDetectsDecision() {
+    void createsCleanSotDecisionAndDistillsKbWhenSystemAiDetectsDecision() {
         UUID projectId = UUID.randomUUID();
+        UUID stageId = UUID.randomUUID();
         UUID turnId = UUID.randomUUID();
         when(sotDecisionRepository.findByProjectIdAndStatusOrderByConfirmedAtDesc(
                         projectId, "ACTIVE"))
@@ -80,6 +85,8 @@ class SotAutoDistillationServiceTest {
         parsed.put("scope_description", "Backend / Database");
         parsed.put("decision_content", "Dự án sử dụng MySQL làm cơ sở dữ liệu chính.");
         parsed.put("rationale", "Phù hợp hạ tầng hiện tại.");
+        parsed.put("kb_title", "Cơ sở dữ liệu chính: MySQL");
+        parsed.put("kb_summary", "Dự án sử dụng MySQL làm cơ sở dữ liệu chính.");
         ObjectNode wire = JSON.createObjectNode();
         wire.set("parsed_json", parsed);
 
@@ -94,7 +101,16 @@ class SotAutoDistillationServiceTest {
                 .thenReturn(wire);
 
         service.distillMainTurnNow(
-                projectId, turnId, 4L, "Chốt dùng MySQL", "Đã ghi nhận dùng MySQL.");
+                projectId, stageId, turnId, 4L, 1L, "Chốt dùng MySQL", "Đã ghi nhận dùng MySQL.");
+
+        verify(knowledgeIngestionService)
+                .reingestDistilledMainTurn(
+                        projectId,
+                        stageId,
+                        turnId,
+                        1L,
+                        "Cơ sở dữ liệu chính: MySQL",
+                        "Dự án sử dụng MySQL làm cơ sở dữ liệu chính.");
 
         ArgumentCaptor<SotDecisionCreateRequest> captor =
                 ArgumentCaptor.forClass(SotDecisionCreateRequest.class);
@@ -111,6 +127,7 @@ class SotAutoDistillationServiceTest {
     @Test
     void supersedesExistingSotWhenSystemAiDetectsRevision() {
         UUID projectId = UUID.randomUUID();
+        UUID stageId = UUID.randomUUID();
         UUID turnId = UUID.randomUUID();
         UUID oldDecisionId = UUID.randomUUID();
         SotDecision existing = new SotDecision();
@@ -146,7 +163,7 @@ class SotAutoDistillationServiceTest {
                 .thenReturn(wire);
 
         service.distillMainTurnNow(
-                projectId, turnId, 5L, "Đổi sang MongoDB nhé", "Đã ghi nhận MongoDB.");
+                projectId, stageId, turnId, 5L, 1L, "Đổi sang MongoDB nhé", "Đã ghi nhận MongoDB.");
 
         verify(sotDecisionService)
                 .supersede(eq(projectId), eq(oldDecisionId), eq("auto-sot-" + turnId), any());
@@ -154,18 +171,21 @@ class SotAutoDistillationServiceTest {
     }
 
     @Test
-    void skipsWhenNoDecisionOrNoPlatformKey() {
+    void distillsKbEvenWithoutSotDecisionAndSkipsWhenBlankOrNoPlatformKey() {
         UUID projectId = UUID.randomUUID();
+        UUID stageId = UUID.randomUUID();
         UUID turnId = UUID.randomUUID();
         when(sotDecisionRepository.findByProjectIdAndStatusOrderByConfirmedAtDesc(
                         projectId, "ACTIVE"))
                 .thenReturn(List.of());
 
-        ObjectNode parsed = JSON.createObjectNode();
-        parsed.put("has_decision", false);
-        parsed.put("action", "NONE");
-        ObjectNode wire = JSON.createObjectNode();
-        wire.set("parsed_json", parsed);
+        ObjectNode kbOnlyParsed = JSON.createObjectNode();
+        kbOnlyParsed.put("has_decision", false);
+        kbOnlyParsed.put("action", "NONE");
+        kbOnlyParsed.put("kb_title", "Tóm tắt cấu trúc bảng users");
+        kbOnlyParsed.put("kb_summary", "Bảng users gồm id, email và password_hash.");
+        ObjectNode kbOnlyWire = JSON.createObjectNode();
+        kbOnlyWire.set("parsed_json", kbOnlyParsed);
 
         when(generateAiClient.generateSotDistillation(
                         any(),
@@ -175,15 +195,49 @@ class SotAutoDistillationServiceTest {
                         anyString(),
                         anyString(),
                         anyList()))
-                .thenReturn(wire);
+                .thenReturn(kbOnlyWire);
 
         service.distillMainTurnNow(
-                projectId, turnId, 6L, "Dự án đang dùng database nào?", "Hiện đang dùng MySQL.");
+                projectId,
+                stageId,
+                turnId,
+                6L,
+                1L,
+                "Bảng users cần những cột nào?",
+                "Bảng users nên có id, email, password_hash.");
         verifyNoInteractions(sotDecisionService);
+        verify(knowledgeIngestionService)
+                .reingestDistilledMainTurn(
+                        projectId,
+                        stageId,
+                        turnId,
+                        1L,
+                        "Tóm tắt cấu trúc bảng users",
+                        "Bảng users gồm id, email và password_hash.");
+
+        ObjectNode emptyParsed = JSON.createObjectNode();
+        emptyParsed.put("has_decision", false);
+        emptyParsed.put("action", "NONE");
+        emptyParsed.put("kb_title", "");
+        emptyParsed.put("kb_summary", "");
+        ObjectNode emptyWire = JSON.createObjectNode();
+        emptyWire.set("parsed_json", emptyParsed);
+        when(generateAiClient.generateSotDistillation(
+                        any(),
+                        any(),
+                        anyString(),
+                        anyString(),
+                        anyString(),
+                        anyString(),
+                        anyList()))
+                .thenReturn(emptyWire);
+
+        service.distillMainTurnNow(projectId, stageId, turnId, 7L, 1L, "Xin chào", "Chào bạn!");
+        verifyNoMoreInteractions(knowledgeIngestionService);
 
         when(credentialDispatchService.resolveActivePlatformCredentialForDispatch())
                 .thenReturn(Optional.empty());
-        service.distillMainTurnNow(projectId, turnId, 7L, "Chốt dùng Redis", "OK");
+        service.distillMainTurnNow(projectId, stageId, turnId, 8L, 1L, "Chốt dùng Redis", "OK");
         verifyNoInteractions(sotDecisionService);
     }
 }

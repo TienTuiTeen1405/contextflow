@@ -346,6 +346,8 @@ class MockProviderAdapter:
                     "scope_description": "Backend / Database",
                     "decision_content": "Dự án sử dụng MySQL làm hệ quản trị cơ sở dữ liệu chính.",
                     "rationale": "Đã chốt theo định hướng kỹ thuật của dự án.",
+                    "kb_title": "Cơ sở dữ liệu chính: MySQL",
+                    "kb_summary": "Dự án sử dụng MySQL làm hệ quản trị cơ sở dữ liệu chính.",
                 }
             else:
                 parsed = {
@@ -356,6 +358,8 @@ class MockProviderAdapter:
                     "scope_description": "",
                     "decision_content": "",
                     "rationale": "",
+                    "kb_title": "",
+                    "kb_summary": "",
                 }
         return GenerateResult(
             correlation_id=request.correlation_id,

@@ -6,6 +6,7 @@ import com.contextflow.ai.service.TaskModelConfig;
 import com.contextflow.credential.service.CredentialDispatchService;
 import com.contextflow.credential.service.DecryptedCredentialSnapshot;
 import com.contextflow.identity.UserIdentity;
+import com.contextflow.knowledge.service.KnowledgeIngestionService;
 import com.contextflow.sot.dto.SotDecisionCreateRequest;
 import com.contextflow.sot.dto.SotEvidenceInput;
 import com.contextflow.sot.entity.SotDecision;
@@ -37,6 +38,7 @@ public class SotAutoDistillationService {
     private final CredentialDispatchService credentialDispatchService;
     private final ContinuityEpochService continuityEpochService;
     private final GenerateAiClient generateAiClient;
+    private final KnowledgeIngestionService knowledgeIngestionService;
     private final boolean autoDistillEnabled;
     private final ExecutorService executor =
             Executors.newSingleThreadExecutor(runnable -> {
@@ -51,12 +53,14 @@ public class SotAutoDistillationService {
             CredentialDispatchService credentialDispatchService,
             ContinuityEpochService continuityEpochService,
             GenerateAiClient generateAiClient,
+            KnowledgeIngestionService knowledgeIngestionService,
             @Value("${contextflow.sot.auto-distill-enabled:true}") boolean autoDistillEnabled) {
         this.sotDecisionRepository = sotDecisionRepository;
         this.sotDecisionService = sotDecisionService;
         this.credentialDispatchService = credentialDispatchService;
         this.continuityEpochService = continuityEpochService;
         this.generateAiClient = generateAiClient;
+        this.knowledgeIngestionService = knowledgeIngestionService;
         this.autoDistillEnabled = autoDistillEnabled;
     }
 
@@ -68,8 +72,10 @@ public class SotAutoDistillationService {
     public void distillMainTurnAsync(
             UUID userId,
             UUID projectId,
+            UUID mainStageId,
             UUID turnId,
             long sequenceNo,
+            long sourceRevision,
             String userText,
             String assistantText) {
         if (!autoDistillEnabled) {
@@ -82,7 +88,14 @@ public class SotAutoDistillationService {
                         .setAuthentication(
                                 new UsernamePasswordAuthenticationToken(
                                         (UserIdentity) () -> userId, null, List.of()));
-                distillMainTurnNow(projectId, turnId, sequenceNo, userText, assistantText);
+                distillMainTurnNow(
+                        projectId,
+                        mainStageId,
+                        turnId,
+                        sequenceNo,
+                        sourceRevision,
+                        userText,
+                        assistantText);
             } catch (RuntimeException ex) {
                 log.warn("Auto SoT distillation failed for turn {}", turnId, ex);
             } finally {
@@ -95,7 +108,13 @@ public class SotAutoDistillationService {
     }
 
     void distillMainTurnNow(
-            UUID projectId, UUID turnId, long sequenceNo, String userText, String assistantText) {
+            UUID projectId,
+            UUID mainStageId,
+            UUID turnId,
+            long sequenceNo,
+            long sourceRevision,
+            String userText,
+            String assistantText) {
         Optional<DecryptedCredentialSnapshot> credOpt =
                 credentialDispatchService.resolveActivePlatformCredentialForDispatch();
         if (credOpt.isEmpty()) {
@@ -151,7 +170,22 @@ public class SotAutoDistillationService {
                         activeSotSources);
 
         JsonNode parsed = wire.path("parsed_json");
-        if (!parsed.isObject() || !parsed.path("has_decision").asBoolean(false)) {
+        if (!parsed.isObject()) {
+            return;
+        }
+
+        String kbTitle = parsed.path("kb_title").asText("").trim();
+        String kbSummary = parsed.path("kb_summary").asText("").trim();
+        if (!kbTitle.isBlank() && !kbSummary.isBlank()) {
+            try {
+                knowledgeIngestionService.reingestDistilledMainTurn(
+                        projectId, mainStageId, turnId, sourceRevision, kbTitle, kbSummary);
+            } catch (RuntimeException ex) {
+                log.warn("Auto KB distillation failed for turn {}", turnId, ex);
+            }
+        }
+
+        if (!parsed.path("has_decision").asBoolean(false)) {
             return;
         }
 

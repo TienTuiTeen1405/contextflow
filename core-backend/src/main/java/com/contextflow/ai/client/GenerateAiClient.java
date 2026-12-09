@@ -159,7 +159,15 @@ public class GenerateAiClient {
                         + "(NEVER include conversation dialogue, timestamps, greetings, or phrases "
                         + "like 'Dựa trên trao đổi...' or 'Người dùng hỏi...'); rationale = 1 "
                         + "concise sentence stating the reason (NEVER quote the user's raw "
-                        + "question).";
+                        + "question). Additionally, distill the turn into a concise Project "
+                        + "Knowledge Base entry (kb_title and kb_summary) in the same language as "
+                        + "the conversation: kb_title = crisp topic title (max 60 chars, e.g. "
+                        + "'Thiết kế cơ sở dữ liệu MySQL', NEVER 'Turn #...' or a raw question); "
+                        + "kb_summary = concise, clean knowledge summary (1-3 crisp sentences or "
+                        + "short bullets preserving concrete facts, decisions, entities, and "
+                        + "technical details; NEVER include 'User:', 'Assistant:', greetings, or "
+                        + "filler dialogue). Leave kb_title and kb_summary empty ONLY if the turn "
+                        + "is purely trivial chitchat with zero project information.";
 
         List<Map<String, Object>> history =
                 List.of(
@@ -228,6 +236,8 @@ public class GenerateAiClient {
         properties.put("scope_description", Map.of("type", "string"));
         properties.put("decision_content", Map.of("type", "string"));
         properties.put("rationale", Map.of("type", "string"));
+        properties.put("kb_title", Map.of("type", "string"));
+        properties.put("kb_summary", Map.of("type", "string"));
 
         return Map.of(
                 "correlation_id",

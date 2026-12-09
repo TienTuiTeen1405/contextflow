@@ -400,8 +400,10 @@ public class ChatBackgroundWorker {
                 sotAutoDistillationService.distillMainTurnAsync(
                         req.getUserId(),
                         req.getProjectId(),
+                        req.getMainStageId(),
                         turnId,
                         committed.getOutcome().getSequenceNo(),
+                        committed.getOutcome().getSourceRevision(),
                         userPlainText,
                         outcome.getAssistantText());
             }

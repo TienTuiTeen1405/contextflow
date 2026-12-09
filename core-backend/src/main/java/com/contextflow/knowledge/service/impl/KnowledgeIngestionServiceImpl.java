@@ -12,6 +12,7 @@ import com.contextflow.knowledge.repository.KnowledgeIngestionRepository;
 import com.contextflow.knowledge.service.KnowledgeIngestionService;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -120,15 +121,84 @@ public class KnowledgeIngestionServiceImpl implements KnowledgeIngestionService 
             repository.deactivateSupersededChunks(request.getProjectId(), itemId, revision);
         }
 
+        return insertChunksAndOutbox(
+                request.getProjectId(),
+                request.getMainStageId(),
+                itemId,
+                activeGen.getId(),
+                revision,
+                drafts,
+                filtered.getExcludedQuoteCount());
+    }
+
+    @Override
+    @Transactional
+    public KnowledgeIngestionResult reingestDistilledMainTurn(
+            UUID projectId,
+            UUID mainStageId,
+            UUID turnId,
+            long baseSourceRevision,
+            String title,
+            String distilledContent) {
+        if (projectId == null
+                || mainStageId == null
+                || turnId == null
+                || title == null
+                || title.isBlank()
+                || distilledContent == null
+                || distilledContent.isBlank()) {
+            return KnowledgeIngestionResult.builder().skipped(true).build();
+        }
+        if (!repository.lockLiveMainTurn(projectId, mainStageId, turnId)) {
+            return KnowledgeIngestionResult.builder().skipped(true).build();
+        }
+
+        String trimmedTitle = title.trim();
+        String trimmedContent = distilledContent.trim();
+        List<KnowledgeChunkDraft> drafts = knowledgeChunker.chunk(trimmedContent);
+        if (drafts.isEmpty()) {
+            return KnowledgeIngestionResult.builder().skipped(true).build();
+        }
+
+        long nextRevision = Math.max(1L, baseSourceRevision) + 1L;
+        Optional<UUID> updatedId =
+                repository.updateLiveMainTurnDistilledContent(
+                        projectId, turnId, nextRevision, trimmedTitle, trimmedContent);
+        if (updatedId.isEmpty()) {
+            return KnowledgeIngestionResult.builder().skipped(true).build();
+        }
+
+        Optional<ActiveIndexGenerationDto> activeGenOpt =
+                repository.findActiveIndexGeneration(projectId);
+        if (activeGenOpt.isEmpty()) {
+            return KnowledgeIngestionResult.builder().skipped(true).build();
+        }
+        UUID itemId = updatedId.get();
+        UUID indexGenerationId = activeGenOpt.get().getId();
+        repository.cancelSupersededOutboxItems(projectId, itemId, nextRevision);
+        repository.deactivateSupersededChunks(projectId, itemId, nextRevision);
+
+        return insertChunksAndOutbox(
+                projectId, mainStageId, itemId, indexGenerationId, nextRevision, drafts, 0);
+    }
+
+    private KnowledgeIngestionResult insertChunksAndOutbox(
+            UUID projectId,
+            UUID mainStageId,
+            UUID itemId,
+            UUID indexGenerationId,
+            long revision,
+            List<KnowledgeChunkDraft> drafts,
+            int excludedQuoteCount) {
         List<UUID> chunkIds = new ArrayList<>(drafts.size());
         List<UUID> outboxIds = new ArrayList<>(drafts.size());
         for (KnowledgeChunkDraft draft : drafts) {
             UUID chunkId =
                     repository.insertKnowledgeChunk(
-                            request.getProjectId(),
+                            projectId,
                             itemId,
-                            activeGen.getId(),
-                            request.getMainStageId(),
+                            indexGenerationId,
+                            mainStageId,
                             KnowledgeItemType.MAIN_TURN.name(),
                             revision,
                             draft);
@@ -137,10 +207,10 @@ public class KnowledgeIngestionServiceImpl implements KnowledgeIngestionService 
             String contentHash = KnowledgeIngestionRepository.sha256Hex(draft.getContent());
             UUID outboxId =
                     repository.insertOutboxItem(
-                            request.getProjectId(),
+                            projectId,
                             itemId,
                             chunkId,
-                            activeGen.getId(),
+                            indexGenerationId,
                             revision,
                             contentHash,
                             draft.getEstimatedTokens());
@@ -149,10 +219,10 @@ public class KnowledgeIngestionServiceImpl implements KnowledgeIngestionService 
 
         return KnowledgeIngestionResult.builder()
                 .knowledgeItemId(itemId)
-                .indexGenerationId(activeGen.getId())
+                .indexGenerationId(indexGenerationId)
                 .chunkIds(chunkIds)
                 .outboxIds(outboxIds)
-                .excludedQuoteCount(filtered.getExcludedQuoteCount())
+                .excludedQuoteCount(excludedQuoteCount)
                 .skipped(false)
                 .build();
     }
