@@ -1,8 +1,18 @@
 "use client";
 
-import { useEffect, type HTMLAttributes, type ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useId,
+  useRef,
+  type HTMLAttributes,
+  type ReactNode,
+} from "react";
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
+
+const DialogTitleId = createContext<string | undefined>(undefined);
 
 export interface DialogProps {
   open: boolean;
@@ -17,10 +27,24 @@ export function Dialog({
   children,
   className,
 }: DialogProps) {
+  const titleId = useId();
+  const panel = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const previous = document.activeElement;
+    panel.current?.focus();
+    return () => {
+      if (previous instanceof HTMLElement && previous.isConnected)
+        previous.focus();
+    };
+  }, [open]);
+
   useEffect(() => {
     if (!open) return;
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
+        event.preventDefault();
         onOpenChange(false);
       }
     };
@@ -40,8 +64,36 @@ export function Dialog({
       }}
     >
       <div
+        ref={panel}
         role="dialog"
         aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+        onKeyDown={(event) => {
+          if (event.key !== "Tab") return;
+          const controls = Array.from(
+            event.currentTarget.querySelectorAll<HTMLElement>(
+              'a[href], button, input:not([type="hidden"]), select, textarea, summary, [tabindex]',
+            ),
+          ).filter(
+            (control) =>
+              control.tabIndex >= 0 &&
+              !control.matches(":disabled") &&
+              control.getClientRects().length > 0,
+          );
+          const first = controls[0];
+          const last = controls.at(-1);
+          const active = document.activeElement;
+          if (
+            !first ||
+            (event.shiftKey
+              ? active === first || active === panel.current
+              : active === last)
+          ) {
+            event.preventDefault();
+            (event.shiftKey ? last : first)?.focus();
+          }
+        }}
         className={cn(
           "relative w-full max-w-lg rounded-2xl border border-border bg-surface shadow-xl",
           className,
@@ -55,7 +107,9 @@ export function Dialog({
         >
           <X size={16} />
         </button>
-        {children}
+        <DialogTitleId.Provider value={titleId}>
+          {children}
+        </DialogTitleId.Provider>
       </div>
     </div>
   );
@@ -77,10 +131,12 @@ export function DialogTitle({
   className,
   ...props
 }: HTMLAttributes<HTMLHeadingElement>) {
+  const id = useContext(DialogTitleId);
   return (
     <h2
       className={cn("text-lg font-semibold text-foreground", className)}
       {...props}
+      id={id ?? props.id}
     />
   );
 }

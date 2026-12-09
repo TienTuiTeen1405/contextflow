@@ -37,6 +37,8 @@ import {
 } from "@/components/ui";
 import { getApiErrorMessage } from "@/lib/api/client";
 import { useIntelligenceTemplates } from "@/lib/api/use-intelligence-templates";
+import { ExportButton } from "@/modules/export";
+import { ProjectDeletionDialog } from "./project-deletion-dialog";
 import { ROUTES } from "@/lib/routes";
 import { useCurrentUser } from "@/modules/account";
 import type { ProjectView, ProjectWritableStatus } from "../api/project.api";
@@ -277,6 +279,7 @@ export function ProjectsScreen() {
   } = useCurrentUser();
   const userId = user?.id ?? "";
 
+  const [deletingProjectId, setDeletingProjectId] = useState<string>();
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("ALL");
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingProject, setEditingProject] = useState<ProjectView | null>(
@@ -412,7 +415,31 @@ export function ProjectsScreen() {
                   </span>
                 </div>
               </CardContent>
-              <CardFooter className="justify-between">
+              <CardFooter className="flex-wrap justify-between gap-2">
+                {project.status !== "DELETING" && (
+                  <div className="flex flex-wrap gap-2">
+                    <ExportButton
+                      userId={userId}
+                      targets={[
+                        {
+                          exportScope: "PROJECT_ARCHIVE",
+                          projectId: project.id,
+                        },
+                        {
+                          exportScope: "PROJECT_CONFIGURATION",
+                          projectId: project.id,
+                        },
+                      ]}
+                    />
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setDeletingProjectId(project.id)}
+                    >
+                      Xóa project
+                    </Button>
+                  </div>
+                )}
                 <div className="flex items-center gap-1">
                   <Button
                     variant="ghost"
@@ -443,6 +470,14 @@ export function ProjectsScreen() {
         </div>
       )}
 
+      {deletingProjectId && (
+        <ProjectDeletionDialog
+          key={deletingProjectId}
+          userId={userId}
+          projectId={deletingProjectId}
+          onClose={() => setDeletingProjectId(undefined)}
+        />
+      )}
       <ProjectFormDialog
         key={`${editingProject?.id ?? "new"}-${String(dialogOpen)}`}
         open={dialogOpen}

@@ -1,5 +1,13 @@
 "use client";
 
+import { ExportButton } from "@/modules/export";
+import { useDeletionSessions } from "../hooks/use-deletion-sessions";
+import {
+  DeletionSessionDialog,
+  type DeletionTarget,
+} from "./deletion-session-dialog";
+import { ChaptersDialog } from "./chapters-dialog";
+import type { SubBranchOutline } from "../api/branch.api";
 import { useEffect, useState, type FormEvent } from "react";
 import {
   MessageSquareText,
@@ -66,10 +74,7 @@ function ConversationFormDialog({
   onOpenChange: (open: boolean) => void;
   editingConversation: ConversationView | null;
   isSubmitting: boolean;
-  onSubmit: (values: {
-    title: string;
-    status: ProjectWritableStatus;
-  }) => void;
+  onSubmit: (values: { title: string; status: ProjectWritableStatus }) => void;
 }) {
   const [title, setTitle] = useState(editingConversation?.title ?? "");
   const [status, setStatus] = useState<ProjectWritableStatus>(
@@ -157,9 +162,6 @@ export function ProjectWorkspaceScreen({
     (state) => state.toggleRightPanelTab,
   );
   const dualPaneSource = useWorkspaceUi((state) => state.dualPaneSource);
-  const commandPaletteOpen = useWorkspaceUi(
-    (state) => state.commandPaletteOpen,
-  );
   const setCommandPaletteOpen = useWorkspaceUi(
     (state) => state.setCommandPaletteOpen,
   );
@@ -182,6 +184,13 @@ export function ProjectWorkspaceScreen({
   const [selectedConversationId, setSelectedConversationId] = useState<
     string | null
   >(null);
+  const [deletionTarget, setDeletionTarget] = useState<DeletionTarget>();
+  const deletionSessions = useDeletionSessions(userId, projectId);
+  const [chaptersOpen, setChaptersOpen] = useState(false);
+  const [branchStatuses, setBranchStatuses] = useState<
+    Record<string, SubBranchOutline["status"]>
+  >({});
+  const [selectedBranchId, setSelectedBranchId] = useState<string>();
   const [selectedStageId, setSelectedStageId] = useState<string | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingConversation, setEditingConversation] =
@@ -200,7 +209,12 @@ export function ProjectWorkspaceScreen({
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || commandPaletteOpen || dialogOpen) return;
+      if (
+        event.key !== "Escape" ||
+        event.defaultPrevented ||
+        document.querySelector('[role="dialog"]')
+      )
+        return;
       if (mobileLeftOpen) {
         setMobileLeftOpen(false);
       } else if (
@@ -213,13 +227,7 @@ export function ProjectWorkspaceScreen({
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [
-    commandPaletteOpen,
-    dialogOpen,
-    mobileLeftOpen,
-    rightPanelOpen,
-    setRightPanelOpen,
-  ]);
+  }, [mobileLeftOpen, rightPanelOpen, setRightPanelOpen]);
 
   const conversations = conversationsPage?.items ?? [];
   const activeConversation =
@@ -239,7 +247,19 @@ export function ProjectWorkspaceScreen({
     stages.find((s) => s.id === activeConversation?.mainStageId) ??
     stages[0] ??
     null;
+  const canManageChapters =
+    activeStage?.status === "ACTIVE" &&
+    activeConversation?.status === "ACTIVE" &&
+    project?.status === "ACTIVE";
 
+  const branchOutline = outline?.subBranches.find(
+    (branch) =>
+      branch.id === selectedBranchId && branch.mainStageId === activeStage?.id,
+  );
+  const activeBranch = branchOutline && {
+    ...branchOutline,
+    status: branchStatuses[branchOutline.id],
+  };
   const { data: stageTurnsPage } = useStageTurns(
     user?.id,
     projectId,
@@ -250,7 +270,7 @@ export function ProjectWorkspaceScreen({
     id: turn.id,
     sequenceNo: turn.sequenceNo,
   }));
-  const activeScopeKey = `${activeConversation?.id ?? ""}:${activeStage?.id ?? ""}`;
+  const activeScopeKey = `${activeConversation?.id ?? ""}:${activeStage?.id ?? ""}:${activeBranch?.id ?? "main"}`;
   const pendingQuotes =
     pendingQuotesState.scopeKey === activeScopeKey
       ? pendingQuotesState.items
@@ -302,14 +322,44 @@ export function ProjectWorkspaceScreen({
   };
 
   const handleSelectConversation = (conv: ConversationView) => {
+    setChaptersOpen(false);
+    setSelectedBranchId(undefined);
     setSelectedConversationId(conv.id);
     setSelectedStageId(conv.mainStageId);
     setMobileLeftOpen(false);
   };
 
   const handleSelectStage = (stageId: string) => {
+    setChaptersOpen(false);
+    setSelectedBranchId(undefined);
     setSelectedStageId(stageId);
     setMobileLeftOpen(false);
+  };
+
+  const handleSelectBranch = (branch?: SubBranchOutline) => {
+    if (branch) {
+      setSelectedStageId(branch.mainStageId);
+      if (branch.status)
+        setBranchStatuses((statuses) => ({
+          ...statuses,
+          [branch.id]: branch.status,
+        }));
+    }
+    setSelectedBranchId(branch?.id);
+    setMobileLeftOpen(false);
+  };
+
+  const openDeletion = (target: DeletionTarget) => {
+    const existing = deletionSessions.sessions.find(
+      (ref) =>
+        ref.conversationId === target.conversationId &&
+        ref.stageId === target.stageId,
+    );
+    setMobileLeftOpen(false);
+    setDeletionTarget({
+      ...target,
+      sessionId: target.sessionId ?? existing?.sessionId,
+    });
   };
 
   const renderSidebar = (isMobile: boolean) => (
@@ -324,8 +374,60 @@ export function ProjectWorkspaceScreen({
       activeStage={activeStage}
       onSelectConversation={handleSelectConversation}
       onSelectStage={handleSelectStage}
+      activeBranch={activeBranch}
+      onSelectBranch={handleSelectBranch}
+      onManageChapters={
+        canManageChapters
+          ? () => {
+              setMobileLeftOpen(false);
+              setChaptersOpen(true);
+            }
+          : undefined
+      }
       onNewConversation={openNewConversationDialog}
       onEditConversation={openEditConversationDialog}
+      onDeleteConversation={
+        project?.status !== "DELETING"
+          ? (conversation) =>
+              openDeletion({
+                conversationId: conversation.id,
+                title: conversation.title,
+              })
+          : undefined
+      }
+      onDeleteStage={
+        activeConversation && project?.status !== "DELETING"
+          ? (stage) =>
+              openDeletion({
+                conversationId: activeConversation.id,
+                stageId: stage.id,
+                title: stage.title,
+              })
+          : undefined
+      }
+      deletionSessions={
+        deletionSessions.sessions.length > 0 && (
+          <section
+            aria-label="Phiên xóa đang theo dõi"
+            className="space-y-1 rounded-lg border border-border p-2"
+          >
+            <h2 className="text-sm font-medium">Phiên xóa đang theo dõi</h2>
+            {deletionSessions.sessions.map((ref) => (
+              <Button
+                key={ref.sessionId}
+                size="sm"
+                variant="outline"
+                className="w-full"
+                onClick={() => openDeletion(ref)}
+              >
+                {ref.stageId
+                  ? "Tiếp tục xóa Main Stage"
+                  : "Tiếp tục xóa hội thoại"}
+              </Button>
+            ))}
+          </section>
+        )
+      }
       onCloseMobile={isMobile ? () => setMobileLeftOpen(false) : undefined}
     />
   );
@@ -340,7 +442,7 @@ export function ProjectWorkspaceScreen({
         if (convId) {
           setSelectedConversationId(convId);
         }
-        setSelectedStageId(stageId);
+        handleSelectStage(stageId);
       }}
       onAttachQuote={(quote) => {
         if (!activeConversation || !activeStage) return;
@@ -392,14 +494,10 @@ export function ProjectWorkspaceScreen({
               size="icon"
               aria-expanded={leftPanelOpen}
               aria-label={
-                leftPanelOpen
-                  ? "Thu gọn thanh hội thoại"
-                  : "Mở thanh hội thoại"
+                leftPanelOpen ? "Thu gọn thanh hội thoại" : "Mở thanh hội thoại"
               }
               title={
-                leftPanelOpen
-                  ? "Thu gọn thanh hội thoại"
-                  : "Mở thanh hội thoại"
+                leftPanelOpen ? "Thu gọn thanh hội thoại" : "Mở thanh hội thoại"
               }
               onClick={toggleLeftPanel}
               className="hidden h-8 w-8 shrink-0 lg:inline-flex"
@@ -469,6 +567,26 @@ export function ProjectWorkspaceScreen({
           </div>
 
           <div className="flex shrink-0 items-center gap-1.5">
+            {project && project.status !== "DELETING" && (
+              <ExportButton
+                key={`${projectId}:${activeConversation?.id ?? ""}`}
+                userId={userId}
+                compact
+                targets={[
+                  { exportScope: "PROJECT_ARCHIVE", projectId },
+                  { exportScope: "PROJECT_CONFIGURATION", projectId },
+                  ...(activeConversation
+                    ? [
+                        {
+                          exportScope: "CONVERSATION" as const,
+                          projectId,
+                          conversationId: activeConversation.id,
+                        },
+                      ]
+                    : []),
+                ]}
+              />
+            )}
             <Button
               type="button"
               variant="outline"
@@ -500,12 +618,17 @@ export function ProjectWorkspaceScreen({
         <div className="min-h-0 flex-1">
           {activeConversation && activeStage ? (
             <StageChatPanel
-              key={`${activeConversation.id}-${activeStage.id}`}
+              key={activeScopeKey}
               userId={userId}
               projectId={projectId}
               conversationId={activeConversation.id}
               stageId={activeStage.id}
               stageStatus={activeStage.status}
+              projectStatus={project?.status ?? "LOCKED_READONLY"}
+              conversationStatus={activeConversation.status}
+              branch={activeBranch}
+              onSelectBranch={handleSelectBranch}
+              onSelectStage={handleSelectStage}
               pendingQuotes={pendingQuotes}
               onRemovePendingQuote={(quoteRefId) =>
                 setPendingQuotesState((prev) => ({
@@ -570,6 +693,29 @@ export function ProjectWorkspaceScreen({
         onToggleTab={toggleRightPanelTab}
       />
 
+      {chaptersOpen && canManageChapters && (
+        <ChaptersDialog
+          key={activeStage.id}
+          userId={userId}
+          projectId={projectId}
+          conversationId={activeConversation.id}
+          stageId={activeStage.id}
+          onClose={() => setChaptersOpen(false)}
+        />
+      )}
+      {deletionTarget && (
+        <DeletionSessionDialog
+          userId={userId}
+          projectId={projectId}
+          target={deletionTarget}
+          onClose={() => setDeletionTarget(undefined)}
+          onStarted={deletionSessions.remember}
+          onFinished={(sessionId) => {
+            deletionSessions.forget(sessionId);
+            setDeletionTarget(undefined);
+          }}
+        />
+      )}
       <ConversationFormDialog
         key={`${editingConversation?.id ?? "new-conv"}-${String(dialogOpen)}`}
         open={dialogOpen}

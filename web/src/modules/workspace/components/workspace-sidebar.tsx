@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import {
   ArrowLeft,
   BookOpen,
@@ -13,6 +13,7 @@ import {
   Pencil,
   Plus,
   SlidersHorizontal,
+  Trash2,
   X,
 } from "lucide-react";
 import { AlertBanner, EmptyState, Skeleton } from "@/components/feedback";
@@ -27,6 +28,8 @@ import type {
   StageView,
 } from "../api/conversation.api";
 
+import type { SubBranchOutline } from "../api/branch.api";
+
 type ProjectView = components["schemas"]["ProjectView"];
 
 export interface WorkspaceSidebarProps {
@@ -39,8 +42,14 @@ export interface WorkspaceSidebarProps {
   outlineError: unknown;
   activeStage: StageView | null;
   onSelectConversation: (conversation: ConversationView) => void;
+  activeBranch?: SubBranchOutline;
+  onManageChapters?: () => void;
+  onSelectBranch: (branch: SubBranchOutline) => void;
   onSelectStage: (stageId: string) => void;
   onNewConversation: () => void;
+  deletionSessions?: ReactNode;
+  onDeleteConversation?: (conversation: ConversationView) => void;
+  onDeleteStage?: (stage: StageView) => void;
   onEditConversation: (conversation: ConversationView) => void;
   onCloseMobile?: () => void;
 }
@@ -55,8 +64,14 @@ export function WorkspaceSidebar({
   outlineError,
   activeStage,
   onSelectConversation,
+  activeBranch,
+  onSelectBranch,
+  onManageChapters,
   onSelectStage,
   onNewConversation,
+  deletionSessions,
+  onDeleteConversation,
+  onDeleteStage,
   onEditConversation,
   onCloseMobile,
 }: WorkspaceSidebarProps) {
@@ -125,6 +140,7 @@ export function WorkspaceSidebar({
       </div>
 
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-2.5">
+        {deletionSessions}
         <section aria-label="Danh sách hội thoại" className="space-y-1.5">
           <div className="flex items-center justify-between px-1.5">
             <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
@@ -194,6 +210,18 @@ export function WorkspaceSidebar({
                     >
                       <Pencil size={13} />
                     </Button>
+                    {onDeleteConversation && conv.status !== "DELETING" && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        aria-label={`Xóa hội thoại ${conv.title}`}
+                        onClick={() => onDeleteConversation(conv)}
+                        className="shrink-0"
+                      >
+                        <Trash2 size={14} aria-hidden="true" />
+                      </Button>
+                    )}
                   </div>
                 );
               })}
@@ -246,31 +274,50 @@ export function WorkspaceSidebar({
                       {outline.stages.map((stage) => {
                         const isStageSelected = activeStage?.id === stage.id;
                         return (
-                          <button
+                          <div
                             key={stage.id}
-                            type="button"
-                            onClick={() => onSelectStage(stage.id)}
-                            className={cn(
-                              "flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 text-left text-xs transition-colors",
-                              isStageSelected
-                                ? "border-primary/40 bg-primary/8 font-medium text-primary"
-                                : "border-border/70 text-foreground hover:bg-muted/60",
-                            )}
+                            className="flex items-center gap-1"
                           >
-                            <span className="min-w-0 truncate">
-                              #{stage.stageOrder} · {stage.title}
-                            </span>
-                            <Badge
-                              variant={
-                                stage.status === "ACTIVE"
-                                  ? "success"
-                                  : "secondary"
-                              }
-                              className="shrink-0 text-[10px]"
+                            <button
+                              type="button"
+                              onClick={() => onSelectStage(stage.id)}
+                              className={cn(
+                                "flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 text-left text-xs transition-colors",
+                                isStageSelected
+                                  ? "border-primary/40 bg-primary/8 font-medium text-primary"
+                                  : "border-border/70 text-foreground hover:bg-muted/60",
+                              )}
                             >
-                              {stage.status}
-                            </Badge>
-                          </button>
+                              <span className="min-w-0 truncate">
+                                #{stage.stageOrder} · {stage.title}
+                              </span>
+                              <Badge
+                                variant={
+                                  stage.status === "ACTIVE"
+                                    ? "success"
+                                    : "secondary"
+                                }
+                                className="shrink-0 text-[10px]"
+                              >
+                                {stage.status}
+                              </Badge>
+                            </button>
+                            {onDeleteStage &&
+                              ["ACTIVE", "LOCKED_READONLY"].includes(
+                                stage.status,
+                              ) && (
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="icon"
+                                  aria-label={`Xóa Main Stage ${stage.title}`}
+                                  onClick={() => onDeleteStage(stage)}
+                                  className="shrink-0"
+                                >
+                                  <Trash2 size={14} aria-hidden="true" />
+                                </Button>
+                              )}
+                          </div>
                         );
                       })}
                     </div>
@@ -279,19 +326,41 @@ export function WorkspaceSidebar({
                   <div className="space-y-1 border-t border-border/70 pt-2">
                     <div className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
                       <BookOpen size={12} aria-hidden="true" />
-                      Chapters ({outline.chapters.length})
+                      Chương (
+                      {
+                        outline.chapters.filter(
+                          (chapter) => chapter.mainStageId === activeStage?.id,
+                        ).length
+                      }
+                      )
                     </div>
-                    {outline.chapters.length === 0 ? (
+                    {onManageChapters && (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={onManageChapters}
+                      >
+                        Quản lý chương
+                      </Button>
+                    )}
+                    {outline.chapters.every(
+                      (chapter) => chapter.mainStageId !== activeStage?.id,
+                    ) ? (
                       <p className="text-[11px] text-muted-foreground">
-                        Chưa có chapter (Mốc 2).
+                        Main Stage này chưa có chương.
                       </p>
                     ) : (
                       <ul className="space-y-1 text-xs text-muted-foreground">
-                        {outline.chapters.map((ch) => (
-                          <li key={ch.id} className="truncate">
-                            {ch.displayOrder}. {ch.title}
-                          </li>
-                        ))}
+                        {outline.chapters
+                          .filter(
+                            (chapter) =>
+                              chapter.mainStageId === activeStage?.id,
+                          )
+                          .map((ch) => (
+                            <li key={ch.id} className="truncate">
+                              {ch.displayOrder}. {ch.title}
+                            </li>
+                          ))}
                       </ul>
                     )}
                   </div>
@@ -303,13 +372,25 @@ export function WorkspaceSidebar({
                     </div>
                     {outline.subBranches.length === 0 ? (
                       <p className="text-[11px] text-muted-foreground">
-                        Chưa có nhánh phụ (Mốc 2).
+                        Chưa có nhánh phụ.
                       </p>
                     ) : (
                       <ul className="space-y-1 text-xs text-muted-foreground">
                         {outline.subBranches.map((sb) => (
-                          <li key={sb.id} className="truncate">
-                            {sb.title}
+                          <li key={sb.id}>
+                            <Button
+                              type="button"
+                              variant={
+                                activeBranch?.id === sb.id
+                                  ? "secondary"
+                                  : "ghost"
+                              }
+                              className="w-full justify-start"
+                              aria-pressed={activeBranch?.id === sb.id}
+                              onClick={() => onSelectBranch(sb)}
+                            >
+                              <span className="truncate">{sb.title}</span>
+                            </Button>
                           </li>
                         ))}
                       </ul>
