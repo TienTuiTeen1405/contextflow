@@ -274,3 +274,91 @@ test("allows chapter AI jobs after the first poll fails", async () => {
     ).toBe(true),
   );
 });
+
+test("nests sub-branches directly under their parent main stage in outline", async () => {
+  const stage2 = {
+    id: "stage-2",
+    stageOrder: 2,
+    title: "Main 2",
+    status: "ACTIVE",
+    createdAt: timestamp,
+  } satisfies Schemas["StageView"];
+  const branchStage1 = {
+    id: "branch-1",
+    mainStageId: stage.id,
+    anchorTurnId: turn.id,
+    title: "Nhánh của Main 1",
+  };
+  const branchStage2 = {
+    id: "branch-2",
+    mainStageId: stage2.id,
+    anchorTurnId: "turn-2",
+    title: "Nhánh của Main 2",
+  };
+
+  vi.stubGlobal(
+    "matchMedia",
+    vi.fn(() => ({ matches: true })),
+  );
+  vi.stubGlobal(
+    "fetch",
+    vi.fn<typeof globalThis.fetch>().mockImplementation(async (input) => {
+      const { pathname } = new URL(String(input));
+      if (pathname === "/api/v1/me") return Response.json(profile);
+      if (pathname.endsWith("/credential"))
+        return Response.json({ status: "NONE" });
+      if (pathname.endsWith(`/projects/${project.id}`))
+        return Response.json(project);
+      if (pathname.endsWith("/conversations"))
+        return Response.json({
+          items: [{ ...conversation, mainStageId: stage2.id }],
+        });
+      if (pathname.endsWith("/outline")) {
+        return Response.json({
+          stages: [{ ...stage, status: "LOCKED_READONLY" }, stage2],
+          chapters: [],
+          subBranches: [branchStage1, branchStage2],
+        });
+      }
+      if (pathname.includes("/sub-branches/") && pathname.endsWith("/turns")) {
+        return Response.json({
+          anchor: turn,
+          items: [],
+          nextAfterSequence: 0,
+          hasMore: false,
+        });
+      }
+      if (pathname.endsWith("/turns")) return Response.json({ items: [] });
+      if (pathname.endsWith("/context-box"))
+        return Response.json({ items: [] });
+      return Response.json({}, { status: 404 });
+    }),
+  );
+
+  renderWithQuery(<ProjectWorkspaceScreen projectId={project.id} />);
+
+  const stage1Branches = within(
+    await screen.findByRole("list", { name: "Nhánh phụ của Main 1" }),
+  );
+  expect(
+    stage1Branches.getByRole("button", { name: "Nhánh của Main 1" }),
+  ).toBeTruthy();
+  expect(
+    stage1Branches.queryByRole("button", { name: "Nhánh của Main 2" }),
+  ).toBeNull();
+
+  const stage2Branches = within(
+    await screen.findByRole("list", { name: "Nhánh phụ của Main 2" }),
+  );
+  const stage2BranchBtn = stage2Branches.getByRole("button", {
+    name: "Nhánh của Main 2",
+  });
+  expect(
+    stage2Branches.queryByRole("button", { name: "Nhánh của Main 1" }),
+  ).toBeNull();
+
+  fireEvent.click(stage2BranchBtn);
+  await waitFor(() =>
+    expect(stage2BranchBtn.getAttribute("aria-pressed")).toBe("true"),
+  );
+});

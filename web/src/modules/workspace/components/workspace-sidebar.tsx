@@ -264,139 +264,164 @@ export function WorkspaceSidebar({
                   description={getApiErrorMessage(outlineError)}
                 />
               ) : outline ? (
-                <div className="space-y-3 px-1">
-                  <div className="space-y-1.5">
-                    <div className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
-                      <Layers size={12} aria-hidden="true" />
-                      Main Stages ({outline.stages.length})
-                    </div>
-                    <div className="space-y-1">
-                      {outline.stages.map((stage) => {
-                        const isStageSelected = activeStage?.id === stage.id;
-                        return (
-                          <div
-                            key={stage.id}
-                            className="flex items-center gap-1"
-                          >
-                            <button
-                              type="button"
-                              onClick={() => onSelectStage(stage.id)}
-                              className={cn(
-                                "flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 text-left text-xs transition-colors",
-                                isStageSelected
-                                  ? "border-primary/40 bg-primary/8 font-medium text-primary"
-                                  : "border-border/70 text-foreground hover:bg-muted/60",
-                              )}
-                            >
-                              <span className="min-w-0 truncate">
-                                #{stage.stageOrder} · {stage.title}
-                              </span>
-                              <Badge
-                                variant={
-                                  stage.status === "ACTIVE"
-                                    ? "success"
-                                    : "secondary"
-                                }
-                                className="shrink-0 text-[10px]"
-                              >
-                                {stage.status}
-                              </Badge>
-                            </button>
-                            {onDeleteStage &&
-                              ["ACTIVE", "LOCKED_READONLY"].includes(
-                                stage.status,
-                              ) && (
-                                <Button
-                                  type="button"
-                                  variant="ghost"
-                                  size="icon"
-                                  aria-label={`Xóa Main Stage ${stage.title}`}
-                                  onClick={() => onDeleteStage(stage)}
-                                  className="shrink-0"
-                                >
-                                  <Trash2 size={14} aria-hidden="true" />
-                                </Button>
-                              )}
+                (() => {
+                  const branchesByStage = new Map<string, SubBranchOutline[]>();
+                  for (const sb of outline.subBranches) {
+                    const list = branchesByStage.get(sb.mainStageId) ?? [];
+                    list.push(sb);
+                    branchesByStage.set(sb.mainStageId, list);
+                  }
+                  const activeStageChapters = outline.chapters.filter(
+                    (chapter) => chapter.mainStageId === activeStage?.id,
+                  );
+
+                  return (
+                    <div className="space-y-3 px-1">
+                      <div className="space-y-1.5">
+                        <div className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
+                          <Layers size={12} aria-hidden="true" />
+                          <span>Main Stages ({outline.stages.length})</span>
+                          {outline.subBranches.length > 0 ? (
+                            <span className="text-muted-foreground/80">
+                              · {outline.subBranches.length} nhánh phụ
+                            </span>
+                          ) : null}
+                        </div>
+                        <div className="space-y-1.5">
+                          {outline.stages.map((stage) => {
+                            const isStageDirectActive =
+                              activeStage?.id === stage.id && !activeBranch;
+                            const isParentOfActiveBranch = Boolean(
+                              activeBranch &&
+                                activeBranch.mainStageId === stage.id,
+                            );
+                            const stageBranches =
+                              branchesByStage.get(stage.id) ?? [];
+
+                            return (
+                              <div key={stage.id} className="space-y-1">
+                                <div className="flex items-center gap-1">
+                                  <button
+                                    type="button"
+                                    onClick={() => onSelectStage(stage.id)}
+                                    className={cn(
+                                      "flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 text-left text-xs transition-colors",
+                                      isStageDirectActive
+                                        ? "border-primary/40 bg-primary/8 font-medium text-primary"
+                                        : isParentOfActiveBranch
+                                          ? "border-primary/25 bg-primary/[0.03] font-medium text-foreground hover:bg-primary/[0.06]"
+                                          : "border-border/70 text-foreground hover:bg-muted/60",
+                                    )}
+                                  >
+                                    <span className="min-w-0 truncate">
+                                      #{stage.stageOrder} · {stage.title}
+                                    </span>
+                                    <Badge
+                                      variant={
+                                        stage.status === "ACTIVE"
+                                          ? "success"
+                                          : "secondary"
+                                      }
+                                      className="shrink-0 text-[10px]"
+                                    >
+                                      {stage.status}
+                                    </Badge>
+                                  </button>
+                                  {onDeleteStage &&
+                                    ["ACTIVE", "LOCKED_READONLY"].includes(
+                                      stage.status,
+                                    ) && (
+                                      <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="icon"
+                                        aria-label={`Xóa Main Stage ${stage.title}`}
+                                        onClick={() => onDeleteStage(stage)}
+                                        className="shrink-0"
+                                      >
+                                        <Trash2 size={14} aria-hidden="true" />
+                                      </Button>
+                                    )}
+                                </div>
+
+                                {stageBranches.length > 0 ? (
+                                  <ul
+                                    aria-label={`Nhánh phụ của ${stage.title}`}
+                                    className="ml-3.5 space-y-1 border-l-2 border-primary/25 pt-0.5 pl-3"
+                                  >
+                                    {stageBranches.map((sb) => {
+                                      const isBranchActive =
+                                        activeBranch?.id === sb.id;
+                                      return (
+                                        <li
+                                          key={sb.id}
+                                          className="relative before:pointer-events-none before:absolute before:top-1/2 before:-left-3 before:h-px before:w-2.5 before:-translate-y-1/2 before:bg-primary/35"
+                                        >
+                                          <button
+                                            type="button"
+                                            aria-pressed={isBranchActive}
+                                            onClick={() => onSelectBranch(sb)}
+                                            className={cn(
+                                              "flex w-full cursor-pointer items-center gap-1.5 rounded-lg border px-2 py-1 text-left text-xs transition-colors",
+                                              isBranchActive
+                                                ? "border-primary/40 bg-primary/10 font-medium text-primary shadow-2xs"
+                                                : "border-border/60 bg-surface/60 text-muted-foreground hover:border-border hover:bg-muted/60 hover:text-foreground",
+                                            )}
+                                          >
+                                            <GitBranch
+                                              size={12}
+                                              className="shrink-0"
+                                              aria-hidden="true"
+                                            />
+                                            <span className="min-w-0 truncate">
+                                              {sb.title}
+                                            </span>
+                                          </button>
+                                        </li>
+                                      );
+                                    })}
+                                  </ul>
+                                ) : null}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      <div className="space-y-1.5 border-t border-border/70 pt-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
+                            <BookOpen size={12} aria-hidden="true" />
+                            <span>Chương ({activeStageChapters.length})</span>
                           </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  <div className="space-y-1 border-t border-border/70 pt-2">
-                    <div className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
-                      <BookOpen size={12} aria-hidden="true" />
-                      Chương (
-                      {
-                        outline.chapters.filter(
-                          (chapter) => chapter.mainStageId === activeStage?.id,
-                        ).length
-                      }
-                      )
-                    </div>
-                    {onManageChapters && (
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={onManageChapters}
-                      >
-                        Quản lý chương
-                      </Button>
-                    )}
-                    {outline.chapters.every(
-                      (chapter) => chapter.mainStageId !== activeStage?.id,
-                    ) ? (
-                      <p className="text-[11px] text-muted-foreground">
-                        Main Stage này chưa có chương.
-                      </p>
-                    ) : (
-                      <ul className="space-y-1 text-xs text-muted-foreground">
-                        {outline.chapters
-                          .filter(
-                            (chapter) =>
-                              chapter.mainStageId === activeStage?.id,
-                          )
-                          .map((ch) => (
-                            <li key={ch.id} className="truncate">
-                              {ch.displayOrder}. {ch.title}
-                            </li>
-                          ))}
-                      </ul>
-                    )}
-                  </div>
-
-                  <div className="space-y-1 border-t border-border/70 pt-2">
-                    <div className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
-                      <GitBranch size={12} aria-hidden="true" />
-                      Sub-Branches ({outline.subBranches.length})
-                    </div>
-                    {outline.subBranches.length === 0 ? (
-                      <p className="text-[11px] text-muted-foreground">
-                        Chưa có nhánh phụ.
-                      </p>
-                    ) : (
-                      <ul className="space-y-1 text-xs text-muted-foreground">
-                        {outline.subBranches.map((sb) => (
-                          <li key={sb.id}>
+                          {onManageChapters && (
                             <Button
-                              type="button"
-                              variant={
-                                activeBranch?.id === sb.id
-                                  ? "secondary"
-                                  : "ghost"
-                              }
-                              className="w-full justify-start"
-                              aria-pressed={activeBranch?.id === sb.id}
-                              onClick={() => onSelectBranch(sb)}
+                              size="sm"
+                              variant="ghost"
+                              className="h-6 px-2 text-[11px]"
+                              onClick={onManageChapters}
                             >
-                              <span className="truncate">{sb.title}</span>
+                              Quản lý chương
                             </Button>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </div>
-                </div>
+                          )}
+                        </div>
+                        {activeStageChapters.length === 0 ? (
+                          <p className="text-[11px] text-muted-foreground">
+                            Main Stage này chưa có chương.
+                          </p>
+                        ) : (
+                          <ul className="space-y-1 text-xs text-muted-foreground">
+                            {activeStageChapters.map((ch) => (
+                              <li key={ch.id} className="truncate">
+                                {ch.displayOrder}. {ch.title}
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })()
               ) : null
             ) : null}
           </section>
