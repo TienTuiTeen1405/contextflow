@@ -391,13 +391,16 @@ export function StageChatPanel({
     ) {
       return;
     }
-    const invalidateSot = () => {
+    const invalidateDistilled = () => {
       void queryClient.invalidateQueries({
         queryKey: ["user", userId, "project", projectId, "sot-decisions"],
       });
+      void queryClient.invalidateQueries({
+        queryKey: ["user", userId, "project", projectId, "knowledge-items"],
+      });
     };
-    const timer1 = setTimeout(invalidateSot, 1500);
-    const timer2 = setTimeout(invalidateSot, 4500);
+    const timer1 = setTimeout(invalidateDistilled, 1500);
+    const timer2 = setTimeout(invalidateDistilled, 4500);
     return () => {
       clearTimeout(timer1);
       clearTimeout(timer2);

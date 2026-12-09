@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { BookMarked, ExternalLink, Search, Trash2 } from "lucide-react";
+import { BookMarked, ExternalLink, Search, Sparkles, Trash2 } from "lucide-react";
 import {
   AlertBanner,
   EmptyState,
@@ -19,6 +19,7 @@ import {
   Input,
   Select,
 } from "@/components/ui";
+import { MarkdownContent } from "@/components/ui/markdown-content";
 import { getApiErrorMessage } from "@/lib/api/client";
 import { cn } from "@/lib/utils";
 import { useWorkspaceUi } from "@/store/workspace-ui.store";
@@ -32,27 +33,67 @@ import {
   useKnowledgeItemDetail,
   useKnowledgeItems,
 } from "../hooks/use-knowledge-items";
+import { parseSotSuggestionFromReply } from "../lib/sot-suggestion";
 
 export interface KnowledgeBasePanelProps {
   userId: string;
   projectId: string;
 }
 
-function getEmbeddingBadgeVariant(
+function getKnowledgeTypeLabel(type: KnowledgeItemType): string {
+  switch (type) {
+    case "MAIN_TURN":
+      return "Hội thoại chính";
+    case "CONDENSED_CONTEXT_NOTE":
+      return "Ghi chú cô đọng";
+    case "PROMOTED_QUOTE":
+      return "Trích dẫn đã lưu";
+    case "SUB_BRANCH_SELECTION":
+      return "Nhánh phụ đã gộp";
+    default:
+      return type;
+  }
+}
+
+function formatKbContent(content: string): string {
+  const withoutSuggestion = parseSotSuggestionFromReply(content).cleanMarkdown;
+  const trimmed = withoutSuggestion.trim();
+  const legacyMatch = /^User:\s*[\s\S]*?\r?\n+Assistant:\s*([\s\S]*)$/i.exec(
+    trimmed,
+  );
+  if (legacyMatch) {
+    return legacyMatch[1].trim();
+  }
+  return trimmed.replace(/^Assistant:\s*/i, "").trim();
+}
+
+function stripMarkdownPreview(content: string): string {
+  return formatKbContent(content)
+    .replace(/```[^\r\n]*\r?\n?/g, "")
+    .replace(/```/g, "")
+    .replace(/`([^`]+)`/g, "$1")
+    .replace(/\*\*([^*]+)\*\*/g, "$1")
+    .replace(/__([^_]+)__/g, "$1")
+    .replace(/\*([^*\n]+)\*/g, "$1")
+    .replace(/^[ \t]*#{1,6}[ \t]+/gm, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function getEmbeddingStatusNotice(
   status: KnowledgeEmbeddingStatus,
-): "success" | "warning" | "destructive" | "secondary" {
-  if (status === "INDEXED") return "success";
+): { label: string; className: string } | null {
+  if (status === "INDEXED") return null;
   if (status === "PENDING" || status === "IN_PROGRESS" || status === "PARTIAL") {
-    return "warning";
+    return {
+      label: "Đang lập chỉ mục tìm kiếm...",
+      className: "text-amber-700",
+    };
   }
-  if (
-    status === "FAILED" ||
-    status === "CONFIGURATION_BLOCKED" ||
-    status === "HARD_QUOTA_BLOCKED"
-  ) {
-    return "destructive";
-  }
-  return "secondary";
+  return {
+    label: "Lỗi lập chỉ mục tìm kiếm",
+    className: "text-destructive",
+  };
 }
 
 export function KnowledgeBasePanel({
@@ -99,6 +140,11 @@ export function KnowledgeBasePanel({
 
   return (
     <div className="space-y-3">
+      <div className="flex items-center gap-1.5 rounded-xl border border-border/70 bg-muted/20 px-3 py-2 text-xs font-medium text-foreground">
+        <Sparkles size={13} className="shrink-0 text-primary" aria-hidden="true" />
+        <span>AI hệ thống tự động cô đọng tri thức dự án</span>
+      </div>
+
       <div className="grid gap-2 sm:grid-cols-12">
         <div className="sm:col-span-5">
           <Select
@@ -106,13 +152,11 @@ export function KnowledgeBasePanel({
             onChange={(event) => setItemTypeFilter(event.target.value)}
             aria-label="Lọc loại Knowledge Item"
           >
-            <option value="">Tất cả loại KB</option>
-            <option value="MAIN_TURN">MAIN_TURN</option>
-            <option value="SUB_BRANCH_SELECTION">SUB_BRANCH_SELECTION</option>
-            <option value="CONDENSED_CONTEXT_NOTE">
-              CONDENSED_CONTEXT_NOTE
-            </option>
-            <option value="PROMOTED_QUOTE">PROMOTED_QUOTE</option>
+            <option value="">Tất cả tri thức</option>
+            <option value="MAIN_TURN">Hội thoại chính</option>
+            <option value="CONDENSED_CONTEXT_NOTE">Ghi chú cô đọng</option>
+            <option value="PROMOTED_QUOTE">Trích dẫn đã lưu</option>
+            <option value="SUB_BRANCH_SELECTION">Nhánh phụ đã gộp</option>
           </Select>
         </div>
         <div className="relative sm:col-span-7">
@@ -143,106 +187,56 @@ export function KnowledgeBasePanel({
       ) : items.length === 0 ? (
         <EmptyState
           icon={<BookMarked size={20} />}
-          title="Chưa có Knowledge Item"
-          description="Khi bạn trả lời chat hoặc dùng 'Lưu vào KB' từ một trích dẫn, tri thức sẽ xuất hiện tại đây."
+          title="Chưa có mục Knowledge Base"
+          description="AI hệ thống sẽ tự động cô đọng tri thức từ các lượt trao đổi trên Main Stage hoặc ghi chú bạn đã lưu vào KB."
         />
       ) : (
         <div className="space-y-2.5">
           {items.map((item) => {
             const isSelected = selectedItemId === item.id;
-            const snippet =
-              item.content.length > 140
-                ? `${item.content.slice(0, 140)}...`
-                : item.content;
+            const previewText = stripMarkdownPreview(item.content);
+            const embeddingNotice =
+              isSelected && detail
+                ? getEmbeddingStatusNotice(detail.embeddingSummary.embeddingStatus)
+                : null;
 
             return (
               <div
                 key={item.id}
                 className={cn(
-                  "space-y-2 rounded-xl border p-3 text-xs transition-colors",
+                  "space-y-2.5 rounded-xl border p-3.5 text-xs shadow-2xs transition-colors",
                   isSelected
-                    ? "border-primary bg-primary/5"
-                    : "border-border bg-surface hover:bg-muted/30",
+                    ? "border-primary/40 bg-primary/[0.03]"
+                    : "border-border bg-surface hover:bg-muted/20",
                 )}
               >
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setSelectedItemId(isSelected ? null : item.id)
-                    }
-                    className="min-w-0 flex-1 cursor-pointer text-left"
-                  >
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <Badge variant="outline" className="text-[10px]">
-                        {item.itemType}
-                      </Badge>
-                      <Badge
-                        variant={
-                          item.sourceLinkStatus === "AVAILABLE"
-                            ? "success"
-                            : "warning"
-                        }
-                      >
-                        {item.sourceLinkStatus}
-                      </Badge>
-                      <span className="font-mono text-[10px] text-muted-foreground">
-                        rev.{item.sourceRevision}
-                      </span>
-                    </div>
-                    <div className="mt-1 font-semibold text-foreground">
-                      {item.title?.trim() || `KB Item (${item.id.slice(0, 8)})`}
-                    </div>
-                    <p className="mt-1 whitespace-pre-wrap text-muted-foreground">
-                      {snippet}
-                    </p>
-                  </button>
-                </div>
-
-                {item.sourceTombstoneLabel ? (
-                  <p className="text-[11px] text-amber-700">
-                    Nguồn gốc: {item.sourceTombstoneLabel}
-                  </p>
-                ) : null}
-
-                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2">
-                  <span className="text-[11px] text-muted-foreground">
-                    {new Date(item.updatedAt).toLocaleString("vi-VN")}
-                  </span>
-                  <div className="flex items-center gap-1">
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => openDualPane("KB_ITEM", item.id)}
-                    >
-                      <ExternalLink size={12} />
-                      Dual-Pane
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={() =>
-                        setSelectedItemId(isSelected ? null : item.id)
-                      }
-                    >
-                      {isSelected ? "Thu gọn" : "Chi tiết"}
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      aria-label={`Xóa ${item.title ?? item.id}`}
-                      onClick={() => setDeleteTarget(item)}
-                    >
-                      <Trash2 size={13} />
-                    </Button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setSelectedItemId(isSelected ? null : item.id)
+                  }
+                  className="w-full cursor-pointer space-y-1.5 text-left"
+                >
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <Badge variant="secondary">
+                      {getKnowledgeTypeLabel(item.itemType)}
+                    </Badge>
+                    {item.sourceLinkStatus !== "AVAILABLE" ? (
+                      <Badge variant="warning">Mất nguồn gốc</Badge>
+                    ) : null}
                   </div>
-                </div>
+                  <h4 className="text-sm font-semibold leading-snug text-foreground">
+                    {item.title?.trim() || "Ghi chú tri thức"}
+                  </h4>
+                  {!isSelected ? (
+                    <p className="line-clamp-3 text-[13px] leading-relaxed text-muted-foreground">
+                      {previewText}
+                    </p>
+                  ) : null}
+                </button>
 
                 {isSelected ? (
-                  <div className="space-y-2 rounded-lg border border-border bg-muted/30 p-2.5">
+                  <div className="space-y-2 rounded-lg border border-border/70 bg-muted/20 p-3">
                     {detailLoading ? (
                       <Skeleton className="h-20 w-full rounded-lg" />
                     ) : detailError ? (
@@ -252,43 +246,70 @@ export function KnowledgeBasePanel({
                       />
                     ) : detail ? (
                       <>
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="font-semibold text-foreground">
-                            Embedding Indexing
-                          </span>
-                          <Badge
-                            variant={getEmbeddingBadgeVariant(
-                              detail.embeddingSummary.embeddingStatus,
+                        <div className="max-h-60 overflow-y-auto text-[13px] leading-relaxed text-foreground">
+                          <MarkdownContent
+                            content={formatKbContent(detail.content)}
+                          />
+                        </div>
+                        {embeddingNotice ? (
+                          <p
+                            className={cn(
+                              "text-[11px] font-medium",
+                              embeddingNotice.className,
                             )}
                           >
-                            {detail.embeddingSummary.embeddingStatus}
-                          </Badge>
-                        </div>
-                        <div className="flex flex-wrap gap-3 text-[11px] text-muted-foreground">
-                          <span>
-                            Chunks: {detail.embeddingSummary.embeddedChunks}/
-                            {detail.embeddingSummary.totalChunks}
-                          </span>
-                          <span>
-                            Pending: {detail.embeddingSummary.pendingChunks}
-                          </span>
-                          <span>
-                            Failed/Blocked:{" "}
-                            {detail.embeddingSummary.failedOrBlockedChunks}
-                          </span>
-                        </div>
-                        {detail.embeddingSummary.lastErrorCode ? (
-                          <p className="font-mono text-[11px] text-red-700">
-                            Last error: {detail.embeddingSummary.lastErrorCode}
+                            {embeddingNotice.label}
                           </p>
                         ) : null}
-                        <div className="max-h-48 overflow-y-auto rounded border border-border bg-surface p-2 text-xs whitespace-pre-wrap text-foreground">
-                          {detail.content}
-                        </div>
                       </>
                     ) : null}
                   </div>
                 ) : null}
+
+                {item.sourceTombstoneLabel ? (
+                  <p className="text-[11px] text-amber-700">
+                    Nguồn gốc: {item.sourceTombstoneLabel}
+                  </p>
+                ) : null}
+
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/70 pt-2">
+                  <span className="text-[11px] text-muted-foreground">
+                    {new Date(item.updatedAt).toLocaleString("vi-VN")}
+                  </span>
+                  <div className="flex items-center gap-1">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() =>
+                        setSelectedItemId(isSelected ? null : item.id)
+                      }
+                      className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground"
+                    >
+                      {isSelected ? "Thu gọn" : "Xem thêm"}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => openDualPane("KB_ITEM", item.id)}
+                      className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground"
+                    >
+                      <ExternalLink size={12} />
+                      Xem nguồn
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      aria-label={`Xóa ${item.title ?? item.id}`}
+                      onClick={() => setDeleteTarget(item)}
+                      className="h-7 w-7 text-muted-foreground hover:text-destructive"
+                    >
+                      <Trash2 size={13} />
+                    </Button>
+                  </div>
+                </div>
               </div>
             );
           })}
