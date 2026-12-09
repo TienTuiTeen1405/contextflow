@@ -1,4 +1,3 @@
-
 package com.contextflow.knowledge.worker;
 
 import java.time.Clock;
@@ -25,9 +24,7 @@ public class TokenBucketTpmLimiter {
         this.lastRefillAt = clock.instant();
     }
 
-    /**
-     * Maintains compatibility with the existing embedding worker.
-     */
+    /** Maintains compatibility with the existing embedding worker. */
     public synchronized void updateLimit(int tokensPerMinute) {
         if (tokensPerMinute <= 0 || tokensPerMinute == this.capacityTokens) {
             return;

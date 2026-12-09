@@ -153,6 +153,7 @@ class AdminPlatformSettingsIntegrationTest {
         assertThat(chatPrecheckRepository.findExplicitRefCapRatio(0.30d)).isEqualTo(0.45d);
         assertThat(settingsRepository.findEmbeddingWorkerTpmLimit()).contains(20_000);
     }
+
     @Test
     void rejectsUnsupportedKeysAndInvalidValues() throws Exception {
         performAs(

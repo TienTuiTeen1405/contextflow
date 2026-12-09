@@ -119,8 +119,7 @@ public class AdminPlatformSettingsServiceImpl implements AdminPlatformSettingsSe
             }
             case AdminPlatformSettingsRepository.KEY_EXPLICIT_REF_CAP_RATIO -> {
                 BigDecimal val = rawValue.decimalValue();
-                if (val.compareTo(BigDecimal.ZERO) <= 0
-                        || val.compareTo(BigDecimal.ONE) > 0) {
+                if (val.compareTo(BigDecimal.ZERO) <= 0 || val.compareTo(BigDecimal.ONE) > 0) {
                     throw ApiProblem.invalid(
                             "explicit_ref_cap_ratio must be strictly greater than 0 and at most 1.0.");
                 }
