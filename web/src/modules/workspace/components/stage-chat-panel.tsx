@@ -1014,7 +1014,11 @@ export function StageChatPanel({
               }}
               onKeyDown={handleKeyDown}
               rows={2}
-              aria-label="Nội dung tin nhắn cho Main Stage"
+              aria-label={
+                branch
+                  ? "Nội dung tin nhắn cho nhánh phụ"
+                  : "Nội dung tin nhắn cho Main Stage"
+              }
               placeholder={
                 isStageActive
                   ? "Nhắn tin cho ContextFlow AI..."
