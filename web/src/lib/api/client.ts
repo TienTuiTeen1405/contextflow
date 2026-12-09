@@ -116,20 +116,14 @@ export interface ApiRequestOptions extends RequestInit {
 }
 
 // Pass credentials per request. Never persist tokens or provider keys in this module.
-export async function apiRequest<T>(
+export async function apiResponse(
   path: `/api/v1/${string}`,
   options: ApiRequestOptions = {},
-): Promise<T> {
-  const {
-    accessToken,
-    query,
-    idempotencyKey,
-    json,
-    onAuthMode,
-    ...init
-  } = options;
+): Promise<Response> {
+  const { accessToken, query, idempotencyKey, json, onAuthMode, ...init } =
+    options;
   const headers = new Headers(init.headers);
-  headers.set("Accept", "application/json");
+  if (!headers.has("Accept")) headers.set("Accept", "application/json");
   if (json !== undefined || init.body) {
     headers.set("Content-Type", "application/json");
   }
@@ -171,6 +165,14 @@ export async function apiRequest<T>(
       },
     );
   }
+  return response;
+}
+
+export async function apiRequest<T>(
+  path: `/api/v1/${string}`,
+  options?: ApiRequestOptions,
+): Promise<T> {
+  const response = await apiResponse(path, options);
   if (response.status === 204) return undefined as T;
   return response.json() as Promise<T>;
 }

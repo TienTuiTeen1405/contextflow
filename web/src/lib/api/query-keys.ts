@@ -11,6 +11,21 @@ export const queryKeys = {
     ["user", userId, "projects", filter ?? {}] as const,
   project: (userId: string, projectId: string) =>
     ["user", userId, "project", projectId] as const,
+  projectDeletionPreview: (userId: string, projectId: string) =>
+    ["user", userId, "project", projectId, "deletion-preview"] as const,
+  deletionSession: (userId: string, projectId: string, sessionId: string) =>
+    [
+      "user",
+      userId,
+      "project",
+      projectId,
+      "deletion-session",
+      sessionId,
+    ] as const,
+  exportJob: (userId: string, projectId: string | undefined, jobId: string) =>
+    projectId
+      ? (["user", userId, "project", projectId, "export-job", jobId] as const)
+      : (["user", userId, "export-job", jobId] as const),
   projectIntelligence: (userId: string, projectId: string) =>
     ["user", userId, "project", projectId, "intelligence"] as const,
   conversations: (

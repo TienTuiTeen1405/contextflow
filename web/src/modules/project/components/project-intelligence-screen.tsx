@@ -1,6 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { ExportButton } from "@/modules/export";
+import { ProjectDeletionDialog } from "./project-deletion-dialog";
 import { useState, type FormEvent } from "react";
 import {
   ArrowLeft,
@@ -517,6 +520,8 @@ export function ProjectIntelligenceScreen({
   const updateSkill = useUpdateProjectSkill(userId, projectId);
   const deleteSkill = useDeleteProjectSkill(userId, projectId);
 
+  const router = useRouter();
+  const [deleteProjectOpen, setDeleteProjectOpen] = useState(false);
   const [ruleDialogOpen, setRuleDialogOpen] = useState(false);
   const [editingRule, setEditingRule] = useState<ProjectRuleView | null>(null);
   const [deletingRule, setDeletingRule] = useState<ProjectRuleView | null>(
@@ -566,6 +571,32 @@ export function ProjectIntelligenceScreen({
         </div>
       </div>
 
+      {project && project.status !== "DELETING" && (
+        <div className="flex flex-wrap items-center gap-2">
+          <ExportButton
+            userId={userId}
+            targets={[
+              { exportScope: "PROJECT_ARCHIVE", projectId },
+              { exportScope: "PROJECT_CONFIGURATION", projectId },
+            ]}
+          />
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setDeleteProjectOpen(true)}
+          >
+            Xóa project
+          </Button>
+        </div>
+      )}
+      {deleteProjectOpen && (
+        <ProjectDeletionDialog
+          userId={userId}
+          projectId={projectId}
+          onClose={() => setDeleteProjectOpen(false)}
+          onDeleted={() => router.replace(ROUTES.projects)}
+        />
+      )}
       <ProjectIntelligenceForm
         key={`${intelligence.projectIntelligenceEnabled}-${intelligence.projectInformation ?? ""}`}
         userId={userId}

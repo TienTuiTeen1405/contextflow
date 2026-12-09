@@ -3,6 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ExportButton } from "@/modules/export";
+import { useCurrentUser } from "../hooks/use-current-user";
 import { ROUTES, type AccountSettingsTab } from "@/lib/routes";
 import { CredentialPanel } from "./credential-panel";
 import { ProfileIntelligencePanel } from "./profile-intelligence-panel";
@@ -16,6 +18,7 @@ export function AccountSettingsScreen({
   initialTab,
 }: AccountSettingsScreenProps) {
   const router = useRouter();
+  const { data: user } = useCurrentUser();
   const [tab, setTab] = useState<AccountSettingsTab>(initialTab);
 
   const handleTabChange = (next: string) => {
@@ -42,6 +45,14 @@ export function AccountSettingsScreen({
         </TabsList>
 
         <TabsContent value="profile">
+          {user && (
+            <div className="mb-3 flex justify-end">
+              <ExportButton
+                userId={user.id}
+                targets={[{ exportScope: "PERSONAL_INTELLIGENCE" }]}
+              />
+            </div>
+          )}
           <ProfileIntelligencePanel />
         </TabsContent>
 

@@ -1,5 +1,11 @@
 "use client";
 
+import { ExportButton } from "@/modules/export";
+import { useDeletionSessions } from "../hooks/use-deletion-sessions";
+import {
+  DeletionSessionDialog,
+  type DeletionTarget,
+} from "./deletion-session-dialog";
 import { ChaptersDialog } from "./chapters-dialog";
 import type { SubBranchOutline } from "../api/branch.api";
 import { useEffect, useState, type FormEvent } from "react";
@@ -181,6 +187,8 @@ export function ProjectWorkspaceScreen({
   const [selectedConversationId, setSelectedConversationId] = useState<
     string | null
   >(null);
+  const [deletionTarget, setDeletionTarget] = useState<DeletionTarget>();
+  const deletionSessions = useDeletionSessions(userId, projectId);
   const [chaptersOpen, setChaptersOpen] = useState(false);
   const [branchStatuses, setBranchStatuses] = useState<
     Record<string, SubBranchOutline["status"]>
@@ -204,7 +212,14 @@ export function ProjectWorkspaceScreen({
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || commandPaletteOpen || dialogOpen) return;
+      if (
+        event.key !== "Escape" ||
+        commandPaletteOpen ||
+        dialogOpen ||
+        deletionTarget ||
+        chaptersOpen
+      )
+        return;
       if (mobileLeftOpen) {
         setMobileLeftOpen(false);
       } else if (
@@ -220,6 +235,8 @@ export function ProjectWorkspaceScreen({
   }, [
     commandPaletteOpen,
     dialogOpen,
+    deletionTarget,
+    chaptersOpen,
     mobileLeftOpen,
     rightPanelOpen,
     setRightPanelOpen,
@@ -341,6 +358,19 @@ export function ProjectWorkspaceScreen({
     setMobileLeftOpen(false);
   };
 
+  const openDeletion = (target: DeletionTarget) => {
+    const existing = deletionSessions.sessions.find(
+      (ref) =>
+        ref.conversationId === target.conversationId &&
+        ref.stageId === target.stageId,
+    );
+    setMobileLeftOpen(false);
+    setDeletionTarget({
+      ...target,
+      sessionId: target.sessionId ?? existing?.sessionId,
+    });
+  };
+
   const renderSidebar = (isMobile: boolean) => (
     <WorkspaceSidebar
       projectId={projectId}
@@ -358,7 +388,8 @@ export function ProjectWorkspaceScreen({
       onManageChapters={
         activeStage &&
         ["ACTIVE", "LOCKED_READONLY"].includes(activeStage.status) &&
-        activeConversation?.status === "ACTIVE"
+        activeConversation?.status === "ACTIVE" &&
+        project?.status === "ACTIVE"
           ? () => {
               setMobileLeftOpen(false);
               setChaptersOpen(true);
@@ -367,6 +398,48 @@ export function ProjectWorkspaceScreen({
       }
       onNewConversation={openNewConversationDialog}
       onEditConversation={openEditConversationDialog}
+      onDeleteConversation={
+        project?.status !== "DELETING"
+          ? (conversation) =>
+              openDeletion({
+                conversationId: conversation.id,
+                title: conversation.title,
+              })
+          : undefined
+      }
+      onDeleteStage={
+        activeConversation && project?.status !== "DELETING"
+          ? (stage) =>
+              openDeletion({
+                conversationId: activeConversation.id,
+                stageId: stage.id,
+                title: stage.title,
+              })
+          : undefined
+      }
+      deletionSessions={
+        deletionSessions.sessions.length > 0 && (
+          <section
+            aria-label="Phiên xóa đang theo dõi"
+            className="space-y-1 rounded-lg border border-border p-2"
+          >
+            <h2 className="text-sm font-medium">Phiên xóa đang theo dõi</h2>
+            {deletionSessions.sessions.map((ref) => (
+              <Button
+                key={ref.sessionId}
+                size="sm"
+                variant="outline"
+                className="w-full"
+                onClick={() => openDeletion(ref)}
+              >
+                {ref.stageId
+                  ? "Tiếp tục xóa Main Stage"
+                  : "Tiếp tục xóa hội thoại"}
+              </Button>
+            ))}
+          </section>
+        )
+      }
       onCloseMobile={isMobile ? () => setMobileLeftOpen(false) : undefined}
     />
   );
@@ -506,6 +579,26 @@ export function ProjectWorkspaceScreen({
           </div>
 
           <div className="flex shrink-0 items-center gap-1.5">
+            {project && project.status !== "DELETING" && (
+              <ExportButton
+                key={`${projectId}:${activeConversation?.id ?? ""}`}
+                userId={userId}
+                compact
+                targets={[
+                  { exportScope: "PROJECT_ARCHIVE", projectId },
+                  { exportScope: "PROJECT_CONFIGURATION", projectId },
+                  ...(activeConversation
+                    ? [
+                        {
+                          exportScope: "CONVERSATION" as const,
+                          projectId,
+                          conversationId: activeConversation.id,
+                        },
+                      ]
+                    : []),
+                ]}
+              />
+            )}
             <Button
               type="button"
               variant="outline"
@@ -543,7 +636,11 @@ export function ProjectWorkspaceScreen({
               conversationId={activeConversation.id}
               stageId={activeStage.id}
               stageStatus={activeStage.status}
-              conversationStatus={activeConversation.status}
+              conversationStatus={
+                project?.status === "ACTIVE"
+                  ? activeConversation.status
+                  : "LOCKED_READONLY"
+              }
               branch={activeBranch}
               onSelectBranch={handleSelectBranch}
               onSelectStage={handleSelectStage}
@@ -619,6 +716,19 @@ export function ProjectWorkspaceScreen({
           conversationId={activeConversation.id}
           stageId={activeStage.id}
           onClose={() => setChaptersOpen(false)}
+        />
+      )}
+      {deletionTarget && (
+        <DeletionSessionDialog
+          userId={userId}
+          projectId={projectId}
+          target={deletionTarget}
+          onClose={() => setDeletionTarget(undefined)}
+          onStarted={deletionSessions.remember}
+          onFinished={(sessionId) => {
+            deletionSessions.forget(sessionId);
+            setDeletionTarget(undefined);
+          }}
         />
       )}
       <ConversationFormDialog
