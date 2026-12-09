@@ -45,6 +45,7 @@ export interface WorkspaceSidebarProps {
   activeBranch?: SubBranchOutline;
   onManageChapters?: () => void;
   onSelectBranch: (branch: SubBranchOutline) => void;
+  onCreateBranch?: (stage: StageView) => void;
   onSelectStage: (stageId: string) => void;
   onNewConversation: () => void;
   deletionSessions?: ReactNode;
@@ -66,6 +67,7 @@ export function WorkspaceSidebar({
   onSelectConversation,
   activeBranch,
   onSelectBranch,
+  onCreateBranch,
   onManageChapters,
   onSelectStage,
   onNewConversation,
@@ -297,6 +299,9 @@ export function WorkspaceSidebar({
                             );
                             const stageBranches =
                               branchesByStage.get(stage.id) ?? [];
+                            const canCreateBranch = Boolean(
+                              onCreateBranch && stage.status === "ACTIVE",
+                            );
 
                             return (
                               <div key={stage.id} className="space-y-1">
@@ -344,7 +349,7 @@ export function WorkspaceSidebar({
                                     )}
                                 </div>
 
-                                {stageBranches.length > 0 ? (
+                                {stageBranches.length > 0 || canCreateBranch ? (
                                   <ul
                                     aria-label={`Nhánh phụ của ${stage.title}`}
                                     className="ml-3.5 space-y-1 border-l-2 border-primary/25 pt-0.5 pl-3"
@@ -380,6 +385,27 @@ export function WorkspaceSidebar({
                                         </li>
                                       );
                                     })}
+                                    {canCreateBranch ? (
+                                      <li className="relative before:pointer-events-none before:absolute before:top-1/2 before:-left-3 before:h-px before:w-2.5 before:-translate-y-1/2 before:bg-primary/35">
+                                        <button
+                                          type="button"
+                                          aria-label={`Tạo nhánh phụ cho ${stage.title}`}
+                                          onClick={() =>
+                                            onCreateBranch?.(stage)
+                                          }
+                                          className="flex w-full cursor-pointer items-center gap-1.5 rounded-lg border border-dashed border-border/80 px-2 py-1 text-left text-xs text-muted-foreground transition-colors hover:border-primary/40 hover:bg-primary/5 hover:text-primary"
+                                        >
+                                          <Plus
+                                            size={12}
+                                            className="shrink-0"
+                                            aria-hidden="true"
+                                          />
+                                          <span className="truncate">
+                                            Thêm nhánh phụ
+                                          </span>
+                                        </button>
+                                      </li>
+                                    ) : null}
                                   </ul>
                                 ) : null}
                               </div>

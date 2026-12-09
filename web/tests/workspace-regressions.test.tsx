@@ -72,18 +72,24 @@ function openWorkspace({
   projectStatus = "ACTIVE",
   conversationStatus = "ACTIVE",
   stageStatus = "ACTIVE",
+  stageTurns = [],
+  onCreateBranchRequest,
 }: {
   projectStatus?: string;
   conversationStatus?: string;
   stageStatus?: string;
+  stageTurns?: Schemas["Turn"][];
+  onCreateBranchRequest?: (body: unknown) => void;
 } = {}) {
+  let createdBranches: (typeof branch)[] = [];
+  Element.prototype.scrollIntoView = vi.fn();
   vi.stubGlobal(
     "matchMedia",
     vi.fn(() => ({ matches: true })),
   );
   vi.stubGlobal(
     "fetch",
-    vi.fn<typeof globalThis.fetch>().mockImplementation(async (input) => {
+    vi.fn<typeof globalThis.fetch>().mockImplementation(async (input, init) => {
       const { pathname } = new URL(String(input));
       if (pathname === "/api/v1/me") return Response.json(profile);
       if (pathname.endsWith("/credential"))
@@ -98,8 +104,26 @@ function openWorkspace({
         return Response.json({
           stages: [{ ...stage, status: stageStatus }],
           chapters: [],
-          subBranches: [branch],
+          subBranches: [branch, ...createdBranches],
         });
+      }
+      if (
+        init?.method === "POST" &&
+        pathname.endsWith(`/stages/${stage.id}/sub-branches`)
+      ) {
+        const body = JSON.parse(String(init.body ?? "{}")) as {
+          anchorTurnId: string;
+          title: string;
+        };
+        onCreateBranchRequest?.(body);
+        const created = {
+          id: "created-branch",
+          mainStageId: stage.id,
+          anchorTurnId: body.anchorTurnId,
+          title: body.title,
+        };
+        createdBranches = [created];
+        return Response.json(created, { status: 201 });
       }
       if (pathname.includes("/sub-branches/") && pathname.endsWith("/turns")) {
         return Response.json({
@@ -109,7 +133,8 @@ function openWorkspace({
           hasMore: false,
         });
       }
-      if (pathname.endsWith("/turns")) return Response.json({ items: [] });
+      if (pathname.endsWith("/turns"))
+        return Response.json({ items: stageTurns });
       if (pathname.endsWith("/context-box"))
         return Response.json({ items: [] });
       return Response.json({}, { status: 404 });
@@ -361,4 +386,87 @@ test("nests sub-branches directly under their parent main stage in outline", asy
   await waitFor(() =>
     expect(stage2BranchBtn.getAttribute("aria-pressed")).toBe("true"),
   );
+});
+
+test("creates a sub-branch from the Outline sidebar only on ACTIVE stages", async () => {
+  const { unmount } = openWorkspace({ stageStatus: "LOCKED_READONLY" });
+  const lockedOutline = within(
+    await screen.findByRole("region", { name: "Conversation Outline" }),
+  );
+  await lockedOutline.findByText("LOCKED_READONLY", { exact: true });
+  expect(
+    lockedOutline.queryByRole("button", { name: "Tạo nhánh phụ cho Main 1" }),
+  ).toBeNull();
+  unmount();
+
+  const olderTurn: Schemas["Turn"] = {
+    ...turn,
+    id: "turn-1",
+    sequenceNo: 1,
+    userContentBlocks: [{ type: "TEXT", text: "Câu hỏi đầu" }],
+  };
+  const latestTurn: Schemas["Turn"] = {
+    ...turn,
+    id: "turn-2",
+    sequenceNo: 2,
+    userContentBlocks: [{ type: "TEXT", text: "Câu hỏi mới nhất" }],
+  };
+  const onCreateBranchRequest = vi.fn();
+  openWorkspace({
+    stageStatus: "ACTIVE",
+    stageTurns: [olderTurn, latestTurn],
+    onCreateBranchRequest,
+  });
+
+  const outline = within(
+    await screen.findByRole("region", { name: "Conversation Outline" }),
+  );
+  const addBranchBtn = await outline.findByRole("button", {
+    name: "Tạo nhánh phụ cho Main 1",
+  });
+  fireEvent.click(addBranchBtn);
+
+  const dialog = within(await screen.findByRole("dialog"));
+  const anchorSelect = (await dialog.findByLabelText(
+    "Neo từ lượt Main",
+  )) as HTMLSelectElement;
+  expect(anchorSelect.value).toBe(latestTurn.id);
+
+  fireEvent.change(dialog.getByLabelText("Tên nhánh phụ"), {
+    target: { value: "Nhánh từ Outline" },
+  });
+  fireEvent.click(dialog.getByRole("button", { name: "Tạo nhánh phụ" }));
+
+  await waitFor(() =>
+    expect(onCreateBranchRequest).toHaveBeenCalledWith({
+      anchorTurnId: latestTurn.id,
+      title: "Nhánh từ Outline",
+    }),
+  );
+  const createdBranchBtn = await outline.findByRole("button", {
+    name: "Nhánh từ Outline",
+  });
+  await waitFor(() =>
+    expect(createdBranchBtn.getAttribute("aria-pressed")).toBe("true"),
+  );
+});
+
+test("blocks Outline sub-branch creation when the Main Stage has no turns", async () => {
+  openWorkspace({ stageStatus: "ACTIVE", stageTurns: [] });
+  const outline = within(
+    await screen.findByRole("region", { name: "Conversation Outline" }),
+  );
+  fireEvent.click(
+    await outline.findByRole("button", { name: "Tạo nhánh phụ cho Main 1" }),
+  );
+
+  const dialog = within(await screen.findByRole("dialog"));
+  await dialog.findByText("Chưa có lượt hội thoại để neo nhánh phụ");
+  fireEvent.change(dialog.getByLabelText("Tên nhánh phụ"), {
+    target: { value: "Nhánh rỗng" },
+  });
+  expect(
+    (dialog.getByRole("button", { name: "Tạo nhánh phụ" }) as HTMLButtonElement)
+      .disabled,
+  ).toBe(true);
 });

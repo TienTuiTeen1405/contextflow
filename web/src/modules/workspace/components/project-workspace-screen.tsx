@@ -7,6 +7,7 @@ import {
   type DeletionTarget,
 } from "./deletion-session-dialog";
 import { ChaptersDialog } from "./chapters-dialog";
+import { BranchActionDialog } from "./branch-action-dialog";
 import type { SubBranchOutline } from "../api/branch.api";
 import { useEffect, useState, type FormEvent } from "react";
 import {
@@ -46,6 +47,7 @@ import { useWorkspaceUi } from "@/store/workspace-ui.store";
 import type {
   ConversationView,
   ProjectWritableStatus,
+  StageView,
 } from "../api/conversation.api";
 import type { QuoteInput } from "../api/chat.api";
 import {
@@ -196,6 +198,9 @@ export function ProjectWorkspaceScreen({
   const [editingConversation, setEditingConversation] =
     useState<ConversationView | null>(null);
   const [mobileLeftOpen, setMobileLeftOpen] = useState(false);
+  const [createBranchStage, setCreateBranchStage] = useState<StageView | null>(
+    null,
+  );
   const [pendingQuotesByScope, setPendingQuotesByScope] = useState<
     Record<string, QuoteInput[]>
   >({});
@@ -265,6 +270,12 @@ export function ProjectWorkspaceScreen({
     activeStage?.id,
     { limit: 50 },
   );
+  const createBranchTurnsQuery = useStageTurns(
+    user?.id,
+    projectId,
+    createBranchStage?.id,
+    { limit: 50 },
+  );
   const stageTurnOptions = (stageTurnsPage?.items ?? []).map((turn) => ({
     id: turn.id,
     sequenceNo: turn.sequenceNo,
@@ -320,6 +331,7 @@ export function ProjectWorkspaceScreen({
 
   const handleSelectConversation = (conv: ConversationView) => {
     setChaptersOpen(false);
+    setCreateBranchStage(null);
     setSelectedBranchId(undefined);
     setSelectedConversationId(conv.id);
     setSelectedStageId(conv.mainStageId);
@@ -373,6 +385,14 @@ export function ProjectWorkspaceScreen({
       onSelectStage={handleSelectStage}
       activeBranch={activeBranch}
       onSelectBranch={handleSelectBranch}
+      onCreateBranch={
+        activeConversation?.status === "ACTIVE" && project?.status === "ACTIVE"
+          ? (stage) => {
+              setMobileLeftOpen(false);
+              setCreateBranchStage(stage);
+            }
+          : undefined
+      }
       onManageChapters={
         canManageChapters
           ? () => {
@@ -702,6 +722,21 @@ export function ProjectWorkspaceScreen({
           conversationId={activeConversation.id}
           stageId={activeStage.id}
           onClose={() => setChaptersOpen(false)}
+        />
+      )}
+      {createBranchStage && activeConversation && (
+        <BranchActionDialog
+          key={`create-branch-${createBranchStage.id}`}
+          action={{ kind: "create" }}
+          userId={userId}
+          projectId={projectId}
+          conversationId={activeConversation.id}
+          stageId={createBranchStage.id}
+          turns={createBranchTurnsQuery.data?.items ?? []}
+          turnsLoading={createBranchTurnsQuery.isLoading}
+          onClose={() => setCreateBranchStage(null)}
+          onSelectBranch={handleSelectBranch}
+          onSelectStage={handleSelectStage}
         />
       )}
       {deletionTarget && (
