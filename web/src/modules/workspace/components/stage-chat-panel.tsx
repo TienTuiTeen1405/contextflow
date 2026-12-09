@@ -1,5 +1,6 @@
 "use client";
 
+import { useQueryClient } from "@tanstack/react-query";
 import {
   useEffect,
   useRef,
@@ -21,27 +22,16 @@ import {
   Square,
   X,
 } from "lucide-react";
-import { AlertBanner, Skeleton, useToast } from "@/components/feedback";
-import { Badge, Button, Select, Switch } from "@/components/ui";
+import { AlertBanner, Skeleton } from "@/components/feedback";
+import { Badge, Button } from "@/components/ui";
 import { MarkdownContent } from "@/components/ui/markdown-content";
-import { createIdempotencyKey, getApiErrorMessage } from "@/lib/api/client";
+import { getApiErrorMessage } from "@/lib/api/client";
 import { PrivacyDisclosureModal } from "@/modules/account";
 import {
-  buildFallbackSotDraftFromTurn,
-  findMatchingActiveSot,
   parseSotSuggestionFromReply,
   PromoteQuoteDialog,
-  SotFormDialog,
-  useCreateSotDecision,
-  useKnowledgeItems,
-  useRevokeSotDecision,
-  useSotDecisions,
-  useSupersedeSotDecision,
   type PromoteQuoteTarget,
-  type SotDraftInput,
-  type SotSuggestionDraft,
 } from "@/modules/knowledge";
-import type { SotDecisionView } from "@/modules/knowledge/api/sot.api";
 import {
   useWorkspaceUi,
   type QuoteSourceKind,
@@ -90,103 +80,23 @@ function formatMainReferenceLabel(ref: MainReference): string {
   return `@Main Turn (${ref.targetTurnId.slice(0, 8)})`;
 }
 
-type ConfirmedSotRecord = {
-  decisionId: string;
-  title: string;
-  autoCommitted?: boolean;
-};
-
 function TurnItem({
   turn,
   onOpenDualPane,
   onPromoteQuote,
-  onOpenSotDraft,
-  onQuickCommitSot,
-  onRevokeSot,
-  onDismissSotSuggestion,
-  onOpenSotPanel,
-  activeSotDecisions = [],
-  confirmedSot,
-  committingTurnId = null,
-  revokingTurnId = null,
-  autoCommitSot = false,
-  onToggleAutoCommitSot,
-  sotDismissed = false,
-  canEditSot = false,
-  scopeHint,
   sourceKind = "MAIN_TURN",
   actions,
 }: {
   turn: Turn;
   sourceKind?: QuoteSourceKind;
-  scopeHint?: string;
   actions?: React.ReactNode;
   onOpenDualPane: (sourceKind: QuoteSourceKind, sourceId: string) => void;
   onPromoteQuote: (quote: PromoteQuoteTarget) => void;
-  onOpenSotDraft?: (turnId: string, draft: SotDraftInput) => void;
-  onQuickCommitSot?: (
-    turn: Turn,
-    suggestion: SotSuggestionDraft,
-    sourceKind: QuoteSourceKind,
-    supersedeDecisionId: string | null,
-  ) => void;
-  onRevokeSot?: (turnId: string, decisionId: string) => void;
-  onDismissSotSuggestion?: (turnId: string) => void;
-  onOpenSotPanel?: () => void;
-  activeSotDecisions?: SotDecisionView[];
-  confirmedSot?: ConfirmedSotRecord;
-  committingTurnId?: string | null;
-  revokingTurnId?: string | null;
-  autoCommitSot?: boolean;
-  onToggleAutoCommitSot?: (enabled: boolean) => void;
-  sotDismissed?: boolean;
-  canEditSot?: boolean;
 }) {
   const quoteMap = new Map<string, QuoteSaved>(
     turn.quotes.map((quote) => [quote.quoteRefId, quote]),
   );
   const parsedReply = parseSotSuggestionFromReply(turn.assistantText);
-  const suggestion = parsedReply.suggestion;
-  const evidenceKind =
-    sourceKind === "SUB_BRANCH_TURN" ? "SUB_BRANCH_TURN" : "MAIN_TURN";
-  const matchedSupersede =
-    suggestion && suggestion.action === "SUPERSEDE"
-      ? findMatchingActiveSot(activeSotDecisions, suggestion)
-      : null;
-  const [selectedSupersedeId, setSelectedSupersedeId] = useState<string>("");
-  const chosenSupersedeId =
-    selectedSupersedeId || matchedSupersede?.id || "";
-  const needsTargetSelection = Boolean(
-    !confirmedSot &&
-      suggestion &&
-      suggestion.action === "SUPERSEDE" &&
-      !matchedSupersede &&
-      activeSotDecisions.length > 0,
-  );
-  const isCommittingThis = committingTurnId === turn.id;
-  const isRevokingThis = revokingTurnId === turn.id;
-
-  const openSotWithTurn = () => {
-    if (!onOpenSotDraft) return;
-    const fallback = buildFallbackSotDraftFromTurn(turn, scopeHint);
-    onOpenSotDraft(turn.id, {
-      action: suggestion?.action ?? "CREATE",
-      title: suggestion?.title || fallback.title,
-      scopeDescription:
-        suggestion?.scopeDescription || fallback.scopeDescription,
-      decisionContent:
-        suggestion?.decisionContent || fallback.decisionContent,
-      rationale: suggestion?.rationale || fallback.rationale,
-      targetTitle: suggestion?.targetTitle ?? null,
-      evidences: [
-        {
-          evidenceKind,
-          evidenceSourceId: turn.id,
-          displayLabel: `Turn #${turn.sequenceNo}`,
-        },
-      ],
-    });
-  };
 
   return (
     <article className="space-y-5">
@@ -320,158 +230,6 @@ function TurnItem({
 
           <MarkdownContent content={parsedReply.cleanMarkdown} />
 
-          {suggestion && !sotDismissed ? (
-            <div className="space-y-2 rounded-xl border border-primary/25 bg-primary/[0.04] p-3 text-xs">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5 font-semibold text-foreground">
-                  <ShieldCheck
-                    size={15}
-                    className="shrink-0 text-primary"
-                    aria-hidden="true"
-                  />
-                  <span>Gợi ý chốt Source of Truth</span>
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <Badge
-                    variant={
-                      suggestion.action === "SUPERSEDE"
-                        ? "warning"
-                        : "secondary"
-                    }
-                  >
-                    {suggestion.action === "SUPERSEDE"
-                      ? "Thay thế SoT hiện hành"
-                      : "Quyết định mới"}
-                  </Badge>
-                  {onToggleAutoCommitSot ? (
-                    <label className="flex cursor-pointer items-center gap-1.5 text-[11px] text-muted-foreground">
-                      <Switch
-                        checked={autoCommitSot}
-                        onCheckedChange={onToggleAutoCommitSot}
-                      />
-                      <span>Tự động chốt</span>
-                    </label>
-                  ) : null}
-                </div>
-              </div>
-
-              <div className="space-y-1 text-foreground">
-                <div className="font-semibold">{suggestion.title}</div>
-                <div className="text-[11px] text-muted-foreground">
-                  Phạm vi: {suggestion.scopeDescription}
-                </div>
-                <p className="whitespace-pre-wrap leading-relaxed">
-                  {suggestion.decisionContent}
-                </p>
-                {suggestion.rationale ? (
-                  <p className="text-[11px] text-muted-foreground">
-                    Lý do: {suggestion.rationale}
-                  </p>
-                ) : null}
-              </div>
-
-              {needsTargetSelection ? (
-                <Select
-                  aria-label="Chọn SoT cần thay thế"
-                  value={selectedSupersedeId}
-                  onChange={(event) =>
-                    setSelectedSupersedeId(event.target.value)
-                  }
-                  className="h-8 text-xs"
-                >
-                  <option value="">-- Tạo mới (không thay thế) --</option>
-                  {activeSotDecisions.map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {item.title} — {item.scopeDescription}
-                    </option>
-                  ))}
-                </Select>
-              ) : null}
-
-              <div className="flex flex-wrap items-center gap-2 pt-1">
-                {confirmedSot ? (
-                  <>
-                    <Badge variant="success">
-                      {confirmedSot.autoCommitted
-                        ? `AI đã tự chốt SoT: ${confirmedSot.title}`
-                        : `Đã chốt vào SoT: ${confirmedSot.title}`}
-                    </Badge>
-                    {onOpenSotPanel ? (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={onOpenSotPanel}
-                      >
-                        Xem bảng SoT
-                      </Button>
-                    ) : null}
-                    {canEditSot && onRevokeSot ? (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        disabled={isRevokingThis}
-                        onClick={() =>
-                          onRevokeSot(turn.id, confirmedSot.decisionId)
-                        }
-                      >
-                        {isRevokingThis ? "Đang hoàn tác..." : "Hoàn tác"}
-                      </Button>
-                    ) : null}
-                  </>
-                ) : canEditSot ? (
-                  <>
-                    {onQuickCommitSot ? (
-                      <Button
-                        type="button"
-                        size="sm"
-                        disabled={isCommittingThis}
-                        onClick={() =>
-                          onQuickCommitSot(
-                            turn,
-                            suggestion,
-                            sourceKind,
-                            chosenSupersedeId || null,
-                          )
-                        }
-                      >
-                        <ShieldCheck size={13} aria-hidden="true" />
-                        {isCommittingThis
-                          ? "Đang chốt..."
-                          : chosenSupersedeId
-                            ? "Thay thế SoT ngay"
-                            : "Chốt ngay"}
-                      </Button>
-                    ) : null}
-                    {onOpenSotDraft ? (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        disabled={isCommittingThis}
-                        onClick={openSotWithTurn}
-                      >
-                        Sửa
-                      </Button>
-                    ) : null}
-                    {onDismissSotSuggestion ? (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        disabled={isCommittingThis}
-                        onClick={() => onDismissSotSuggestion(turn.id)}
-                      >
-                        Bỏ qua
-                      </Button>
-                    ) : null}
-                  </>
-                ) : null}
-              </div>
-            </div>
-          ) : null}
-
           <div className="flex flex-wrap items-center gap-1 pt-0.5">
             <Button
               type="button"
@@ -497,18 +255,6 @@ function TurnItem({
                 </>
               )}
             </Button>
-            {canEditSot && onOpenSotDraft ? (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={openSotWithTurn}
-                className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground"
-              >
-                <ShieldCheck size={12} aria-hidden="true" />
-                Chốt làm SoT
-              </Button>
-            ) : null}
             {actions}
           </div>
         </div>
@@ -532,7 +278,7 @@ export function StageChatPanel({
   onRemovePendingQuote,
   onClearPendingQuotes,
 }: StageChatPanelProps) {
-  const { toast } = useToast();
+  const queryClient = useQueryClient();
   const [branchAction, setBranchAction] = useState<BranchAction>();
   const [draftText, setDraftText] = useState("");
   const [mainPickerOpen, setMainPickerOpen] = useState(false);
@@ -542,46 +288,14 @@ export function StageChatPanel({
   const [promoteTarget, setPromoteTarget] = useState<PromoteQuoteTarget | null>(
     null,
   );
-  const [sotDraftState, setSotDraftState] = useState<{
-    turnId: string;
-    draft: SotDraftInput;
-  } | null>(null);
-  const [confirmedSotTurns, setConfirmedSotTurns] = useState<
-    Record<string, ConfirmedSotRecord>
-  >({});
-  const [dismissedSotTurns, setDismissedSotTurns] = useState<
-    Record<string, boolean>
-  >({});
-  const [committingTurnId, setCommittingTurnId] = useState<string | null>(null);
-  const [revokingTurnId, setRevokingTurnId] = useState<string | null>(null);
 
   const openDualPane = useWorkspaceUi((state) => state.openDualPane);
-  const setRightPanelOpen = useWorkspaceUi((state) => state.setRightPanelOpen);
-  const setRightPanelTab = useWorkspaceUi((state) => state.setRightPanelTab);
   const toggleRightPanelTab = useWorkspaceUi(
     (state) => state.toggleRightPanelTab,
   );
   const setCommandPaletteOpen = useWorkspaceUi(
     (state) => state.setCommandPaletteOpen,
   );
-  const autoCommitSot = useWorkspaceUi((state) => state.autoCommitSot);
-  const setAutoCommitSot = useWorkspaceUi((state) => state.setAutoCommitSot);
-  const hydrateAutoCommitSot = useWorkspaceUi(
-    (state) => state.hydrateAutoCommitSot,
-  );
-
-  useEffect(() => {
-    hydrateAutoCommitSot();
-  }, [hydrateAutoCommitSot]);
-
-  const { data: activeSotList } = useSotDecisions(userId, projectId, false);
-  const { data: kbList } = useKnowledgeItems(userId, projectId);
-  const createSotMutation = useCreateSotDecision(userId, projectId);
-  const supersedeSotMutation = useSupersedeSotDecision(userId, projectId);
-  const revokeSotMutation = useRevokeSotDecision(userId, projectId);
-
-  const sotIdempotencyByTurnRef = useRef<Record<string, string>>({});
-  const autoCommittedTurnIdsRef = useRef<Set<string>>(new Set());
 
   const feedEndRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -668,199 +382,34 @@ export function StageChatPanel({
     streamState.status !== "idle" &&
     Boolean(streamState.pendingUserText) &&
     !(streamState.status === "completed" && completedTurnAlreadyInHistory);
-  const canEditSot =
-    projectStatus === "ACTIVE" && conversationStatus === "ACTIVE";
-  const sotScopeHint = branch ? `Nhánh phụ: ${branch.title}` : "Toàn dự án";
-  const activeSotDecisions = (activeSotList?.items ?? []).filter(
-    (d) => d.status === "ACTIVE",
-  );
-  const persistedSotByTurnId = new Map<string, ConfirmedSotRecord>();
-  for (const decision of activeSotDecisions) {
-    for (const ev of decision.evidences) {
-      if (
-        (ev.evidenceKind === "MAIN_TURN" ||
-          ev.evidenceKind === "SUB_BRANCH_TURN") &&
-        !persistedSotByTurnId.has(ev.evidenceSourceId)
-      ) {
-        persistedSotByTurnId.set(ev.evidenceSourceId, {
-          decisionId: decision.id,
-          title: decision.title,
-        });
-      }
-    }
-  }
-
-  const commitSuggestionDirect = (
-    turn: Turn,
-    suggestion: SotSuggestionDraft,
-    targetSourceKind: QuoteSourceKind,
-    supersedeDecisionId: string | null,
-    autoCommitted: boolean,
-  ) => {
-    const idempotencyKey =
-      sotIdempotencyByTurnRef.current[turn.id] ?? createIdempotencyKey();
-    sotIdempotencyByTurnRef.current[turn.id] = idempotencyKey;
-    const evidenceKind: "MAIN_TURN" | "SUB_BRANCH_TURN" =
-      targetSourceKind === "SUB_BRANCH_TURN" ? "SUB_BRANCH_TURN" : "MAIN_TURN";
-    const input = {
-      userConfirmed: true,
-      title: suggestion.title.trim(),
-      scopeDescription: suggestion.scopeDescription.trim() || "Toàn dự án",
-      decisionContent: suggestion.decisionContent.trim(),
-      rationale:
-        suggestion.rationale.trim() ||
-        "Xác nhận từ đề xuất của AI trong hội thoại.",
-      evidences: [
-        {
-          evidenceKind,
-          evidenceSourceId: turn.id,
-          displayLabel: `Turn #${turn.sequenceNo}`,
-        },
-      ],
-    };
-
-    setCommittingTurnId(turn.id);
-    if (supersedeDecisionId) {
-      supersedeSotMutation.mutate(
-        { decisionId: supersedeDecisionId, input, idempotencyKey },
-        {
-          onSuccess: (created) => {
-            setCommittingTurnId((prev) => (prev === turn.id ? null : prev));
-            setConfirmedSotTurns((prev) => ({
-              ...prev,
-              [turn.id]: {
-                decisionId: created.id,
-                title: created.title,
-                autoCommitted,
-              },
-            }));
-            toast({
-              title: autoCommitted
-                ? "AI đã tự động thay thế SoT"
-                : "Đã thay thế quyết định SoT",
-              variant: "success",
-            });
-          },
-          onError: (err) => {
-            setCommittingTurnId((prev) => (prev === turn.id ? null : prev));
-            toast({
-              title: "Không thể Supersede SoT",
-              description: getApiErrorMessage(err),
-              variant: "destructive",
-            });
-          },
-        },
-      );
-    } else {
-      createSotMutation.mutate(
-        { input, idempotencyKey },
-        {
-          onSuccess: (created) => {
-            setCommittingTurnId((prev) => (prev === turn.id ? null : prev));
-            setConfirmedSotTurns((prev) => ({
-              ...prev,
-              [turn.id]: {
-                decisionId: created.id,
-                title: created.title,
-                autoCommitted,
-              },
-            }));
-            toast({
-              title: autoCommitted
-                ? "AI đã tự động chốt SoT"
-                : "Đã chốt quyết định vào SoT",
-              variant: "success",
-            });
-          },
-          onError: (err) => {
-            setCommittingTurnId((prev) => (prev === turn.id ? null : prev));
-            toast({
-              title: "Không thể tạo SoT",
-              description: getApiErrorMessage(err),
-              variant: "destructive",
-            });
-          },
-        },
-      );
-    }
-  };
-
-  const revokeConfirmedTurnSot = (turnId: string, decisionId: string) => {
-    setRevokingTurnId(turnId);
-    revokeSotMutation.mutate(
-      { decisionId },
-      {
-        onSuccess: () => {
-          setRevokingTurnId((prev) => (prev === turnId ? null : prev));
-          setConfirmedSotTurns((prev) => {
-            const next = { ...prev };
-            delete next[turnId];
-            return next;
-          });
-          toast({
-            title: "Đã hoàn tác quyết định SoT",
-            variant: "success",
-          });
-        },
-        onError: (err) => {
-          setRevokingTurnId((prev) => (prev === turnId ? null : prev));
-          toast({
-            title: "Không thể hoàn tác SoT",
-            description: getApiErrorMessage(err),
-            variant: "destructive",
-          });
-        },
-      },
-    );
-  };
-
-  const completedTurnIdForAutoSot =
-    streamState.status === "completed" ? streamState.completedMeta?.turnId : null;
-  const completedTurnForAutoSot = completedTurnIdForAutoSot
-    ? turns.find((t) => t.id === completedTurnIdForAutoSot)
-    : undefined;
 
   useEffect(() => {
-    if (!autoCommitSot || !canEditSot || !completedTurnForAutoSot) return;
-    const turnId = completedTurnForAutoSot.id;
     if (
-      autoCommittedTurnIdsRef.current.has(turnId) ||
-      dismissedSotTurns[turnId] ||
-      confirmedSotTurns[turnId] ||
-      persistedSotByTurnId.has(turnId)
+      branch ||
+      streamState.status !== "completed" ||
+      !streamState.completedMeta?.turnId
     ) {
       return;
     }
-    const parsed = parseSotSuggestionFromReply(
-      completedTurnForAutoSot.assistantText,
-    );
-    if (!parsed.suggestion) return;
-
-    let supersedeTargetId: string | null = null;
-    if (
-      parsed.suggestion.action === "SUPERSEDE" &&
-      activeSotDecisions.length > 0
-    ) {
-      const matched = findMatchingActiveSot(
-        activeSotDecisions,
-        parsed.suggestion,
-      );
-      if (!matched) {
-        return;
-      }
-      supersedeTargetId = matched.id;
-    }
-
-    autoCommittedTurnIdsRef.current.add(turnId);
-    commitSuggestionDirect(
-      completedTurnForAutoSot,
-      parsed.suggestion,
-      branch ? "SUB_BRANCH_TURN" : "MAIN_TURN",
-      supersedeTargetId,
-      true,
-    );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [autoCommitSot, canEditSot, completedTurnForAutoSot]);
+    const invalidateSot = () => {
+      void queryClient.invalidateQueries({
+        queryKey: ["user", userId, "project", projectId, "sot-decisions"],
+      });
+    };
+    const timer1 = setTimeout(invalidateSot, 1500);
+    const timer2 = setTimeout(invalidateSot, 4500);
+    return () => {
+      clearTimeout(timer1);
+      clearTimeout(timer2);
+    };
+  }, [
+    branch,
+    projectId,
+    queryClient,
+    streamState.completedMeta?.turnId,
+    streamState.status,
+    userId,
+  ]);
 
   useEffect(() => {
     if (
@@ -1064,35 +613,6 @@ export function StageChatPanel({
                   turn={anchor}
                   onOpenDualPane={openDualPane}
                   onPromoteQuote={setPromoteTarget}
-                  canEditSot={canEditSot}
-                  scopeHint="Toàn dự án"
-                  activeSotDecisions={activeSotDecisions}
-                  confirmedSot={
-                    confirmedSotTurns[anchor.id] ??
-                    persistedSotByTurnId.get(anchor.id)
-                  }
-                  committingTurnId={committingTurnId}
-                  revokingTurnId={revokingTurnId}
-                  autoCommitSot={autoCommitSot}
-                  onToggleAutoCommitSot={setAutoCommitSot}
-                  sotDismissed={Boolean(dismissedSotTurns[anchor.id])}
-                  onQuickCommitSot={(t, suggestion, kind, supersedeId) =>
-                    commitSuggestionDirect(t, suggestion, kind, supersedeId, false)
-                  }
-                  onRevokeSot={revokeConfirmedTurnSot}
-                  onOpenSotDraft={(turnId, draft) =>
-                    setSotDraftState({ turnId, draft })
-                  }
-                  onDismissSotSuggestion={(turnId) =>
-                    setDismissedSotTurns((prev) => ({
-                      ...prev,
-                      [turnId]: true,
-                    }))
-                  }
-                  onOpenSotPanel={() => {
-                    setRightPanelTab("sot");
-                    setRightPanelOpen(true);
-                  }}
                 />
               </div>
             </details>
@@ -1210,35 +730,6 @@ export function StageChatPanel({
                   }
                   onOpenDualPane={openDualPane}
                   onPromoteQuote={setPromoteTarget}
-                  canEditSot={canEditSot}
-                  scopeHint={sotScopeHint}
-                  activeSotDecisions={activeSotDecisions}
-                  confirmedSot={
-                    confirmedSotTurns[turn.id] ??
-                    persistedSotByTurnId.get(turn.id)
-                  }
-                  committingTurnId={committingTurnId}
-                  revokingTurnId={revokingTurnId}
-                  autoCommitSot={autoCommitSot}
-                  onToggleAutoCommitSot={setAutoCommitSot}
-                  sotDismissed={Boolean(dismissedSotTurns[turn.id])}
-                  onQuickCommitSot={(t, suggestion, kind, supersedeId) =>
-                    commitSuggestionDirect(t, suggestion, kind, supersedeId, false)
-                  }
-                  onRevokeSot={revokeConfirmedTurnSot}
-                  onOpenSotDraft={(turnId, draft) =>
-                    setSotDraftState({ turnId, draft })
-                  }
-                  onDismissSotSuggestion={(turnId) =>
-                    setDismissedSotTurns((prev) => ({
-                      ...prev,
-                      [turnId]: true,
-                    }))
-                  }
-                  onOpenSotPanel={() => {
-                    setRightPanelTab("sot");
-                    setRightPanelOpen(true);
-                  }}
                 />
               ))}
             </div>
@@ -1716,100 +1207,6 @@ export function StageChatPanel({
         userId={userId}
         projectId={projectId}
         quote={promoteTarget}
-      />
-
-      <SotFormDialog
-        key={
-          sotDraftState
-            ? `${sotDraftState.turnId}-${sotDraftState.draft.title}`
-            : "chat-sot-draft"
-        }
-        open={Boolean(sotDraftState)}
-        onOpenChange={(nextOpen) => {
-          if (!nextOpen) setSotDraftState(null);
-        }}
-        initialDraft={sotDraftState?.draft ?? null}
-        activeDecisions={activeSotList?.items ?? []}
-        stageTurns={
-          branch
-            ? []
-            : turns.map((t) => ({ id: t.id, sequenceNo: t.sequenceNo }))
-        }
-        kbItems={(kbList?.items ?? []).map((item) => ({
-          id: item.id,
-          title: item.title,
-        }))}
-        isSubmitting={
-          createSotMutation.isPending || supersedeSotMutation.isPending
-        }
-        onSubmit={(values, idempotencyKey, supersedeDecisionId) => {
-          const activeTurnId = sotDraftState?.turnId;
-          if (supersedeDecisionId) {
-            supersedeSotMutation.mutate(
-              {
-                decisionId: supersedeDecisionId,
-                input: values,
-                idempotencyKey,
-              },
-              {
-                onSuccess: (created) => {
-                  if (activeTurnId) {
-                    setConfirmedSotTurns((prev) => ({
-                      ...prev,
-                      [activeTurnId]: {
-                        decisionId: created.id,
-                        title: created.title,
-                        autoCommitted: false,
-                      },
-                    }));
-                  }
-                  setSotDraftState(null);
-                  toast({
-                    title: "Đã thay thế quyết định SoT",
-                    variant: "success",
-                  });
-                },
-                onError: (err) => {
-                  toast({
-                    title: "Không thể Supersede SoT",
-                    description: getApiErrorMessage(err),
-                    variant: "destructive",
-                  });
-                },
-              },
-            );
-          } else {
-            createSotMutation.mutate(
-              { input: values, idempotencyKey },
-              {
-                onSuccess: (created) => {
-                  if (activeTurnId) {
-                    setConfirmedSotTurns((prev) => ({
-                      ...prev,
-                      [activeTurnId]: {
-                        decisionId: created.id,
-                        title: created.title,
-                        autoCommitted: false,
-                      },
-                    }));
-                  }
-                  setSotDraftState(null);
-                  toast({
-                    title: "Đã lưu quyết định vào Source of Truth",
-                    variant: "success",
-                  });
-                },
-                onError: (err) => {
-                  toast({
-                    title: "Không thể tạo SoT",
-                    description: getApiErrorMessage(err),
-                    variant: "destructive",
-                  });
-                },
-              },
-            );
-          }
-        }}
       />
     </div>
   );

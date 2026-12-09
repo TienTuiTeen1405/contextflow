@@ -1,13 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import {
   Ban,
   CheckCircle2,
   ExternalLink,
   Plus,
-  RefreshCw,
   ShieldCheck,
+  Sparkles,
   Trash2,
 } from "lucide-react";
 import {
@@ -40,10 +40,8 @@ import type {
   SotEvidenceKind,
 } from "../api/sot.api";
 import {
-  useCreateSotDecision,
   useRevokeSotDecision,
   useSotDecisions,
-  useSupersedeSotDecision,
 } from "../hooks/use-sot";
 import { findMatchingActiveSot } from "../lib/sot-suggestion";
 
@@ -80,6 +78,12 @@ function getSotStatusVariant(
   if (status === "ACTIVE") return "success";
   if (status === "SUPERSEDED") return "warning";
   return "secondary";
+}
+
+function getSotStatusLabel(status: SotDecisionStatus): string {
+  if (status === "ACTIVE") return "Đang hiệu lực";
+  if (status === "SUPERSEDED") return "Đã thay thế";
+  return "Đã thu hồi";
 }
 
 export function SotFormDialog({
@@ -533,25 +537,11 @@ export function SotFormDialog({
 export function SotPanel({
   userId,
   projectId,
-  stageTurns = [],
-  kbItems = [],
 }: SotPanelProps) {
   const { toast } = useToast();
   const openDualPane = useWorkspaceUi((state) => state.openDualPane);
-  const autoCommitSot = useWorkspaceUi((state) => state.autoCommitSot);
-  const setAutoCommitSot = useWorkspaceUi((state) => state.setAutoCommitSot);
-  const hydrateAutoCommitSot = useWorkspaceUi(
-    (state) => state.hydrateAutoCommitSot,
-  );
-
-  useEffect(() => {
-    hydrateAutoCommitSot();
-  }, [hydrateAutoCommitSot]);
 
   const [includeHistorical, setIncludeHistorical] = useState(false);
-  const [formOpen, setFormOpen] = useState(false);
-  const [supersededTarget, setSupersededTarget] =
-    useState<SotDecisionView | null>(null);
   const [revokeTarget, setRevokeTarget] = useState<SotDecisionView | null>(
     null,
   );
@@ -566,8 +556,6 @@ export function SotPanel({
     error,
   } = useSotDecisions(userId, projectId, includeHistorical);
 
-  const createMutation = useCreateSotDecision(userId, projectId);
-  const supersedeMutation = useSupersedeSotDecision(userId, projectId);
   const revokeMutation = useRevokeSotDecision(userId, projectId);
 
   const decisions = sotList?.items ?? [];
@@ -584,40 +572,20 @@ export function SotPanel({
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-3">
-          <label className="flex items-center gap-2 text-xs text-muted-foreground">
-            <Switch
-              checked={includeHistorical}
-              onCheckedChange={setIncludeHistorical}
-            />
-            <span>Hiện lịch sử (Superseded/Revoked)</span>
-          </label>
-          <label className="flex items-center gap-2 text-xs text-muted-foreground">
-            <Switch
-              checked={autoCommitSot}
-              onCheckedChange={setAutoCommitSot}
-            />
-            <span>Tự động chốt SoT</span>
-          </label>
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/70 bg-muted/20 px-3 py-2">
+        <div className="flex items-center gap-1.5 text-xs font-medium text-foreground">
+          <Sparkles size={13} className="shrink-0 text-primary" aria-hidden="true" />
+          <span>AI hệ thống tự động cô đọng từ hội thoại</span>
         </div>
 
-        <Button
-          size="sm"
-          onClick={() => {
-            setSupersededTarget(null);
-            setFormOpen(true);
-          }}
-        >
-          <Plus size={14} />
-          Tạo SoT
-        </Button>
+        <label className="flex cursor-pointer items-center gap-2 text-xs text-muted-foreground">
+          <Switch
+            checked={includeHistorical}
+            onCheckedChange={setIncludeHistorical}
+          />
+          <span>Hiện lịch sử</span>
+        </label>
       </div>
-      {autoCommitSot ? (
-        <p className="text-[11px] text-muted-foreground">
-          Đề xuất SoT rõ ràng từ lượt chat mới sẽ tự lưu và có nút Hoàn tác.
-        </p>
-      ) : null}
 
       {isLoading ? (
         <div className="space-y-2.5">
@@ -634,56 +602,44 @@ export function SotPanel({
         <EmptyState
           icon={<ShieldCheck size={20} />}
           title="Chưa có quyết định SoT"
-          description="Khóa các quyết định quan trọng kèm bằng chứng để AI luôn tuân thủ làm chân lý dự án."
+          description="AI hệ thống sẽ tự động cô đọng và cập nhật các quyết định chính thức của dự án tại đây sau mỗi lượt trao đổi trên Main Stage."
         />
       ) : (
         <div className="space-y-3">
           {decisions.map((decision) => (
             <div
               key={decision.id}
-              className="space-y-2 rounded-xl border border-border bg-surface p-3 text-xs"
+              className="space-y-2.5 rounded-xl border border-border bg-surface p-3.5 text-xs shadow-2xs"
             >
-              <div className="flex flex-wrap items-start justify-between gap-2">
-                <div className="min-w-0 flex-1 space-y-1">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <Badge variant={getSotStatusVariant(decision.status)}>
-                      {decision.status}
-                    </Badge>
-                    <Badge
-                      variant={
-                        decision.evidenceStatus === "AVAILABLE"
-                          ? "success"
-                          : "warning"
-                      }
-                    >
-                      Evidence: {decision.evidenceStatus}
-                    </Badge>
-                    <span className="font-mono text-[10px] text-muted-foreground">
-                      rev.{decision.sourceRevision}
-                    </span>
-                  </div>
-                  <h4 className="text-sm font-semibold text-foreground">
-                    {decision.title}
-                  </h4>
-                  <p className="text-[11px] text-muted-foreground">
-                    Phạm vi: {decision.scopeDescription}
-                  </p>
-                </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <Badge variant={getSotStatusVariant(decision.status)}>
+                  {getSotStatusLabel(decision.status)}
+                </Badge>
+                <Badge variant="outline" className="font-normal">
+                  {decision.scopeDescription}
+                </Badge>
               </div>
 
-              <p className="whitespace-pre-wrap leading-relaxed text-foreground">
+              <h4 className="text-sm font-semibold leading-snug text-foreground">
+                {decision.title}
+              </h4>
+
+              <p className="whitespace-pre-wrap text-[13px] leading-relaxed text-foreground">
                 {decision.decisionContent}
               </p>
 
               {decision.rationale ? (
-                <p className="rounded-lg bg-muted/40 px-2.5 py-1.5 text-[11px] text-muted-foreground">
-                  <span className="font-semibold text-foreground">Lý do:</span>{" "}
+                <p className="rounded-lg bg-muted/35 px-2.5 py-1.5 text-[11px] text-muted-foreground">
+                  <span className="font-medium text-foreground">Lý do:</span>{" "}
                   {decision.rationale}
                 </p>
               ) : null}
 
-              {decision.evidences.length > 0 ? (
-                <div className="flex flex-wrap gap-1.5 pt-1">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/70 pt-2">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-[11px] text-muted-foreground">
+                    {new Date(decision.confirmedAt).toLocaleString("vi-VN")}
+                  </span>
                   {decision.evidences.map((ev) => (
                     <button
                       key={ev.id}
@@ -691,11 +647,8 @@ export function SotPanel({
                       onClick={() =>
                         openDualPane(ev.evidenceKind, ev.evidenceSourceId)
                       }
-                      className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-border bg-muted/40 px-2.5 py-0.5 text-[11px] hover:border-primary/50 hover:bg-primary/5"
+                      className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-border bg-muted/30 px-2 py-0.5 text-[11px] text-muted-foreground hover:border-primary/40 hover:text-foreground"
                     >
-                      <span className="font-mono text-[10px] text-muted-foreground">
-                        {ev.evidenceKind}
-                      </span>
                       <span className="max-w-28 truncate font-medium">
                         {ev.displayLabel ?? ev.evidenceSourceId.slice(0, 8)}
                       </span>
@@ -707,112 +660,24 @@ export function SotPanel({
                     </button>
                   ))}
                 </div>
-              ) : null}
 
-              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2">
-                <span className="text-[11px] text-muted-foreground">
-                  {new Date(decision.confirmedAt).toLocaleString("vi-VN")}
-                </span>
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {decision.status !== "REVOKED" ? (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => openDualPane("SOT_RECORD", decision.id)}
-                    >
-                      <ExternalLink size={12} />
-                      Dual-Pane
-                    </Button>
-                  ) : null}
-                  {decision.status === "ACTIVE" ? (
-                    <>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => {
-                          setSupersededTarget(decision);
-                          setFormOpen(true);
-                        }}
-                      >
-                        <RefreshCw size={12} />
-                        Supersede
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => handleOpenRevoke(decision)}
-                      >
-                        <Ban size={12} />
-                        Revoke
-                      </Button>
-                    </>
-                  ) : null}
-                </div>
+                {decision.status === "ACTIVE" ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => handleOpenRevoke(decision)}
+                    className="h-7 px-2 text-xs text-muted-foreground hover:text-destructive"
+                  >
+                    <Ban size={12} />
+                    Thu hồi
+                  </Button>
+                ) : null}
               </div>
             </div>
           ))}
         </div>
       )}
-
-      <SotFormDialog
-        key={`${supersededTarget?.id ?? "new-sot"}-${String(formOpen)}`}
-        open={formOpen}
-        onOpenChange={setFormOpen}
-        supersededDecision={supersededTarget}
-        stageTurns={stageTurns}
-        kbItems={kbItems}
-        isSubmitting={createMutation.isPending || supersedeMutation.isPending}
-        onSubmit={(values, idempotencyKey) => {
-          if (supersededTarget) {
-            supersedeMutation.mutate(
-              {
-                decisionId: supersededTarget.id,
-                input: values,
-                idempotencyKey,
-              },
-              {
-                onSuccess: () => {
-                  setFormOpen(false);
-                  toast({
-                    title: "Đã thay thế quyết định SoT",
-                    variant: "success",
-                  });
-                },
-                onError: (err) => {
-                  toast({
-                    title: "Không thể Supersede SoT",
-                    description: getApiErrorMessage(err),
-                    variant: "destructive",
-                  });
-                },
-              },
-            );
-          } else {
-            createMutation.mutate(
-              { input: values, idempotencyKey },
-              {
-                onSuccess: () => {
-                  setFormOpen(false);
-                  toast({
-                    title: "Đã tạo quyết định SoT mới",
-                    variant: "success",
-                  });
-                },
-                onError: (err) => {
-                  toast({
-                    title: "Không thể tạo SoT",
-                    description: getApiErrorMessage(err),
-                    variant: "destructive",
-                  });
-                },
-              },
-            );
-          }
-        }}
-      />
 
       <Dialog
         open={Boolean(revokeTarget)}

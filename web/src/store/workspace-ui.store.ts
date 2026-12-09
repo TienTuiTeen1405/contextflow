@@ -3,7 +3,6 @@ import type { components } from "@/lib/api/generated/public";
 
 export type QuoteSourceKind = components["schemas"]["QuoteSourceKind"];
 export type RightPanelTab = "context-box" | "sot" | "kb" | "dual-pane";
-export const AUTO_COMMIT_SOT_STORAGE_KEY = "contextflow.autoCommitSot";
 
 export interface DualPaneSourceRef {
   sourceKind: QuoteSourceKind;
@@ -20,7 +19,6 @@ interface WorkspaceUiState {
   commandPaletteOpen: boolean;
   sidebarCollapsed: boolean;
   authMode: string | null;
-  autoCommitSot: boolean;
   setLeftPanelOpen: (open: boolean) => void;
   toggleLeftPanel: () => void;
   setRightPanelOpen: (open: boolean) => void;
@@ -33,8 +31,6 @@ interface WorkspaceUiState {
   setSidebarCollapsed: (collapsed: boolean) => void;
   toggleSidebar: () => void;
   setAuthMode: (mode: string | null) => void;
-  setAutoCommitSot: (enabled: boolean) => void;
-  hydrateAutoCommitSot: () => void;
   resetWorkspaceUi: () => void;
 }
 
@@ -47,7 +43,6 @@ export const useWorkspaceUi = create<WorkspaceUiState>((set) => ({
   commandPaletteOpen: false,
   sidebarCollapsed: false,
   authMode: null,
-  autoCommitSot: false,
   setLeftPanelOpen: (leftPanelOpen) => set({ leftPanelOpen }),
   toggleLeftPanel: () =>
     set((state) => ({ leftPanelOpen: !state.leftPanelOpen })),
@@ -81,29 +76,6 @@ export const useWorkspaceUi = create<WorkspaceUiState>((set) => ({
   toggleSidebar: () =>
     set((state) => ({ sidebarCollapsed: !state.sidebarCollapsed })),
   setAuthMode: (authMode) => set({ authMode }),
-  setAutoCommitSot: (enabled) => {
-    if (typeof window !== "undefined") {
-      try {
-        window.localStorage.setItem(
-          AUTO_COMMIT_SOT_STORAGE_KEY,
-          enabled ? "true" : "false",
-        );
-      } catch {
-        // Ignore storage errors in restricted environments.
-      }
-    }
-    set({ autoCommitSot: enabled });
-  },
-  hydrateAutoCommitSot: () => {
-    if (typeof window === "undefined") return;
-    try {
-      const stored =
-        window.localStorage.getItem(AUTO_COMMIT_SOT_STORAGE_KEY) === "true";
-      set({ autoCommitSot: stored });
-    } catch {
-      // Ignore storage errors in restricted environments.
-    }
-  },
   resetWorkspaceUi: () =>
     set({
       rightPanelOpen: false,
