@@ -1,5 +1,6 @@
 package com.contextflow.context.dto;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -25,4 +26,8 @@ public class ContextSourceItemDto {
 
     @JsonProperty("source_link_status")
     private String sourceLinkStatus;
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    @JsonProperty("created_at")
+    private String createdAt;
 }

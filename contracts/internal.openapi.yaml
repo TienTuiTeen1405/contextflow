@@ -248,6 +248,11 @@ components:
             type: array
           - type: 'null'
           title: User Content Blocks
+        created_at:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Created At
       additionalProperties: false
       type: object
       required:
@@ -932,6 +937,11 @@ components:
           - AVAILABLE
           - UNAVAILABLE
           title: Source Link Status
+        created_at:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Created At
       additionalProperties: false
       type: object
       required:

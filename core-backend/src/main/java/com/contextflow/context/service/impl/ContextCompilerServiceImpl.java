@@ -53,6 +53,8 @@ import com.contextflow.context.repository.StageScopeRecord;
 import com.contextflow.context.repository.UserIntelligenceRecord;
 import com.contextflow.context.service.ContextCompilerService;
 import com.contextflow.identity.service.CurrentUserProvider;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -269,6 +271,7 @@ public class ContextCompilerServiceImpl implements ContextCompilerService {
                                     record.getLinkStatus() != null
                                             ? record.getLinkStatus()
                                             : "AVAILABLE")
+                            .createdAt(formatTimestamp(record.getConfirmedAt()))
                             .build());
         }
 
@@ -449,6 +452,7 @@ public class ContextCompilerServiceImpl implements ContextCompilerService {
                                 ? List.of()
                                 : turn.getNativeOutputSteps())
                 .userContentBlocks(orderedContentBlocks.isEmpty() ? null : orderedContentBlocks)
+                .createdAt(formatTimestamp(turn.getCreatedAt()))
                 .build();
     }
 
@@ -536,6 +540,7 @@ public class ContextCompilerServiceImpl implements ContextCompilerService {
                             .authority("CONVERSATION_HISTORY")
                             .sourceRevision(String.valueOf(hist.getSourceRevision()))
                             .sourceLinkStatus("AVAILABLE")
+                            .createdAt(formatTimestamp(hist.getCreatedAt()))
                             .build();
             items.add(
                     BudgetHistoryItemDto.builder()
@@ -578,6 +583,7 @@ public class ContextCompilerServiceImpl implements ContextCompilerService {
                                     candidate.getLinkStatus() != null
                                             ? candidate.getLinkStatus()
                                             : "AVAILABLE")
+                            .createdAt(formatTimestamp(candidate.getCreatedAt()))
                             .build();
             items.add(
                     BudgetKnowledgeItemDto.builder()
@@ -649,6 +655,10 @@ public class ContextCompilerServiceImpl implements ContextCompilerService {
             hex.append(c);
         }
         return hex.length() == 32;
+    }
+
+    private static String formatTimestamp(Instant ts) {
+        return ts == null ? null : ts.truncatedTo(ChronoUnit.SECONDS).toString();
     }
 
     private static String extractQueryText(List<ContentBlockDto> blocks) {
