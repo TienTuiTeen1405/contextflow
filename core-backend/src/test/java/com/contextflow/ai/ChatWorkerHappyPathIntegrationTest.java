@@ -253,7 +253,7 @@ class ChatWorkerHappyPathIntegrationTest {
                 });
 
         String quoteSnippet = "dual-anchor verification";
-        String fullPriorText = "ContextFlow uses dual-anchor verification.";
+        String fullPriorText = "User: hi\nAssistant: ContextFlow uses dual-anchor verification.";
         int start = fullPriorText.indexOf(quoteSnippet);
         int end = start + quoteSnippet.length();
 

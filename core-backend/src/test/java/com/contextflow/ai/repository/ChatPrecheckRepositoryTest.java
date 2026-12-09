@@ -2,6 +2,7 @@ package com.contextflow.ai.repository;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.contextflow.conversation.dto.QuoteSourceKind;
 import com.contextflow.support.Pg16TestFixtures;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.UUID;
@@ -233,5 +234,35 @@ class ChatPrecheckRepositoryTest {
         var ref = repository.findMainTurnRef(project, conv, stage, turn).orElseThrow();
         assertThat(ref.getSnapshotText())
                 .isEqualTo("User: Revised prompt\nSaved excerpt\nAssistant: Original answer");
+    }
+
+    @Test
+    void findTurnQuoteSourceMatchesDualPaneCanonicalTurnText() {
+        var user = UUID.randomUUID();
+        Pg16TestFixtures.ensureUser(jdbc, user, "quote-src@example.test", "Quote reader");
+        var project = Pg16TestFixtures.insertProject(jdbc, user, "Quotes", "ACTIVE");
+        var conv = Pg16TestFixtures.insertConversation(jdbc, project, "Review");
+        var stage = Pg16TestFixtures.insertMainStage(jdbc, project, conv, 1, "Design");
+        var mainTurn =
+                Pg16TestFixtures.insertTurn(
+                        jdbc, user, project, conv, stage, null, 1, "Main Q", "Main A");
+        var branch = Pg16TestFixtures.insertSubBranch(jdbc, project, conv, stage, mainTurn, "Side");
+        var subTurn =
+                Pg16TestFixtures.insertTurn(
+                        jdbc, user, project, conv, stage, branch, 1, "Sub Q", "Sub A");
+
+        var mainSource =
+                repository
+                        .findQuoteSource(project, QuoteSourceKind.MAIN_TURN, mainTurn)
+                        .orElseThrow();
+        assertThat(mainSource.getText()).isEqualTo("User: Main Q\nAssistant: Main A");
+        assertThat(mainSource.isExcludeFromAutoKb()).isFalse();
+
+        var subSource =
+                repository
+                        .findQuoteSource(project, QuoteSourceKind.SUB_BRANCH_TURN, subTurn)
+                        .orElseThrow();
+        assertThat(subSource.getText()).isEqualTo("User: Sub Q\nAssistant: Sub A");
+        assertThat(subSource.isExcludeFromAutoKb()).isTrue();
     }
 }

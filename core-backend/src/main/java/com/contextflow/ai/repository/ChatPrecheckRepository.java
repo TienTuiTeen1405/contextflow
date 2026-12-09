@@ -1,5 +1,6 @@
 package com.contextflow.ai.repository;
 
+import com.contextflow.context.repository.WorkspaceLookupRepository;
 import com.contextflow.conversation.dto.QuoteSourceKind;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -351,7 +352,9 @@ public class ChatPrecheckRepository {
         List<QuoteSourceData> rows =
                 jdbcTemplate.query(
                         """
-                        SELECT t.assistant_text, t.source_revision::text AS rev
+                        SELECT t.user_content_blocks::text AS user_blocks_json,
+                               t.assistant_text,
+                               t.source_revision::text AS rev
                         FROM contextflow.turns t
                         JOIN contextflow.conversations c ON c.id=t.conversation_id
                         JOIN contextflow.main_stages ms ON ms.id=t.main_stage_id
@@ -369,7 +372,11 @@ public class ChatPrecheckRepository {
                                 """,
                         (rs, idx) ->
                                 QuoteSourceData.builder()
-                                        .text(rs.getString("assistant_text"))
+                                        .text(
+                                                WorkspaceLookupRepository.formatTurnCanonical(
+                                                        objectMapper,
+                                                        rs.getString("user_blocks_json"),
+                                                        rs.getString("assistant_text")))
                                         .sourceRevision(rs.getString("rev"))
                                         .excludeFromAutoKb(subBranch)
                                         .build(),

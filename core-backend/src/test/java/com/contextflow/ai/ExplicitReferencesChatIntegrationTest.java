@@ -152,8 +152,42 @@ class ExplicitReferencesChatIntegrationTest {
         UUID stage2 =
                 Pg16TestFixtures.insertMainStage(jdbc, projectId, conversationId, 2, "Stage 2");
 
+        String mainDualPaneContent =
+                json.readTree(
+                                mvc.perform(
+                                                get(
+                                                        "/api/v1/projects/{projectId}/sources/MAIN_TURN/{sourceId}",
+                                                        projectId,
+                                                        mainTurn1))
+                                        .andExpect(status().isOk())
+                                        .andReturn()
+                                        .getResponse()
+                                        .getContentAsString())
+                        .path("content")
+                        .asText();
+        String subDualPaneContent =
+                json.readTree(
+                                mvc.perform(
+                                                get(
+                                                        "/api/v1/projects/{projectId}/sources/SUB_BRANCH_TURN/{sourceId}",
+                                                        projectId,
+                                                        subBranchTurn1))
+                                        .andExpect(status().isOk())
+                                        .andReturn()
+                                        .getResponse()
+                                        .getContentAsString())
+                        .path("content")
+                        .asText();
+
         String mainSnap = "PostgreSQL 16 with pgvector";
-        String subSnap = "SUB_BRANCH_SECRET_XYZ";
+        int mainStart = mainDualPaneContent.indexOf(mainSnap);
+        int mainEnd = mainStart + mainSnap.length();
+
+        String subSnap =
+                "User: Secret test\nAssistant: Secret scratchpad token: SUB_BRANCH_SECRET_XYZ";
+        int subStart = 0;
+        int subEnd = subSnap.length();
+        assertThat(subDualPaneContent).startsWith(subSnap);
 
         Map<String, Object> q1 =
                 Map.of(
@@ -168,11 +202,11 @@ class ExplicitReferencesChatIntegrationTest {
                         "locator",
                         Map.of(
                                 "charStart",
-                                0,
+                                mainStart,
                                 "charEnd",
-                                27,
+                                mainEnd,
                                 "prefixAnchor",
-                                "",
+                                "Assistant: ",
                                 "suffixAnchor",
                                 " is our"),
                         "contentHashSha256Hex",
@@ -193,11 +227,11 @@ class ExplicitReferencesChatIntegrationTest {
                         "locator",
                         Map.of(
                                 "charStart",
-                                25,
+                                subStart,
                                 "charEnd",
-                                46,
+                                subEnd,
                                 "prefixAnchor",
-                                "token: ",
+                                "",
                                 "suffixAnchor",
                                 "."),
                         "contentHashSha256Hex",
@@ -416,9 +450,9 @@ class ExplicitReferencesChatIntegrationTest {
                                                                         "locator",
                                                                         Map.of(
                                                                                 "charStart",
-                                                                                0,
+                                                                                19,
                                                                                 "charEnd",
-                                                                                13,
+                                                                                32,
                                                                                 "prefixAnchor",
                                                                                 "",
                                                                                 "suffixAnchor",
@@ -464,9 +498,9 @@ class ExplicitReferencesChatIntegrationTest {
                                                                         "locator",
                                                                         Map.of(
                                                                                 "charStart",
-                                                                                0,
+                                                                                19,
                                                                                 "charEnd",
-                                                                                13,
+                                                                                32,
                                                                                 "prefixAnchor",
                                                                                 "",
                                                                                 "suffixAnchor",

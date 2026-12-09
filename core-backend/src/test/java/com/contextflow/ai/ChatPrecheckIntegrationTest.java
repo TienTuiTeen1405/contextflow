@@ -238,6 +238,10 @@ class ChatPrecheckIntegrationTest {
                 "UPDATE contextflow.chapters SET start_sequence_no = 1, end_sequence_no = 1 WHERE id = ?",
                 chapterId);
 
+        String canonicalBranchTurn = "User: Branch Q\nAssistant: Intro Dùng PostgreSQL chung. End";
+        int quoteStart = canonicalBranchTurn.indexOf(snapshot);
+        int quoteEnd = quoteStart + snapshot.length();
+
         QuoteInputDto validQuote =
                 QuoteInputDto.builder()
                         .quoteRefId("q1")
@@ -246,8 +250,8 @@ class ChatPrecheckIntegrationTest {
                         .sourceRevision("1")
                         .locator(
                                 LocatorInputDto.builder()
-                                        .charStart(6L)
-                                        .charEnd(28L)
+                                        .charStart((long) quoteStart)
+                                        .charEnd((long) quoteEnd)
                                         .prefixAnchor("Intro ")
                                         .suffixAnchor(" End")
                                         .build())
