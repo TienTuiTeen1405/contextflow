@@ -196,10 +196,9 @@ export function ProjectWorkspaceScreen({
   const [editingConversation, setEditingConversation] =
     useState<ConversationView | null>(null);
   const [mobileLeftOpen, setMobileLeftOpen] = useState(false);
-  const [pendingQuotesState, setPendingQuotesState] = useState<{
-    scopeKey: string;
-    items: QuoteInput[];
-  }>({ scopeKey: "", items: [] });
+  const [pendingQuotesByScope, setPendingQuotesByScope] = useState<
+    Record<string, QuoteInput[]>
+  >({});
 
   useEffect(() => {
     return () => {
@@ -270,11 +269,9 @@ export function ProjectWorkspaceScreen({
     id: turn.id,
     sequenceNo: turn.sequenceNo,
   }));
+  const mainScopeKey = `${activeConversation?.id ?? ""}:${activeStage?.id ?? ""}:main`;
   const activeScopeKey = `${activeConversation?.id ?? ""}:${activeStage?.id ?? ""}:${activeBranch?.id ?? "main"}`;
-  const pendingQuotes =
-    pendingQuotesState.scopeKey === activeScopeKey
-      ? pendingQuotesState.items
-      : [];
+  const pendingQuotes = pendingQuotesByScope[activeScopeKey] ?? [];
 
   if (userLoading || projectLoading || conversationsLoading) {
     return (
@@ -444,15 +441,17 @@ export function ProjectWorkspaceScreen({
         }
         handleSelectStage(stageId);
       }}
-      onAttachQuote={(quote) => {
+      isInSubBranch={Boolean(activeBranch)}
+      onAttachQuote={(quote, target = "current") => {
         if (!activeConversation || !activeStage) return;
-        setPendingQuotesState((prev) => {
-          const current = prev.scopeKey === activeScopeKey ? prev.items : [];
-          return {
-            scopeKey: activeScopeKey,
-            items: [...current, quote],
-          };
-        });
+        const targetScopeKey = target === "main" ? mainScopeKey : activeScopeKey;
+        setPendingQuotesByScope((prev) => ({
+          ...prev,
+          [targetScopeKey]: [...(prev[targetScopeKey] ?? []), quote],
+        }));
+        if (target === "main" && activeBranch) {
+          setSelectedBranchId(undefined);
+        }
       }}
       onClose={() => setRightPanelOpen(false)}
     />
@@ -631,16 +630,18 @@ export function ProjectWorkspaceScreen({
               onSelectStage={handleSelectStage}
               pendingQuotes={pendingQuotes}
               onRemovePendingQuote={(quoteRefId) =>
-                setPendingQuotesState((prev) => ({
-                  scopeKey: activeScopeKey,
-                  items:
-                    prev.scopeKey === activeScopeKey
-                      ? prev.items.filter((q) => q.quoteRefId !== quoteRefId)
-                      : [],
+                setPendingQuotesByScope((prev) => ({
+                  ...prev,
+                  [activeScopeKey]: (prev[activeScopeKey] ?? []).filter(
+                    (q) => q.quoteRefId !== quoteRefId,
+                  ),
                 }))
               }
               onClearPendingQuotes={() =>
-                setPendingQuotesState({ scopeKey: activeScopeKey, items: [] })
+                setPendingQuotesByScope((prev) => ({
+                  ...prev,
+                  [activeScopeKey]: [],
+                }))
               }
             />
           ) : (

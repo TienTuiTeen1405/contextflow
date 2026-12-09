@@ -24,7 +24,11 @@ export type QuoteInputPayload = components["schemas"]["QuoteInput"];
 export interface DualPaneViewerProps {
   userId: string;
   projectId: string;
-  onAttachQuote?: (quote: QuoteInputPayload) => void;
+  isInSubBranch?: boolean;
+  onAttachQuote?: (
+    quote: QuoteInputPayload,
+    target?: "main" | "current",
+  ) => void;
 }
 
 interface TextSelectionRange {
@@ -36,6 +40,7 @@ interface TextSelectionRange {
 export function DualPaneViewer({
   userId,
   projectId,
+  isInSubBranch = false,
   onAttachQuote,
 }: DualPaneViewerProps) {
   const { toast } = useToast();
@@ -213,15 +218,15 @@ export function DualPaneViewer({
     }
   };
 
-  const handleAttachQuote = async () => {
-    if (!activeSelection || !onAttachQuote) return;
+  const attachQuoteRange = async (
+    start: number,
+    end: number,
+    target: "main" | "current",
+  ) => {
+    if (!onAttachQuote) return;
     setAttaching(true);
     try {
-      const built = await buildQuoteSelection(
-        canonicalContent,
-        activeSelection.start,
-        activeSelection.end,
-      );
+      const built = await buildQuoteSelection(canonicalContent, start, end);
       const quoteInput: QuoteInputPayload = {
         quoteRefId: crypto.randomUUID(),
         sourceKind: source.sourceKind,
@@ -231,10 +236,13 @@ export function DualPaneViewer({
         contentHashSha256Hex: built.contentHashSha256Hex,
         snapshotText: built.snapshotText,
       };
-      onAttachQuote(quoteInput);
+      onAttachQuote(quoteInput, target);
       setSelectionRange(null);
       toast({
-        title: "Đã đính kèm trích dẫn Dual-Anchor vào Chat",
+        title:
+          target === "main"
+            ? "Đã trích dẫn vào Main Stage"
+            : "Đã đính kèm trích dẫn vào Chat",
         description: `${source.sourceKind} [${built.locator.charStart}..${built.locator.charEnd}]`,
         variant: "success",
       });
@@ -249,6 +257,10 @@ export function DualPaneViewer({
       setAttaching(false);
     }
   };
+
+  const preferMainTarget = Boolean(
+    isInSubBranch || source.sourceKind === "SUB_BRANCH_TURN",
+  );
 
   return (
     <div className="space-y-3">
@@ -301,21 +313,85 @@ export function DualPaneViewer({
                 </span>{" "}
                 ({activeSelection.end - activeSelection.start} ký tự)
               </span>
-              <Button
-                type="button"
-                size="sm"
-                disabled={attaching}
-                onClick={() => void handleAttachQuote()}
-              >
-                <Quote size={12} />
-                {attaching ? "Đang tạo hash..." : "Trích dẫn vào Chat"}
-              </Button>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {preferMainTarget ? (
+                  <>
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={attaching}
+                      onClick={() =>
+                        void attachQuoteRange(
+                          activeSelection.start,
+                          activeSelection.end,
+                          "main",
+                        )
+                      }
+                    >
+                      <Quote size={12} />
+                      {attaching ? "Đang tạo hash..." : "Trích dẫn vào Main"}
+                    </Button>
+                    {isInSubBranch ? (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={attaching}
+                        onClick={() =>
+                          void attachQuoteRange(
+                            activeSelection.start,
+                            activeSelection.end,
+                            "current",
+                          )
+                        }
+                      >
+                        Vào nhánh này
+                      </Button>
+                    ) : null}
+                  </>
+                ) : (
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={attaching}
+                    onClick={() =>
+                      void attachQuoteRange(
+                        activeSelection.start,
+                        activeSelection.end,
+                        "current",
+                      )
+                    }
+                  >
+                    <Quote size={12} />
+                    {attaching ? "Đang tạo hash..." : "Trích dẫn vào Chat"}
+                  </Button>
+                )}
+              </div>
             </>
           ) : (
-            <span className="text-muted-foreground">
-              Bôi đen một đoạn văn bản bên dưới để trích dẫn (Dual-Anchor +
-              SHA-256) vào khung Chat.
-            </span>
+            <>
+              <span className="text-muted-foreground">
+                {preferMainTarget
+                  ? "Bôi đen đoạn cần trích hoặc trích toàn bộ vào Main Stage."
+                  : "Bôi đen một đoạn bên dưới để trích dẫn (Dual-Anchor + SHA-256) vào khung Chat."}
+              </span>
+              <Button
+                type="button"
+                variant={preferMainTarget ? "default" : "outline"}
+                size="sm"
+                disabled={attaching || canonicalContent.length === 0}
+                onClick={() =>
+                  void attachQuoteRange(
+                    0,
+                    canonicalContent.length,
+                    preferMainTarget ? "main" : "current",
+                  )
+                }
+              >
+                <Quote size={12} />
+                {preferMainTarget ? "Trích toàn bộ vào Main" : "Trích toàn bộ"}
+              </Button>
+            </>
           )}
         </div>
       ) : null}

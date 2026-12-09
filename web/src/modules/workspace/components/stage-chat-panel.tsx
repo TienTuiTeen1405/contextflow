@@ -232,11 +232,25 @@ function TurnItem({
               type="button"
               variant="ghost"
               size="sm"
+              title={
+                sourceKind === "SUB_BRANCH_TURN"
+                  ? "Mở Dual-Pane để trích dẫn lượt nhánh phụ này vào Main Stage"
+                  : undefined
+              }
               onClick={() => onOpenDualPane(sourceKind, turn.id)}
               className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground"
             >
-              <SplitSquareHorizontal size={12} aria-hidden="true" />
-              Xem Dual-Pane
+              {sourceKind === "SUB_BRANCH_TURN" ? (
+                <>
+                  <Quote size={12} aria-hidden="true" />
+                  Trích dẫn vào Main
+                </>
+              ) : (
+                <>
+                  <SplitSquareHorizontal size={12} aria-hidden="true" />
+                  Xem Dual-Pane
+                </>
+              )}
             </Button>
             {actions}
           </div>
@@ -507,7 +521,9 @@ export function StageChatPanel({
                 </Button>
               )}
               <p className="basis-full text-xs text-muted-foreground">
-                Nội dung nhánh phụ chỉ vào KB khi bạn xác nhận lưu.
+                Nội dung nhánh phụ chỉ vào KB khi bạn xác nhận lưu; nhấn
+                &apos;Trích dẫn vào Main&apos; trên từng lượt để đưa sang Main
+                Stage.
               </p>
             </>
           ) : (

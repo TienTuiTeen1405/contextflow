@@ -29,8 +29,12 @@ export interface WorkspaceKnowledgePanelProps {
   projectId: string;
   conversationId?: string;
   stageTurns?: SotQuickTurnOption[];
+  isInSubBranch?: boolean;
   onSelectStage?: (conversationId: string | null, stageId: string) => void;
-  onAttachQuote?: (quote: QuoteInputPayload) => void;
+  onAttachQuote?: (
+    quote: QuoteInputPayload,
+    target?: "main" | "current",
+  ) => void;
   onClose?: () => void;
 }
 
@@ -46,6 +50,7 @@ export function WorkspaceKnowledgePanel({
   projectId,
   conversationId,
   stageTurns = [],
+  isInSubBranch = false,
   onSelectStage,
   onAttachQuote,
   onClose,
@@ -149,6 +154,7 @@ export function WorkspaceKnowledgePanel({
             <DualPaneViewer
               userId={userId}
               projectId={projectId}
+              isInSubBranch={isInSubBranch}
               onAttachQuote={onAttachQuote}
             />
           </TabsContent>
