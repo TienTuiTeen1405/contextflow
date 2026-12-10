@@ -28,6 +28,7 @@ import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
 import lombok.RequiredArgsConstructor;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -152,8 +153,42 @@ class ExplicitReferencesChatIntegrationTest {
         UUID stage2 =
                 Pg16TestFixtures.insertMainStage(jdbc, projectId, conversationId, 2, "Stage 2");
 
+        String mainDualPaneContent =
+                json.readTree(
+                                mvc.perform(
+                                                get(
+                                                        "/api/v1/projects/{projectId}/sources/MAIN_TURN/{sourceId}",
+                                                        projectId,
+                                                        mainTurn1))
+                                        .andExpect(status().isOk())
+                                        .andReturn()
+                                        .getResponse()
+                                        .getContentAsString())
+                        .path("content")
+                        .asText();
+        String subDualPaneContent =
+                json.readTree(
+                                mvc.perform(
+                                                get(
+                                                        "/api/v1/projects/{projectId}/sources/SUB_BRANCH_TURN/{sourceId}",
+                                                        projectId,
+                                                        subBranchTurn1))
+                                        .andExpect(status().isOk())
+                                        .andReturn()
+                                        .getResponse()
+                                        .getContentAsString())
+                        .path("content")
+                        .asText();
+
         String mainSnap = "PostgreSQL 16 with pgvector";
-        String subSnap = "SUB_BRANCH_SECRET_XYZ";
+        int mainStart = mainDualPaneContent.indexOf(mainSnap);
+        int mainEnd = mainStart + mainSnap.length();
+
+        String subSnap =
+                "User: Secret test\nAssistant: Secret scratchpad token: SUB_BRANCH_SECRET_XYZ";
+        int subStart = 0;
+        int subEnd = subSnap.length();
+        assertThat(subDualPaneContent).startsWith(subSnap);
 
         Map<String, Object> q1 =
                 Map.of(
@@ -168,11 +203,11 @@ class ExplicitReferencesChatIntegrationTest {
                         "locator",
                         Map.of(
                                 "charStart",
-                                0,
+                                mainStart,
                                 "charEnd",
-                                27,
+                                mainEnd,
                                 "prefixAnchor",
-                                "",
+                                "Assistant: ",
                                 "suffixAnchor",
                                 " is our"),
                         "contentHashSha256Hex",
@@ -180,10 +215,11 @@ class ExplicitReferencesChatIntegrationTest {
                         "snapshotText",
                         mainSnap);
 
+        String subQuoteRefUuid = UUID.randomUUID().toString();
         Map<String, Object> q2 =
                 Map.of(
                         "quoteRefId",
-                        "q2",
+                        subQuoteRefUuid,
                         "sourceKind",
                         "SUB_BRANCH_TURN",
                         "sourceId",
@@ -193,11 +229,11 @@ class ExplicitReferencesChatIntegrationTest {
                         "locator",
                         Map.of(
                                 "charStart",
-                                25,
+                                subStart,
                                 "charEnd",
-                                46,
+                                subEnd,
                                 "prefixAnchor",
-                                "token: ",
+                                "",
                                 "suffixAnchor",
                                 "."),
                         "contentHashSha256Hex",
@@ -205,9 +241,11 @@ class ExplicitReferencesChatIntegrationTest {
                         "snapshotText",
                         subSnap);
 
+        AtomicReference<InternalStreamInput> capturedStreamInput = new AtomicReference<>();
         doAnswer(
                         inv -> {
                             InternalStreamInput input = inv.getArgument(1);
+                            capturedStreamInput.set(input);
                             AiStreamListener listener = inv.getArgument(3);
                             String reply = "Verified PostgreSQL 16 architecture.";
                             listener.onDispatched(
@@ -259,7 +297,7 @@ class ExplicitReferencesChatIntegrationTest {
                                                                                 "type",
                                                                                 "QUOTE_REF",
                                                                                 "quoteRefId",
-                                                                                "q2"),
+                                                                                subQuoteRefUuid),
                                                                         Map.of(
                                                                                 "type",
                                                                                 "TEXT",
@@ -290,6 +328,26 @@ class ExplicitReferencesChatIntegrationTest {
                                 .asText());
 
         assertThat(chatWorker.processSpecificAccepted(requestId)).isTrue();
+
+        InternalStreamInput streamInput = capturedStreamInput.get();
+        assertThat(streamInput).isNotNull();
+        var promptEnvelope = streamInput.getPrompt();
+        var explicitRefIds =
+                promptEnvelope.getKnowledgeAndEvidence().getExplicitReferences().stream()
+                        .map(ref -> ref.getId())
+                        .toList();
+        assertThat(explicitRefIds)
+                .isNotEmpty()
+                .allSatisfy(id -> assertThat(isParsableUuid(id)).isFalse());
+        var promptQuoteRefIds =
+                promptEnvelope.getCurrentUserRequest().getContentBlocks().stream()
+                        .filter(b -> "QUOTE_REF".equals(b.getType()))
+                        .map(b -> b.getQuoteRefId())
+                        .toList();
+        assertThat(promptQuoteRefIds)
+                .hasSize(2)
+                .allSatisfy(id -> assertThat(isParsableUuid(id)).isFalse())
+                .allSatisfy(id -> assertThat(explicitRefIds).contains(id));
 
         var statusRes =
                 mvc.perform(get("/api/v1/ai/requests/{requestId}", requestId))
@@ -416,9 +474,9 @@ class ExplicitReferencesChatIntegrationTest {
                                                                         "locator",
                                                                         Map.of(
                                                                                 "charStart",
-                                                                                0,
+                                                                                19,
                                                                                 "charEnd",
-                                                                                13,
+                                                                                32,
                                                                                 "prefixAnchor",
                                                                                 "",
                                                                                 "suffixAnchor",
@@ -464,9 +522,9 @@ class ExplicitReferencesChatIntegrationTest {
                                                                         "locator",
                                                                         Map.of(
                                                                                 "charStart",
-                                                                                0,
+                                                                                19,
                                                                                 "charEnd",
-                                                                                13,
+                                                                                32,
                                                                                 "prefixAnchor",
                                                                                 "",
                                                                                 "suffixAnchor",
@@ -530,5 +588,14 @@ class ExplicitReferencesChatIntegrationTest {
                                                                         "missing_q"))))))
                 .andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.error.code").value("INVALID_EXPLICIT_REFERENCE"));
+    }
+
+    private static boolean isParsableUuid(String value) {
+        try {
+            UUID.fromString(value);
+            return true;
+        } catch (IllegalArgumentException ex) {
+            return false;
+        }
     }
 }

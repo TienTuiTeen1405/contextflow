@@ -33,6 +33,7 @@ import com.contextflow.knowledge.dto.TurnIngestionRequest;
 import com.contextflow.knowledge.dto.TurnQuoteExclusionDto;
 import com.contextflow.knowledge.port.EmbeddingUsageContext;
 import com.contextflow.knowledge.service.KnowledgeIngestionService;
+import com.contextflow.sot.service.SotAutoDistillationService;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
@@ -71,6 +72,7 @@ public class ChatBackgroundWorker {
     private final CredentialDispatchService credentialDispatchService;
     private final AiStreamClient aiStreamClient;
     private final KnowledgeIngestionService knowledgeIngestionService;
+    private final SotAutoDistillationService sotAutoDistillationService;
     private final UsageTrackingService usageTrackingService;
     private final ObjectMapper objectMapper;
     private final Clock clock;
@@ -386,8 +388,33 @@ public class ChatBackgroundWorker {
                     latencyMs,
                     "COMPLETED",
                     null);
+            String userPlainText =
+                    committed.getOutcome().getRewrittenBlocks().stream()
+                            .filter(b -> "TEXT".equals(b.getType()))
+                            .map(ContentBlockInput::getText)
+                            .filter(t -> t != null && !t.isBlank())
+                            .reduce((a, b) -> a + "\n" + b)
+                            .orElse("");
             if (req.getSubBranchId() == null) {
                 ingestCommittedMainTurnSafely(req, committed, outcome.getAssistantText());
+                sotAutoDistillationService.distillMainTurnAsync(
+                        req.getUserId(),
+                        req.getProjectId(),
+                        req.getMainStageId(),
+                        turnId,
+                        committed.getOutcome().getSequenceNo(),
+                        committed.getOutcome().getSourceRevision(),
+                        userPlainText,
+                        outcome.getAssistantText());
+            } else {
+                sotAutoDistillationService.autoTitleSubBranchAsync(
+                        req.getUserId(),
+                        req.getProjectId(),
+                        req.getConversationId(),
+                        req.getSubBranchId(),
+                        committed.getOutcome().getSequenceNo(),
+                        userPlainText,
+                        outcome.getAssistantText());
             }
         } else {
             String guardErr =

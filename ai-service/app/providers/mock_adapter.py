@@ -332,6 +332,39 @@ class MockProviderAdapter:
                     }
                 ]
             }
+        elif isinstance(properties, dict) and "has_decision" in properties:
+            history_text = " ".join(
+                item.content for item in request.prompt.knowledge_and_evidence.history
+            )
+            combined_text = f"{_prompt_text(request.prompt)} {history_text}"
+            if "[MOCK_SOT_DECISION]" in combined_text:
+                parsed = {
+                    "has_decision": True,
+                    "action": "CREATE",
+                    "target_decision_ref": "",
+                    "title": "Cơ sở dữ liệu chính: MySQL",
+                    "scope_description": "Backend / Database",
+                    "decision_content": "Dự án sử dụng MySQL làm hệ quản trị cơ sở dữ liệu chính.",
+                    "rationale": "Đã chốt theo định hướng kỹ thuật của dự án.",
+                    "kb_title": "Cơ sở dữ liệu chính: MySQL",
+                    "kb_summary": "Dự án sử dụng MySQL làm hệ quản trị cơ sở dữ liệu chính.",
+                    "suggested_title": "Cơ sở dữ liệu chính: MySQL",
+                }
+            else:
+                parsed = {
+                    "has_decision": False,
+                    "action": "NONE",
+                    "target_decision_ref": "",
+                    "title": "",
+                    "scope_description": "",
+                    "decision_content": "",
+                    "rationale": "",
+                    "kb_title": "",
+                    "kb_summary": "",
+                    "suggested_title": "",
+                }
+        elif isinstance(properties, dict) and "suggested_title" in properties:
+            parsed = {"suggested_title": "Thảo luận nhánh phụ"}
         return GenerateResult(
             correlation_id=request.correlation_id,
             provider_call_id=request.provider_call_id,

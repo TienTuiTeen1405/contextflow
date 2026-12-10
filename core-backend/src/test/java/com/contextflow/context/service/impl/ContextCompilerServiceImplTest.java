@@ -33,6 +33,7 @@ import com.contextflow.context.repository.ActiveWindowTurnRecord;
 import com.contextflow.context.repository.ContextSourceRepository;
 import com.contextflow.context.repository.CredentialTierSnapshotRecord;
 import com.contextflow.context.repository.HistoricalQuoteRecord;
+import com.contextflow.context.repository.HistoryTurnRecord;
 import com.contextflow.context.repository.ProjectScopeRecord;
 import com.contextflow.context.repository.RuleRecord;
 import com.contextflow.context.repository.SkillRecord;
@@ -779,5 +780,150 @@ class ContextCompilerServiceImplTest {
                 .when(knowledgeRetrievalPort.retrieve(any()))
                 .thenReturn(KnowledgeRetrievalResult.empty());
         lenient().when(sourceOfTruthPort.retrieve(any())).thenReturn(SourceOfTruthResult.empty());
+    }
+
+    @Test
+    void compileRewritesUuidQuoteRefIdsToRequestLocalAliasesAcrossBlocksAndExplicitReferences() {
+        stubBaseScope(false, true);
+        UUID sourceTurnId = UUID.randomUUID();
+        String uuidQuote1 = UUID.randomUUID().toString();
+        String uuidQuote2 = UUID.randomUUID().toString();
+        List<ContentBlockDto> inputBlocks =
+                List.of(
+                        ContentBlockDto.textBlock("Check "),
+                        ContentBlockDto.quoteRefBlock(uuidQuote1),
+                        ContentBlockDto.textBlock(" and "),
+                        ContentBlockDto.quoteRefBlock(uuidQuote2));
+
+        CompiledContextResult result =
+                service.compile(
+                        ContextCompileRequest.builder()
+                                .projectId(PROJECT_ID)
+                                .conversationId(CONV_ID)
+                                .mainStageId(STAGE_ID)
+                                .currentUserContentBlocks(inputBlocks)
+                                .explicitReferences(
+                                        List.of(
+                                                ExplicitReferenceInputDto.builder()
+                                                        .kind("QUOTE")
+                                                        .localId(uuidQuote1)
+                                                        .sourceType("SUB_BRANCH_TURN")
+                                                        .sourceId(sourceTurnId)
+                                                        .snapshotText("Same excerpt")
+                                                        .sourceRevision("1")
+                                                        .authority("EXPLICIT_REFERENCE")
+                                                        .build(),
+                                                ExplicitReferenceInputDto.builder()
+                                                        .kind("QUOTE")
+                                                        .localId(uuidQuote2)
+                                                        .sourceType("SUB_BRANCH_TURN")
+                                                        .sourceId(sourceTurnId)
+                                                        .snapshotText("  same   excerpt ")
+                                                        .sourceRevision("1")
+                                                        .authority("EXPLICIT_REFERENCE")
+                                                        .build()))
+                                .build());
+
+        var envelope = result.getPromptEnvelope();
+        assertEquals(1, envelope.getKnowledgeAndEvidence().getExplicitReferences().size());
+        String rewrittenAlias =
+                envelope.getKnowledgeAndEvidence().getExplicitReferences().getFirst().getId();
+        assertEquals("quote_1", rewrittenAlias);
+        List<String> quoteRefIds =
+                envelope.getCurrentUserRequest().getContentBlocks().stream()
+                        .filter(b -> "QUOTE_REF".equals(b.getType()))
+                        .map(ContentBlockDto::getQuoteRefId)
+                        .toList();
+        assertEquals(List.of("quote_1", "quote_1"), quoteRefIds);
+    }
+
+    @Test
+    void compilePopulatesCreatedAtTimestampsAcrossSourcesAndContinuityTurns() {
+        stubBaseScope(false, true);
+        Instant continuityTs = Instant.parse("2026-12-09T09:40:47.123456Z");
+        Instant historyTs = Instant.parse("2026-12-09T09:30:00.999Z");
+        Instant kbTs = Instant.parse("2026-12-09T09:44:37.500Z");
+        Instant sotTs = Instant.parse("2026-12-09T09:45:10.001Z");
+
+        when(contextSourceRepository.findActiveWindowTurns(
+                        eq(PROJECT_ID), eq(CONV_ID), eq(STAGE_ID), isNull(), anyInt()))
+                .thenReturn(
+                        List.of(
+                                ActiveWindowTurnRecord.builder()
+                                        .turnId(UUID.randomUUID())
+                                        .sequenceNo(1L)
+                                        .sourceRevision(1L)
+                                        .ordinal(1L)
+                                        .rawUserContentBlocks(
+                                                List.of(
+                                                        ContentBlockDto.textBlock(
+                                                                "Use PostgreSQL")))
+                                        .nativeOutputSteps(List.of(Map.of("type", "model_output")))
+                                        .createdAt(continuityTs)
+                                        .build()));
+        when(contextSourceRepository.findNonActiveHistoryTurns(any(), isNull(), anySet()))
+                .thenReturn(
+                        List.of(
+                                HistoryTurnRecord.builder()
+                                        .turnId(UUID.randomUUID())
+                                        .mainStageId(STAGE_ID)
+                                        .stageOrder(1)
+                                        .sequenceNo(0L)
+                                        .sourceRevision(1L)
+                                        .userText("Old question")
+                                        .assistantText("Old answer")
+                                        .createdAt(historyTs)
+                                        .build()));
+        when(knowledgeRetrievalPort.retrieve(any()))
+                .thenReturn(
+                        KnowledgeRetrievalResult.builder()
+                                .items(
+                                        List.of(
+                                                KnowledgeCandidateDto.builder()
+                                                        .knowledgeItemId(UUID.randomUUID())
+                                                        .sourceType("CONDENSED_CONTEXT_NOTE")
+                                                        .content("Switched back to MySQL.")
+                                                        .sourceRevision("1")
+                                                        .linkStatus("AVAILABLE")
+                                                        .createdAt(kbTs)
+                                                        .build()))
+                                .build());
+        when(sourceOfTruthPort.retrieve(any()))
+                .thenReturn(
+                        SourceOfTruthResult.builder()
+                                .records(
+                                        List.of(
+                                                SourceOfTruthRecordDto.builder()
+                                                        .decisionId(UUID.randomUUID())
+                                                        .title("DB Choice")
+                                                        .decisionContent("Use MySQL")
+                                                        .status("ACTIVE")
+                                                        .sourceRevision("1")
+                                                        .linkStatus("AVAILABLE")
+                                                        .confirmedAt(sotTs)
+                                                        .build()))
+                                .build());
+
+        CompiledContextResult result =
+                service.compile(
+                        ContextCompileRequest.builder()
+                                .projectId(PROJECT_ID)
+                                .conversationId(CONV_ID)
+                                .mainStageId(STAGE_ID)
+                                .currentUserContentBlocks(
+                                        List.of(ContentBlockDto.textBlock("Current DB?")))
+                                .build());
+
+        var envelope = result.getPromptEnvelope();
+        assertEquals("2026-12-09T09:40:47Z", envelope.getContinuity().getFirst().getCreatedAt());
+        assertEquals(
+                "2026-12-09T09:30:00Z",
+                envelope.getKnowledgeAndEvidence().getHistory().getFirst().getCreatedAt());
+        assertEquals(
+                "2026-12-09T09:44:37Z",
+                envelope.getKnowledgeAndEvidence().getKnowledgeBase().getFirst().getCreatedAt());
+        assertEquals(
+                "2026-12-09T09:45:10Z",
+                envelope.getKnowledgeAndEvidence().getSourceOfTruth().getFirst().getCreatedAt());
     }
 }

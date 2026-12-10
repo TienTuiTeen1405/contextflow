@@ -102,6 +102,7 @@ class Source(WireModel):
     authority: str
     source_revision: str
     source_link_status: Literal["AVAILABLE", "UNAVAILABLE"]
+    created_at: str | None = None
 
 
 class ExplicitReference(WireModel):
@@ -125,6 +126,7 @@ class ContinuityTurn(WireModel):
     historical_quotes: list[HistoricalQuote]
     native_output_steps: list[NativeStep]
     user_content_blocks: list[ContentBlock] | None = None
+    created_at: str | None = None
 
     @model_validator(mode="after")
     def historical_quote_positions(self) -> Self:

@@ -28,7 +28,8 @@ import { useCondenseJob } from "../hooks/use-branches";
 import { TurnSelection } from "./turn-selection";
 
 export type BranchAction =
-  | { kind: "create" | "retroactive" | "deleteTurn"; turn: Turn }
+  | { kind: "create"; turn?: Turn }
+  | { kind: "retroactive" | "deleteTurn"; turn: Turn }
   | {
       kind:
         | "edit"
@@ -38,6 +39,15 @@ export type BranchAction =
         | "rollover"
         | "macro-fork";
     };
+
+function formatAnchorTurnLabel(turn: Turn): string {
+  const rawText =
+    turn.userContentBlocks.find((block) => block.type === "TEXT")?.text ?? "";
+  const normalized = rawText.replace(/\s+/g, " ").trim();
+  const preview =
+    normalized.length > 60 ? `${normalized.slice(0, 59)}…` : normalized;
+  return `Turn #${turn.sequenceNo}${preview ? ` — ${preview}` : ""}`;
+}
 
 const titles = {
   create: "Tạo nhánh phụ",
@@ -59,6 +69,7 @@ export function BranchActionDialog({
   stageId,
   branch,
   turns,
+  turnsLoading = false,
   onClose,
   onSelectBranch,
   onSelectStage,
@@ -70,6 +81,7 @@ export function BranchActionDialog({
   stageId: string;
   branch?: SubBranchOutline;
   turns: Turn[];
+  turnsLoading?: boolean;
   onClose: () => void;
   onSelectBranch: (branch?: SubBranchOutline) => void;
   onSelectStage: (stageId: string) => void;
@@ -88,6 +100,7 @@ export function BranchActionDialog({
   const [preview, setPreview] = useState<RetroactiveSelection>();
   const [jobId, setJobId] = useState<string>();
   const [draft, setDraft] = useState<string>();
+  const [anchorTurnId, setAnchorTurnId] = useState("");
   const job = useCondenseJob(
     userId,
     projectId,
@@ -100,8 +113,7 @@ export function BranchActionDialog({
   const draftText = draft ?? job.data?.draft ?? "";
   const archivedBranch = kind === "edit" && branch?.status === "ARCHIVED";
   const titleChanged = !archivedBranch && title.trim() !== branch?.title;
-  const needsTitle =
-    kind === "create" || kind === "edit" || kind === "retroactive";
+  const needsTitle = kind === "edit" || kind === "retroactive";
   const needsSelection =
     kind === "merge" ||
     kind === "retroactive" ||
@@ -110,9 +122,17 @@ export function BranchActionDialog({
     kind !== "edit" ||
     (archivedBranch ? status === "ACTIVE" : Boolean(status || titleChanged));
   const selectable =
-    kind === "retroactive" && "turn" in action
+    action.kind === "retroactive"
       ? turns.filter((turn) => turn.sequenceNo > action.turn.sequenceNo)
       : turns;
+  const anchorCandidates =
+    kind === "create"
+      ? [...turns].sort((a, b) => b.sequenceNo - a.sequenceNo)
+      : [];
+  const effectiveAnchorTurnId =
+    action.kind === "create"
+      ? (action.turn?.id ?? (anchorTurnId || anchorCandidates[0]?.id || ""))
+      : "";
   const scope = [userId, projectId, conversationId] as const;
 
   const mutation = useMutation({
@@ -124,8 +144,8 @@ export function BranchActionDialog({
       switch (kind) {
         case "create":
           nextBranch = await api.create({
-            anchorTurnId: action.turn.id,
-            title: cleanTitle,
+            anchorTurnId: effectiveAnchorTurnId,
+            title: cleanTitle || "Nhánh phụ mới",
           });
           break;
         case "edit":
@@ -231,6 +251,7 @@ export function BranchActionDialog({
     !mutation.isPending &&
     validEdit &&
     (!needsTitle || archivedBranch || Boolean(title.trim())) &&
+    (kind !== "create" || Boolean(effectiveAnchorTurnId)) &&
     (!needsSelection || selected.length > 0) &&
     (!jobId || (review && Boolean(draftText.trim())));
   const submit = (event: FormEvent) => {
@@ -269,15 +290,25 @@ export function BranchActionDialog({
           )}
           {!preview && !jobId && (
             <>
-              {(needsTitle || kind === "rollover" || kind === "macro-fork") && (
+              {(needsTitle ||
+                kind === "create" ||
+                kind === "rollover" ||
+                kind === "macro-fork") && (
                 <label className="block space-y-1 text-sm">
                   <span>
-                    Tên {needsTitle ? "nhánh phụ" : "Main Stage (tùy chọn)"}
+                    {kind === "create" || needsTitle
+                      ? "Tên nhánh phụ"
+                      : "Tên Main Stage (tùy chọn)"}
                   </span>
                   <Input
                     value={title}
                     required={needsTitle && !archivedBranch}
                     disabled={archivedBranch}
+                    placeholder={
+                      kind === "create"
+                        ? "Để trống để AI tự đặt tên theo cuộc trò chuyện"
+                        : undefined
+                    }
                     onChange={(event) => setTitle(event.target.value)}
                   />
                   {archivedBranch && (
@@ -307,7 +338,34 @@ export function BranchActionDialog({
                   </Select>
                 </label>
               )}
-              {kind === "retroactive" && (
+              {action.kind === "create" && !action.turn && (
+                turnsLoading ? (
+                  <p className="text-sm text-muted-foreground">
+                    Đang tải danh sách lượt của Main Stage…
+                  </p>
+                ) : anchorCandidates.length === 0 ? (
+                  <AlertBanner
+                    variant="warning"
+                    title="Chưa có lượt hội thoại để neo nhánh phụ"
+                    description="Hãy gửi ít nhất 1 tin nhắn trong Main Stage này trước khi tạo nhánh phụ."
+                  />
+                ) : (
+                  <label className="block space-y-1 text-sm">
+                    <span>Neo từ lượt Main</span>
+                    <Select
+                      value={effectiveAnchorTurnId}
+                      onChange={(event) => setAnchorTurnId(event.target.value)}
+                    >
+                      {anchorCandidates.map((turn) => (
+                        <option key={turn.id} value={turn.id}>
+                          {formatAnchorTurnLabel(turn)}
+                        </option>
+                      ))}
+                    </Select>
+                  </label>
+                )
+              )}
+              {action.kind === "retroactive" && (
                 <p className="text-sm">
                   Chọn các lượt liên tiếp sau lượt neo #{action.turn.sequenceNo}
                   .

@@ -53,6 +53,8 @@ import com.contextflow.context.repository.StageScopeRecord;
 import com.contextflow.context.repository.UserIntelligenceRecord;
 import com.contextflow.context.service.ContextCompilerService;
 import com.contextflow.identity.service.CurrentUserProvider;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -219,8 +221,9 @@ public class ContextCompilerServiceImpl implements ContextCompilerService {
                                                 : List.of())
                                 .build());
 
+        Map<String, String> normalizedQuoteAliases = new HashMap<>();
         List<BudgetExplicitRefDto> rawExplicitRefs =
-                mapExplicitReferences(request.getExplicitReferences());
+                mapExplicitReferences(request.getExplicitReferences(), normalizedQuoteAliases);
         List<BudgetHistoryItemDto> rawHistoryItems = mapHistoryItems(nonActiveHistory);
         List<BudgetKnowledgeItemDto> rawKbItems = mapKnowledgeItems(kbResult.getItems());
 
@@ -268,6 +271,7 @@ public class ContextCompilerServiceImpl implements ContextCompilerService {
                                     record.getLinkStatus() != null
                                             ? record.getLinkStatus()
                                             : "AVAILABLE")
+                            .createdAt(formatTimestamp(record.getConfirmedAt()))
                             .build());
         }
 
@@ -313,6 +317,7 @@ public class ContextCompilerServiceImpl implements ContextCompilerService {
         List<ContentBlockDto> userBlocks =
                 rewriteDeduplicatedQuoteRefs(
                         request.getCurrentUserContentBlocks(),
+                        normalizedQuoteAliases,
                         deduplicated.getExplicitReferenceAliases());
 
         PromptEnvelopeDto envelope =
@@ -447,6 +452,7 @@ public class ContextCompilerServiceImpl implements ContextCompilerService {
                                 ? List.of()
                                 : turn.getNativeOutputSteps())
                 .userContentBlocks(orderedContentBlocks.isEmpty() ? null : orderedContentBlocks)
+                .createdAt(formatTimestamp(turn.getCreatedAt()))
                 .build();
     }
 
@@ -461,17 +467,33 @@ public class ContextCompilerServiceImpl implements ContextCompilerService {
     }
 
     private static List<BudgetExplicitRefDto> mapExplicitReferences(
-            List<ExplicitReferenceInputDto> inputs) {
+            List<ExplicitReferenceInputDto> inputs, Map<String, String> normalizedAliases) {
         if (inputs == null || inputs.isEmpty()) {
             return List.of();
         }
+        Set<String> usedAliases = new HashSet<>();
+        for (ExplicitReferenceInputDto input : inputs) {
+            String rawLocalId = input.getLocalId();
+            if (rawLocalId != null && !rawLocalId.isBlank() && !isUuidLike(rawLocalId)) {
+                usedAliases.add(rawLocalId);
+            }
+        }
+        int seq = 1;
         List<BudgetExplicitRefDto> mapped = new ArrayList<>(inputs.size());
-        for (int i = 0; i < inputs.size(); i++) {
-            ExplicitReferenceInputDto input = inputs.get(i);
-            String alias =
-                    input.getLocalId() != null && !input.getLocalId().isBlank()
-                            ? input.getLocalId()
-                            : "ref_" + (i + 1);
+        for (ExplicitReferenceInputDto input : inputs) {
+            String rawLocalId = input.getLocalId();
+            String alias;
+            if (rawLocalId != null && !rawLocalId.isBlank() && !isUuidLike(rawLocalId)) {
+                alias = rawLocalId;
+            } else {
+                String prefix = "QUOTE".equals(input.getKind()) ? "quote_" : "ref_";
+                do {
+                    alias = prefix + seq++;
+                } while (!usedAliases.add(alias));
+                if (rawLocalId != null && !rawLocalId.isBlank()) {
+                    normalizedAliases.put(rawLocalId, alias);
+                }
+            }
             ExplicitReferenceItemDto wire =
                     ExplicitReferenceItemDto.builder()
                             .kind(input.getKind() != null ? input.getKind() : "QUOTE")
@@ -518,6 +540,7 @@ public class ContextCompilerServiceImpl implements ContextCompilerService {
                             .authority("CONVERSATION_HISTORY")
                             .sourceRevision(String.valueOf(hist.getSourceRevision()))
                             .sourceLinkStatus("AVAILABLE")
+                            .createdAt(formatTimestamp(hist.getCreatedAt()))
                             .build();
             items.add(
                     BudgetHistoryItemDto.builder()
@@ -560,6 +583,7 @@ public class ContextCompilerServiceImpl implements ContextCompilerService {
                                     candidate.getLinkStatus() != null
                                             ? candidate.getLinkStatus()
                                             : "AVAILABLE")
+                            .createdAt(formatTimestamp(candidate.getCreatedAt()))
                             .build();
             items.add(
                     BudgetKnowledgeItemDto.builder()
@@ -577,27 +601,64 @@ public class ContextCompilerServiceImpl implements ContextCompilerService {
     }
 
     private static List<ContentBlockDto> rewriteDeduplicatedQuoteRefs(
-            List<ContentBlockDto> blocks, Map<String, String> explicitReferenceAliases) {
+            List<ContentBlockDto> blocks,
+            Map<String, String> normalizedAliases,
+            Map<String, String> deduplicatedAliases) {
         if (blocks == null || blocks.isEmpty()) {
             return List.of();
         }
-        if (explicitReferenceAliases == null || explicitReferenceAliases.isEmpty()) {
-            return new ArrayList<>(blocks);
-        }
         List<ContentBlockDto> rewritten = new ArrayList<>(blocks.size());
+        int fallbackIdx = 1;
         for (ContentBlockDto block : blocks) {
             if (block != null
                     && "QUOTE_REF".equals(block.getType())
-                    && block.getQuoteRefId() != null
-                    && explicitReferenceAliases.containsKey(block.getQuoteRefId())) {
-                rewritten.add(
-                        ContentBlockDto.quoteRefBlock(
-                                explicitReferenceAliases.get(block.getQuoteRefId())));
+                    && block.getQuoteRefId() != null) {
+                String resolved =
+                        normalizedAliases.getOrDefault(
+                                block.getQuoteRefId(), block.getQuoteRefId());
+                if (deduplicatedAliases != null && deduplicatedAliases.containsKey(resolved)) {
+                    resolved = deduplicatedAliases.get(resolved);
+                }
+                if (isUuidLike(resolved)) {
+                    resolved = "quote_ref_" + fallbackIdx++;
+                }
+                rewritten.add(ContentBlockDto.quoteRefBlock(resolved));
             } else {
                 rewritten.add(block);
             }
         }
         return rewritten;
+    }
+
+    private static boolean isUuidLike(String value) {
+        if (value == null) {
+            return false;
+        }
+        String s = value.trim();
+        if (s.regionMatches(true, 0, "urn:uuid:", 0, 9)) {
+            s = s.substring(9);
+        }
+        if (s.length() >= 2 && s.startsWith("{") && s.endsWith("}")) {
+            s = s.substring(1, s.length() - 1);
+        }
+        StringBuilder hex = new StringBuilder(32);
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (c == '-') {
+                continue;
+            }
+            boolean isHex =
+                    (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F');
+            if (!isHex) {
+                return false;
+            }
+            hex.append(c);
+        }
+        return hex.length() == 32;
+    }
+
+    private static String formatTimestamp(Instant ts) {
+        return ts == null ? null : ts.truncatedTo(ChronoUnit.SECONDS).toString();
     }
 
     private static String extractQueryText(List<ContentBlockDto> blocks) {

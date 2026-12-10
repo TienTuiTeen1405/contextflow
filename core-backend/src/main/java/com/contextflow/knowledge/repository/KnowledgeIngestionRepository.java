@@ -166,6 +166,34 @@ public class KnowledgeIngestionRepository {
         return rows.stream().findFirst();
     }
 
+    public Optional<UUID> updateLiveMainTurnDistilledContent(
+            UUID projectId, UUID turnId, long nextRevision, String title, String content) {
+        List<UUID> ids =
+                jdbcTemplate.query(
+                        """
+                        UPDATE contextflow.knowledge_items
+                        SET source_revision = ?,
+                            title = ?,
+                            content = ?,
+                            updated_at = now()
+                        WHERE project_id = ?
+                          AND item_type = 'MAIN_TURN'
+                          AND source_turn_id = ?
+                          AND is_active = true
+                          AND soft_deleted_at IS NULL
+                          AND source_revision < ?
+                        RETURNING id
+                        """,
+                        (rs, rowNum) -> rs.getObject("id", UUID.class),
+                        nextRevision,
+                        title,
+                        content,
+                        projectId,
+                        turnId,
+                        nextRevision);
+        return ids.stream().findFirst();
+    }
+
     /**
      * Deactivates an existing MAIN_TURN knowledge_item when a strictly newer revision filters down
      * to blank indexable content (e.g. only excluded sub-branch quotes remain).

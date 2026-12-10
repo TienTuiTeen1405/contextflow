@@ -263,7 +263,12 @@ public class WorkspaceLookupRepository {
     }
 
     public String formatTurnCanonical(String userBlocksJson, String assistantText) {
-        String userText = extractUserText(objectMapper, userBlocksJson);
+        return formatTurnCanonical(objectMapper, userBlocksJson, assistantText);
+    }
+
+    public static String formatTurnCanonical(
+            ObjectMapper mapper, String userBlocksJson, String assistantText) {
+        String userText = extractUserText(mapper, userBlocksJson);
         String assistant = assistantText == null ? "" : assistantText;
         return "User: " + userText + "\nAssistant: " + assistant;
     }

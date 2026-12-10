@@ -7,6 +7,7 @@ import {
   type DeletionTarget,
 } from "./deletion-session-dialog";
 import { ChaptersDialog } from "./chapters-dialog";
+import { BranchActionDialog } from "./branch-action-dialog";
 import type { SubBranchOutline } from "../api/branch.api";
 import { useEffect, useState, type FormEvent } from "react";
 import {
@@ -46,6 +47,7 @@ import { useWorkspaceUi } from "@/store/workspace-ui.store";
 import type {
   ConversationView,
   ProjectWritableStatus,
+  StageView,
 } from "../api/conversation.api";
 import type { QuoteInput } from "../api/chat.api";
 import {
@@ -196,10 +198,12 @@ export function ProjectWorkspaceScreen({
   const [editingConversation, setEditingConversation] =
     useState<ConversationView | null>(null);
   const [mobileLeftOpen, setMobileLeftOpen] = useState(false);
-  const [pendingQuotesState, setPendingQuotesState] = useState<{
-    scopeKey: string;
-    items: QuoteInput[];
-  }>({ scopeKey: "", items: [] });
+  const [createBranchStage, setCreateBranchStage] = useState<StageView | null>(
+    null,
+  );
+  const [pendingQuotesByScope, setPendingQuotesByScope] = useState<
+    Record<string, QuoteInput[]>
+  >({});
 
   useEffect(() => {
     return () => {
@@ -266,15 +270,19 @@ export function ProjectWorkspaceScreen({
     activeStage?.id,
     { limit: 50 },
   );
+  const createBranchTurnsQuery = useStageTurns(
+    user?.id,
+    projectId,
+    createBranchStage?.id,
+    { limit: 50 },
+  );
   const stageTurnOptions = (stageTurnsPage?.items ?? []).map((turn) => ({
     id: turn.id,
     sequenceNo: turn.sequenceNo,
   }));
+  const mainScopeKey = `${activeConversation?.id ?? ""}:${activeStage?.id ?? ""}:main`;
   const activeScopeKey = `${activeConversation?.id ?? ""}:${activeStage?.id ?? ""}:${activeBranch?.id ?? "main"}`;
-  const pendingQuotes =
-    pendingQuotesState.scopeKey === activeScopeKey
-      ? pendingQuotesState.items
-      : [];
+  const pendingQuotes = pendingQuotesByScope[activeScopeKey] ?? [];
 
   if (userLoading || projectLoading || conversationsLoading) {
     return (
@@ -323,6 +331,7 @@ export function ProjectWorkspaceScreen({
 
   const handleSelectConversation = (conv: ConversationView) => {
     setChaptersOpen(false);
+    setCreateBranchStage(null);
     setSelectedBranchId(undefined);
     setSelectedConversationId(conv.id);
     setSelectedStageId(conv.mainStageId);
@@ -376,6 +385,14 @@ export function ProjectWorkspaceScreen({
       onSelectStage={handleSelectStage}
       activeBranch={activeBranch}
       onSelectBranch={handleSelectBranch}
+      onCreateBranch={
+        activeConversation?.status === "ACTIVE" && project?.status === "ACTIVE"
+          ? (stage) => {
+              setMobileLeftOpen(false);
+              setCreateBranchStage(stage);
+            }
+          : undefined
+      }
       onManageChapters={
         canManageChapters
           ? () => {
@@ -444,15 +461,17 @@ export function ProjectWorkspaceScreen({
         }
         handleSelectStage(stageId);
       }}
-      onAttachQuote={(quote) => {
+      isInSubBranch={Boolean(activeBranch)}
+      onAttachQuote={(quote, target = "current") => {
         if (!activeConversation || !activeStage) return;
-        setPendingQuotesState((prev) => {
-          const current = prev.scopeKey === activeScopeKey ? prev.items : [];
-          return {
-            scopeKey: activeScopeKey,
-            items: [...current, quote],
-          };
-        });
+        const targetScopeKey = target === "main" ? mainScopeKey : activeScopeKey;
+        setPendingQuotesByScope((prev) => ({
+          ...prev,
+          [targetScopeKey]: [...(prev[targetScopeKey] ?? []), quote],
+        }));
+        if (target === "main" && activeBranch) {
+          setSelectedBranchId(undefined);
+        }
       }}
       onClose={() => setRightPanelOpen(false)}
     />
@@ -631,16 +650,18 @@ export function ProjectWorkspaceScreen({
               onSelectStage={handleSelectStage}
               pendingQuotes={pendingQuotes}
               onRemovePendingQuote={(quoteRefId) =>
-                setPendingQuotesState((prev) => ({
-                  scopeKey: activeScopeKey,
-                  items:
-                    prev.scopeKey === activeScopeKey
-                      ? prev.items.filter((q) => q.quoteRefId !== quoteRefId)
-                      : [],
+                setPendingQuotesByScope((prev) => ({
+                  ...prev,
+                  [activeScopeKey]: (prev[activeScopeKey] ?? []).filter(
+                    (q) => q.quoteRefId !== quoteRefId,
+                  ),
                 }))
               }
               onClearPendingQuotes={() =>
-                setPendingQuotesState({ scopeKey: activeScopeKey, items: [] })
+                setPendingQuotesByScope((prev) => ({
+                  ...prev,
+                  [activeScopeKey]: [],
+                }))
               }
             />
           ) : (
@@ -701,6 +722,21 @@ export function ProjectWorkspaceScreen({
           conversationId={activeConversation.id}
           stageId={activeStage.id}
           onClose={() => setChaptersOpen(false)}
+        />
+      )}
+      {createBranchStage && activeConversation && (
+        <BranchActionDialog
+          key={`create-branch-${createBranchStage.id}`}
+          action={{ kind: "create" }}
+          userId={userId}
+          projectId={projectId}
+          conversationId={activeConversation.id}
+          stageId={createBranchStage.id}
+          turns={createBranchTurnsQuery.data?.items ?? []}
+          turnsLoading={createBranchTurnsQuery.isLoading}
+          onClose={() => setCreateBranchStage(null)}
+          onSelectBranch={handleSelectBranch}
+          onSelectStage={handleSelectStage}
         />
       )}
       {deletionTarget && (
