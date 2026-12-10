@@ -30,6 +30,8 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 @Service
 @Slf4j
@@ -111,6 +113,44 @@ public class SotAutoDistillationService {
                                         assistantText)));
     }
 
+    public void distillConfirmedKnowledgeAsync(
+            UUID userId,
+            UUID projectId,
+            UUID knowledgeItemId,
+            String evidenceLabel,
+            String content) {
+        if (!autoDistillEnabled
+                || knowledgeItemId == null
+                || content == null
+                || content.isBlank()) {
+            return;
+        }
+        Runnable dispatch =
+                () ->
+                        executor.submit(() ->
+                                runWithUserAuth(
+                                        userId,
+                                        "Auto SoT distillation failed for KB item "
+                                                + knowledgeItemId,
+                                        () ->
+                                                distillConfirmedKnowledgeNow(
+                                                        projectId,
+                                                        knowledgeItemId,
+                                                        evidenceLabel,
+                                                        content)));
+        if (TransactionSynchronizationManager.isActualTransactionActive()) {
+            TransactionSynchronizationManager.registerSynchronization(
+                    new TransactionSynchronization() {
+                        @Override
+                        public void afterCommit() {
+                            dispatch.run();
+                        }
+                    });
+        } else {
+            dispatch.run();
+        }
+    }
+
     public void autoTitleSubBranchAsync(
             UUID userId,
             UUID projectId,
@@ -176,6 +216,105 @@ public class SotAutoDistillationService {
             return;
         }
 
+        ActiveSotContext sotContext = loadActiveSotContext(projectId);
+
+        String turnText = "User: " + safeTrim(userText) + "\nAssistant: " + safeTrim(assistantText);
+        JsonNode wire =
+                generateAiClient.generateSotDistillation(
+                        UUID.randomUUID(),
+                        UUID.randomUUID(),
+                        credOpt.get().getApiKey(),
+                        modelConfig.getPrimaryModel(),
+                        modelConfig.getApiInterface(),
+                        turnText,
+                        sotContext.sources());
+
+        JsonNode parsed = wire.path("parsed_json");
+        if (!parsed.isObject()) {
+            return;
+        }
+
+        String kbTitle = parsed.path("kb_title").asText("").trim();
+        String kbSummary = parsed.path("kb_summary").asText("").trim();
+        if (!kbTitle.isBlank() && !kbSummary.isBlank()) {
+            try {
+                knowledgeIngestionService.reingestDistilledMainTurn(
+                        projectId, mainStageId, turnId, sourceRevision, kbTitle, kbSummary);
+            } catch (RuntimeException ex) {
+                log.warn("Auto KB distillation failed for turn {}", turnId, ex);
+            }
+        }
+
+        String suggestedTitle = sanitizeSuggestedTitle(parsed.path("suggested_title").asText(""));
+        if (suggestedTitle.isBlank()) {
+            suggestedTitle = sanitizeSuggestedTitle(kbTitle);
+        }
+        if (!suggestedTitle.isBlank()) {
+            maybeAutoRenameMainStage(projectId, mainStageId, suggestedTitle);
+        }
+
+        applyDistilledSotDecision(
+                projectId,
+                "auto-sot-" + turnId,
+                new SotEvidenceInput("MAIN_TURN", turnId, "Turn #" + sequenceNo),
+                parsed,
+                sotContext.aliasToId());
+    }
+
+    void distillConfirmedKnowledgeNow(
+            UUID projectId, UUID knowledgeItemId, String evidenceLabel, String content) {
+        if (!autoDistillEnabled || knowledgeItemId == null || safeTrim(content).isBlank()) {
+            return;
+        }
+        Optional<DecryptedCredentialSnapshot> credOpt =
+                credentialDispatchService.resolveActivePlatformCredentialForDispatch();
+        if (credOpt.isEmpty()) {
+            log.debug(
+                    "Skipping auto SoT distillation for KB item {}: no active platform key",
+                    knowledgeItemId);
+            return;
+        }
+        TaskModelConfig modelConfig;
+        try {
+            modelConfig = continuityEpochService.resolveChatModelConfig(DISTILL_TASK_TYPE);
+        } catch (RuntimeException ex) {
+            log.debug(
+                    "Skipping auto SoT distillation for KB item {}: {}",
+                    knowledgeItemId,
+                    ex.getMessage());
+            return;
+        }
+
+        ActiveSotContext sotContext = loadActiveSotContext(projectId);
+        String noteText =
+                "Confirmed Knowledge Note (user-approved decision update):\n" + safeTrim(content);
+        JsonNode wire =
+                generateAiClient.generateSotDistillation(
+                        UUID.randomUUID(),
+                        UUID.randomUUID(),
+                        credOpt.get().getApiKey(),
+                        modelConfig.getPrimaryModel(),
+                        modelConfig.getApiInterface(),
+                        noteText,
+                        sotContext.sources());
+        JsonNode parsed = wire.path("parsed_json");
+        if (!parsed.isObject()) {
+            return;
+        }
+
+        String label =
+                evidenceLabel == null || evidenceLabel.isBlank()
+                        ? "Condensed Context Note"
+                        : evidenceLabel;
+        applyDistilledSotDecision(
+                projectId,
+                "auto-sot-kb-" + knowledgeItemId,
+                new SotEvidenceInput("KB_ITEM", knowledgeItemId, label),
+                parsed,
+                sotContext.aliasToId());
+    }
+
+    private ActiveSotContext loadActiveSotContext(UUID projectId) {
         List<SotDecision> activeDecisions =
                 sotDecisionRepository.findByProjectIdAndStatusOrderByConfirmedAtDesc(
                         projectId, "ACTIVE");
@@ -204,42 +343,15 @@ public class SotAutoDistillationService {
                                     + "]: "
                                     + d.getDecisionContent()));
         }
+        return new ActiveSotContext(aliasToId, activeSotSources);
+    }
 
-        String turnText = "User: " + safeTrim(userText) + "\nAssistant: " + safeTrim(assistantText);
-        JsonNode wire =
-                generateAiClient.generateSotDistillation(
-                        UUID.randomUUID(),
-                        UUID.randomUUID(),
-                        credOpt.get().getApiKey(),
-                        modelConfig.getPrimaryModel(),
-                        modelConfig.getApiInterface(),
-                        turnText,
-                        activeSotSources);
-
-        JsonNode parsed = wire.path("parsed_json");
-        if (!parsed.isObject()) {
-            return;
-        }
-
-        String kbTitle = parsed.path("kb_title").asText("").trim();
-        String kbSummary = parsed.path("kb_summary").asText("").trim();
-        if (!kbTitle.isBlank() && !kbSummary.isBlank()) {
-            try {
-                knowledgeIngestionService.reingestDistilledMainTurn(
-                        projectId, mainStageId, turnId, sourceRevision, kbTitle, kbSummary);
-            } catch (RuntimeException ex) {
-                log.warn("Auto KB distillation failed for turn {}", turnId, ex);
-            }
-        }
-
-        String suggestedTitle = sanitizeSuggestedTitle(parsed.path("suggested_title").asText(""));
-        if (suggestedTitle.isBlank()) {
-            suggestedTitle = sanitizeSuggestedTitle(kbTitle);
-        }
-        if (!suggestedTitle.isBlank()) {
-            maybeAutoRenameMainStage(projectId, mainStageId, suggestedTitle);
-        }
-
+    private void applyDistilledSotDecision(
+            UUID projectId,
+            String idempotencyKey,
+            SotEvidenceInput evidence,
+            JsonNode parsed,
+            Map<String, UUID> aliasToId) {
         if (!parsed.path("has_decision").asBoolean(false)) {
             return;
         }
@@ -270,8 +382,7 @@ public class SotAutoDistillationService {
                         scopeDescription,
                         decisionContent,
                         rationale,
-                        List.of(new SotEvidenceInput("MAIN_TURN", turnId, "Turn #" + sequenceNo)));
-        String idempotencyKey = "auto-sot-" + turnId;
+                        List.of(evidence));
 
         if ("SUPERSEDE".equals(action) && aliasToId.containsKey(targetRef)) {
             sotDecisionService.supersede(
@@ -280,6 +391,9 @@ public class SotAutoDistillationService {
             sotDecisionService.create(projectId, idempotencyKey, request);
         }
     }
+
+    private record ActiveSotContext(
+            Map<String, UUID> aliasToId, List<Map<String, Object>> sources) {}
 
     void autoTitleSubBranchNow(
             UUID projectId,

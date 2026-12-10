@@ -8,7 +8,9 @@ import com.contextflow.conversation.dto.*;
 import com.contextflow.conversation.entity.SubBranch;
 import com.contextflow.conversation.repository.*;
 import com.contextflow.conversation.service.*;
+import com.contextflow.identity.service.CurrentUserProvider;
 import com.contextflow.knowledge.service.*;
+import com.contextflow.sot.service.SotAutoDistillationService;
 import java.util.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -30,6 +32,8 @@ public class BranchMutationServiceImpl implements BranchMutationService {
     private final WorkspaceOperation operations;
     private final OperationReceiptService hashing;
     private final ContextBoxRecorder contextBoxRecorder;
+    private final CurrentUserProvider currentUserProvider;
+    private final SotAutoDistillationService sotAutoDistillationService;
 
     @Override
     @Transactional(readOnly = true)
@@ -166,10 +170,11 @@ public class BranchMutationServiceImpl implements BranchMutationService {
         if (new HashSet<>(request.getTurnIds()).size() != request.getTurnIds().size())
             throw ApiProblem.invalid("Duplicate turnIds.");
         List<UUID> items = new ArrayList<>();
+        UUID userId = currentUserProvider.getCurrentUserId();
         for (UUID turn : request.getTurnIds()) {
             boolean restored = turns.cameFromMain(project, turn);
             String transcript = turns.transcript(project, turn, restored);
-            items.add(
+            UUID itemId =
                     knowledge.saveSelection(
                             project,
                             conversation,
@@ -177,9 +182,12 @@ public class BranchMutationServiceImpl implements BranchMutationService {
                             branch,
                             turn,
                             transcript,
-                            restored));
+                            restored);
+            items.add(itemId);
             contextBoxRecorder.recordNavigationTarget(
                     project, conversation, "TURN", turn, transcript);
+            sotAutoDistillationService.distillConfirmedKnowledgeAsync(
+                    userId, project, itemId, "Sub-Branch Merge", transcript);
         }
         MutationResult result = new MutationResult();
         result.setKnowledgeItemIds(items);

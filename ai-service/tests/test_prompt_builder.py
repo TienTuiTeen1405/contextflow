@@ -140,6 +140,8 @@ def test_prompt_builder_maps_blocks_a_to_e_with_strict_system_boundary() -> None
     # System instruction contains Block A, governance, and C.instructions in priority order.
     assert "<platform_policy>Synthetic test policy.</platform_policy>" in built.system_instruction
     assert "<governance_instructions>" in built.system_instruction
+    assert "never emit internal XML" in built.system_instruction
+    assert "CONDENSED_CONTEXT_NOTE" in built.system_instruction
     assert "MANDATORY_HIGH" in built.system_instruction
     assert "MANDATORY_LOW" in built.system_instruction
     assert built.system_instruction.index("MANDATORY_HIGH") < built.system_instruction.index(
@@ -452,7 +454,7 @@ def test_prompt_builder_renders_created_at_timestamps_when_present() -> None:
 
     built = PromptBuilder().build(contracts.PromptEnvelope.model_validate(prompt_data))
 
-    assert "compare their created_at timestamps" in built.system_instruction
+    assert "compare their exact ISO-8601 created_at timestamps" in built.system_instruction
     assert 'created_at="2026-12-09T09:40:47Z"' in (built.input_turns[0].content or "")
     final_turn = built.input_turns[-1].content or ""
     assert (

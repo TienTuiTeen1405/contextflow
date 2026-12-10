@@ -10,6 +10,7 @@ import com.contextflow.credential.service.PlatformJobCredential;
 import com.contextflow.identity.service.CurrentUserProvider;
 import com.contextflow.knowledge.dto.KnowledgeItemType;
 import com.contextflow.knowledge.service.BranchKnowledgeService;
+import com.contextflow.sot.service.SotAutoDistillationService;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -29,6 +30,7 @@ public class WorkspaceGenerationServiceImpl implements WorkspaceGenerationServic
     private final WorkspaceOperation operations;
     private final PlatformJobCredential credentials;
     private final BranchKnowledgeService knowledge;
+    private final SotAutoDistillationService sotAutoDistillationService;
     private final ObjectMapper json;
 
     @Override
@@ -183,6 +185,8 @@ public class WorkspaceGenerationServiceImpl implements WorkspaceGenerationServic
         data.put("knowledgeItemId", item.toString())
                 .put("confirmedHash", OperationReceiptService.sha256HexLfNormalized(content));
         jobs.finish(job, data, "COMPLETED");
+        sotAutoDistillationService.distillConfirmedKnowledgeAsync(
+                identity.getCurrentUserId(), project, item, "Condensed Context Note", content);
         return new KnowledgeConfirmationResponse(item);
     }
 

@@ -399,4 +399,64 @@ class SotAutoDistillationServiceTest {
                         any(), any(), anyString(), anyString(), anyString(), anyString());
         verify(subBranchRepository, never()).save(customBranch);
     }
+
+    @Test
+    void supersedesExistingSotDecisionWhenConfirmedKnowledgeNoteUpdatesDecision() {
+        UUID projectId = UUID.randomUUID();
+        UUID existingSotId = UUID.randomUUID();
+        UUID kbItemId = UUID.randomUUID();
+
+        SotDecision existing = new SotDecision();
+        existing.setId(existingSotId);
+        existing.setTitle("Ngôn ngữ dự án: Tiếng Trung");
+        existing.setScopeDescription("Toàn dự án");
+        existing.setDecisionContent("Dự án chuyển sang học tiếng Trung.");
+        existing.setSourceRevision(1L);
+        when(sotDecisionRepository.findByProjectIdAndStatusOrderByConfirmedAtDesc(
+                        projectId, "ACTIVE"))
+                .thenReturn(List.of(existing));
+
+        ObjectNode parsed = JSON.createObjectNode();
+        parsed.put("has_decision", true);
+        parsed.put("action", "SUPERSEDE");
+        parsed.put("target_decision_ref", "sot_1");
+        parsed.put("title", "Ngôn ngữ dự án: Tiếng Anh");
+        parsed.put("scope_description", "Toàn dự án");
+        parsed.put("decision_content", "Dự án chuyển sang học tiếng Anh.");
+        parsed.put("rationale", "Người dùng chốt lại mục tiêu học tiếng Anh từ nhánh phụ.");
+        parsed.put("kb_title", "");
+        parsed.put("kb_summary", "");
+        parsed.put("suggested_title", "");
+        ObjectNode wire = JSON.createObjectNode();
+        wire.set("parsed_json", parsed);
+        when(generateAiClient.generateSotDistillation(
+                        any(),
+                        any(),
+                        anyString(),
+                        anyString(),
+                        anyString(),
+                        anyString(),
+                        anyList()))
+                .thenReturn(wire);
+
+        service.distillConfirmedKnowledgeNow(
+                projectId,
+                kbItemId,
+                "Condensed Context Note",
+                "Người dùng chốt chuyển dự án sang học tiếng Anh.");
+
+        ArgumentCaptor<SotDecisionCreateRequest> captor =
+                ArgumentCaptor.forClass(SotDecisionCreateRequest.class);
+        verify(sotDecisionService)
+                .supersede(
+                        eq(projectId),
+                        eq(existingSotId),
+                        eq("auto-sot-kb-" + kbItemId),
+                        captor.capture());
+        SotDecisionCreateRequest req = captor.getValue();
+        assertEquals("Ngôn ngữ dự án: Tiếng Anh", req.getTitle());
+        assertEquals("KB_ITEM", req.getEvidences().getFirst().getEvidenceKind());
+        assertEquals(kbItemId, req.getEvidences().getFirst().getEvidenceSourceId());
+        verifyNoInteractions(knowledgeIngestionService);
+    }
 }

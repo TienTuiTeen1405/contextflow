@@ -18,13 +18,25 @@ export interface ParsedSotReply {
 const COMPLETE_SOT_FENCE_RE =
   /```sot-suggestion[ \t]*\r?\n([\s\S]*?)\r?\n?[ \t]*```/i;
 const INCOMPLETE_SOT_FENCE_RE = /```sot-suggestion[\s\S]*$/i;
+const COMPLETE_CONFLICT_NOTICE_RE =
+  /<source_conflict_notice>[\s\S]*?<\/source_conflict_notice>/gi;
+const INCOMPLETE_CONFLICT_NOTICE_RE = /<source_conflict_notice[\s\S]*$/i;
+
+function stripInternalXmlNotices(text: string): string {
+  return text
+    .replace(COMPLETE_CONFLICT_NOTICE_RE, "")
+    .replace(INCOMPLETE_CONFLICT_NOTICE_RE, "")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
 
 function readNonEmptyString(value: unknown): string {
   return typeof value === "string" ? value.trim() : "";
 }
 
 export function parseSotSuggestionFromReply(text: string): ParsedSotReply {
-  const completeMatch = COMPLETE_SOT_FENCE_RE.exec(text);
+  const sanitizedText = stripInternalXmlNotices(text);
+  const completeMatch = COMPLETE_SOT_FENCE_RE.exec(sanitizedText);
   if (completeMatch) {
     try {
       const parsed = JSON.parse(completeMatch[1].trim()) as Record<
@@ -35,7 +47,7 @@ export function parseSotSuggestionFromReply(text: string): ParsedSotReply {
       const decisionContent = readNonEmptyString(parsed.decisionContent);
       if (!title || !decisionContent) {
         return {
-          cleanMarkdown: text,
+          cleanMarkdown: sanitizedText,
           suggestion: null,
           hasIncompleteSuggestionBlock: false,
         };
@@ -47,8 +59,8 @@ export function parseSotSuggestionFromReply(text: string): ParsedSotReply {
       const action =
         parsed.action === "SUPERSEDE" ? "SUPERSEDE" : "CREATE";
 
-      const before = text.slice(0, completeMatch.index).trimEnd();
-      const after = text
+      const before = sanitizedText.slice(0, completeMatch.index).trimEnd();
+      const after = sanitizedText
         .slice(completeMatch.index + completeMatch[0].length)
         .trimStart();
       const cleanMarkdown = [before, after].filter(Boolean).join("\n\n");
@@ -67,24 +79,24 @@ export function parseSotSuggestionFromReply(text: string): ParsedSotReply {
       };
     } catch {
       return {
-        cleanMarkdown: text,
+        cleanMarkdown: sanitizedText,
         suggestion: null,
         hasIncompleteSuggestionBlock: false,
       };
     }
   }
 
-  const incompleteMatch = INCOMPLETE_SOT_FENCE_RE.exec(text);
+  const incompleteMatch = INCOMPLETE_SOT_FENCE_RE.exec(sanitizedText);
   if (incompleteMatch) {
     return {
-      cleanMarkdown: text.slice(0, incompleteMatch.index).trimEnd(),
+      cleanMarkdown: sanitizedText.slice(0, incompleteMatch.index).trimEnd(),
       suggestion: null,
       hasIncompleteSuggestionBlock: true,
     };
   }
 
   return {
-    cleanMarkdown: text,
+    cleanMarkdown: sanitizedText,
     suggestion: null,
     hasIncompleteSuggestionBlock: false,
   };

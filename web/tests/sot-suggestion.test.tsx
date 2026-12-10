@@ -69,6 +69,23 @@ test("parseSotSuggestionFromReply strips legacy sot-suggestion blocks cleanly", 
   const parsedStreaming = parseSotSuggestionFromReply(streaming);
   expect(parsedStreaming.cleanMarkdown).toBe("Đang trả lời.");
   expect(parsedStreaming.hasIncompleteSuggestionBlock).toBe(true);
+
+  const leakedNotice = [
+    "<source_conflict_notice>",
+    "Knowledge Base entry kb_1 conflicts with turn_2.",
+    "</source_conflict_notice>",
+    "",
+    "Dự án hiện tại đang học tiếng Anh.",
+  ].join("\n");
+  expect(parseSotSuggestionFromReply(leakedNotice).cleanMarkdown).toBe(
+    "Dự án hiện tại đang học tiếng Anh.",
+  );
+
+  const streamingNotice =
+    "Dự án hiện tại đang học tiếng Anh.\n<source_conflict_notice>\nkb_1";
+  expect(parseSotSuggestionFromReply(streamingNotice).cleanMarkdown).toBe(
+    "Dự án hiện tại đang học tiếng Anh.",
+  );
 });
 
 test("StageChatPanel renders clean turns without manual SoT controls or raw suggestion JSON", async () => {

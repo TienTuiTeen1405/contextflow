@@ -230,10 +230,26 @@ export function BranchActionDialog({
         queryClient.invalidateQueries({
           queryKey: ["user", userId, "project", projectId, "knowledge-items"],
         }),
+        ...(kind === "merge" || kind === "condense"
+          ? [
+              queryClient.invalidateQueries({
+                queryKey: ["user", userId, "project", projectId, "sot-decisions"],
+              }),
+            ]
+          : []),
         queryClient.invalidateQueries({
           queryKey: queryKeys.contextBox(userId, projectId),
         }),
       ]);
+      if (kind === "merge" || kind === "condense") {
+        const refreshSot = () => {
+          void queryClient.invalidateQueries({
+            queryKey: ["user", userId, "project", projectId, "sot-decisions"],
+          });
+        };
+        window.setTimeout(refreshSot, 1500);
+        window.setTimeout(refreshSot, 4500);
+      }
       if (nextStage) onSelectStage(nextStage);
       if (nextBranch || kind === "delete") onSelectBranch(nextBranch);
       toast({
