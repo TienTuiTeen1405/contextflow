@@ -110,9 +110,14 @@ class AdminPlatformSettingsIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(3))
                 .andExpect(jsonPath("$[0].settingKey").value("max_input_tokens_soft_cap"))
+                .andExpect(jsonPath("$[0].settingValue").value(32000))
                 .andExpect(jsonPath("$[0].configured").value(false))
                 .andExpect(jsonPath("$[1].settingKey").value("explicit_ref_cap_ratio"))
-                .andExpect(jsonPath("$[2].settingKey").value("embedding_worker_tpm_limit"));
+                .andExpect(jsonPath("$[1].settingValue").value(0.30))
+                .andExpect(jsonPath("$[1].configured").value(false))
+                .andExpect(jsonPath("$[2].settingKey").value("embedding_worker_tpm_limit"))
+                .andExpect(jsonPath("$[2].settingValue").value(20000))
+                .andExpect(jsonPath("$[2].configured").value(false));
 
         performAs(
                         adminId,
@@ -140,13 +145,13 @@ class AdminPlatformSettingsIntegrationTest {
                         "ROLE_ADMIN",
                         put(ENDPOINT + "/embedding_worker_tpm_limit")
                                 .contentType(MediaType.APPLICATION_JSON)
-                                .content("{\"value\":90000}"))
+                                .content("{\"value\":20000}"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.settingValue").value(90000));
+                .andExpect(jsonPath("$.settingValue").value(20000));
 
         assertThat(contextSourceRepository.findConfiguredSoftCapTokens()).contains(48_000);
         assertThat(chatPrecheckRepository.findExplicitRefCapRatio(0.30d)).isEqualTo(0.45d);
-        assertThat(settingsRepository.findEmbeddingWorkerTpmLimit()).contains(90_000);
+        assertThat(settingsRepository.findEmbeddingWorkerTpmLimit()).contains(20_000);
     }
 
     @Test
@@ -193,6 +198,95 @@ class AdminPlatformSettingsIntegrationTest {
                         put(ENDPOINT + "/embedding_worker_tpm_limit")
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("{\"value\":\"fast\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"));
+
+        performAs(
+                        adminId,
+                        "ROLE_ADMIN",
+                        put(ENDPOINT + "/embedding_worker_tpm_limit")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"value\":19999}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"));
+
+        performAs(
+                        adminId,
+                        "ROLE_ADMIN",
+                        put(ENDPOINT + "/embedding_worker_tpm_limit")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"value\":24001}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"));
+
+        performAs(
+                        adminId,
+                        "ROLE_ADMIN",
+                        put(ENDPOINT + "/max_input_tokens_soft_cap")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"value\":128001}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"));
+        performAs(
+                        adminId,
+                        "ROLE_ADMIN",
+                        put(ENDPOINT + "/max_input_tokens_soft_cap")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"value\":32000.5}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"));
+
+        performAs(
+                        adminId,
+                        "ROLE_ADMIN",
+                        put(ENDPOINT + "/embedding_worker_tpm_limit")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"value\":22000.5}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"));
+
+        performAs(
+                        adminId,
+                        "ROLE_ADMIN",
+                        put(ENDPOINT + "/explicit_ref_cap_ratio")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"value\":null}"))
+                .andExpect(status().isBadRequest());
+
+        performAs(
+                        adminId,
+                        "ROLE_ADMIN",
+                        put(ENDPOINT + "/max_input_tokens_soft_cap")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"value\":null}"))
+                .andExpect(status().isBadRequest());
+
+        // Reject integer values outside the signed long range.
+        performAs(
+                        adminId,
+                        "ROLE_ADMIN",
+                        put(ENDPOINT + "/max_input_tokens_soft_cap")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"value\":9223372036854775808}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"));
+
+        performAs(
+                        adminId,
+                        "ROLE_ADMIN",
+                        put(ENDPOINT + "/embedding_worker_tpm_limit")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"value\":9223372036854775808}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"));
+
+        // Reject a ratio slightly greater than 1 without floating-point rounding.
+        performAs(
+                        adminId,
+                        "ROLE_ADMIN",
+                        put(ENDPOINT + "/explicit_ref_cap_ratio")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"value\":1.0000000000000000000001}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"));
     }

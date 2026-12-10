@@ -8,6 +8,7 @@ spring:
   jackson:
     deserialization:
       fail-on-unknown-properties: true
+      use-big-decimal-for-floats: true
   application:
     name: contextflow-core
 server:
