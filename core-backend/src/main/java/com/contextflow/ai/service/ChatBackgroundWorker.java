@@ -388,15 +388,15 @@ public class ChatBackgroundWorker {
                     latencyMs,
                     "COMPLETED",
                     null);
+            String userPlainText =
+                    committed.getOutcome().getRewrittenBlocks().stream()
+                            .filter(b -> "TEXT".equals(b.getType()))
+                            .map(ContentBlockInput::getText)
+                            .filter(t -> t != null && !t.isBlank())
+                            .reduce((a, b) -> a + "\n" + b)
+                            .orElse("");
             if (req.getSubBranchId() == null) {
                 ingestCommittedMainTurnSafely(req, committed, outcome.getAssistantText());
-                String userPlainText =
-                        committed.getOutcome().getRewrittenBlocks().stream()
-                                .filter(b -> "TEXT".equals(b.getType()))
-                                .map(ContentBlockInput::getText)
-                                .filter(t -> t != null && !t.isBlank())
-                                .reduce((a, b) -> a + "\n" + b)
-                                .orElse("");
                 sotAutoDistillationService.distillMainTurnAsync(
                         req.getUserId(),
                         req.getProjectId(),
@@ -404,6 +404,15 @@ public class ChatBackgroundWorker {
                         turnId,
                         committed.getOutcome().getSequenceNo(),
                         committed.getOutcome().getSourceRevision(),
+                        userPlainText,
+                        outcome.getAssistantText());
+            } else {
+                sotAutoDistillationService.autoTitleSubBranchAsync(
+                        req.getUserId(),
+                        req.getProjectId(),
+                        req.getConversationId(),
+                        req.getSubBranchId(),
+                        committed.getOutcome().getSequenceNo(),
                         userPlainText,
                         outcome.getAssistantText());
             }

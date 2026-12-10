@@ -3,6 +3,8 @@ package com.contextflow.sot.service;
 import com.contextflow.ai.client.GenerateAiClient;
 import com.contextflow.ai.service.ContinuityEpochService;
 import com.contextflow.ai.service.TaskModelConfig;
+import com.contextflow.conversation.repository.MainStageRepository;
+import com.contextflow.conversation.repository.SubBranchRepository;
 import com.contextflow.credential.service.CredentialDispatchService;
 import com.contextflow.credential.service.DecryptedCredentialSnapshot;
 import com.contextflow.identity.UserIdentity;
@@ -22,6 +24,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.regex.Pattern;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -32,6 +35,12 @@ import org.springframework.stereotype.Service;
 @Slf4j
 public class SotAutoDistillationService {
     private static final String DISTILL_TASK_TYPE = "MAIN_STAGE_CONDENSATION";
+    private static final Pattern DEFAULT_MAIN_TITLE_RE =
+            Pattern.compile("^main\\s+\\d+$", Pattern.CASE_INSENSITIVE);
+    private static final Pattern DEFAULT_SUB_BRANCH_TITLE_RE =
+            Pattern.compile(
+                    "^(nhánh\\s+phụ|nhanh\\s+phu|nhánh|nhanh|sub[- ]?branch|branch)(\\s+(mới|moi|\\d+))?$",
+                    Pattern.CASE_INSENSITIVE);
 
     private final SotDecisionRepository sotDecisionRepository;
     private final SotDecisionService sotDecisionService;
@@ -39,6 +48,8 @@ public class SotAutoDistillationService {
     private final ContinuityEpochService continuityEpochService;
     private final GenerateAiClient generateAiClient;
     private final KnowledgeIngestionService knowledgeIngestionService;
+    private final MainStageRepository mainStageRepository;
+    private final SubBranchRepository subBranchRepository;
     private final boolean autoDistillEnabled;
     private final ExecutorService executor =
             Executors.newSingleThreadExecutor(runnable -> {
@@ -54,6 +65,8 @@ public class SotAutoDistillationService {
             ContinuityEpochService continuityEpochService,
             GenerateAiClient generateAiClient,
             KnowledgeIngestionService knowledgeIngestionService,
+            MainStageRepository mainStageRepository,
+            SubBranchRepository subBranchRepository,
             @Value("${contextflow.sot.auto-distill-enabled:true}") boolean autoDistillEnabled) {
         this.sotDecisionRepository = sotDecisionRepository;
         this.sotDecisionService = sotDecisionService;
@@ -61,6 +74,8 @@ public class SotAutoDistillationService {
         this.continuityEpochService = continuityEpochService;
         this.generateAiClient = generateAiClient;
         this.knowledgeIngestionService = knowledgeIngestionService;
+        this.mainStageRepository = mainStageRepository;
+        this.subBranchRepository = subBranchRepository;
         this.autoDistillEnabled = autoDistillEnabled;
     }
 
@@ -81,30 +96,62 @@ public class SotAutoDistillationService {
         if (!autoDistillEnabled) {
             return;
         }
-        executor.submit(() -> {
-            var prevAuth = SecurityContextHolder.getContext().getAuthentication();
-            try {
-                SecurityContextHolder.getContext()
-                        .setAuthentication(
-                                new UsernamePasswordAuthenticationToken(
-                                        (UserIdentity) () -> userId, null, List.of()));
-                distillMainTurnNow(
-                        projectId,
-                        mainStageId,
-                        turnId,
-                        sequenceNo,
-                        sourceRevision,
-                        userText,
-                        assistantText);
-            } catch (RuntimeException ex) {
-                log.warn("Auto SoT distillation failed for turn {}", turnId, ex);
-            } finally {
-                SecurityContextHolder.clearContext();
-                if (prevAuth != null) {
-                    SecurityContextHolder.getContext().setAuthentication(prevAuth);
-                }
+        executor.submit(() ->
+                runWithUserAuth(
+                        userId,
+                        "Auto SoT distillation failed for turn " + turnId,
+                        () ->
+                                distillMainTurnNow(
+                                        projectId,
+                                        mainStageId,
+                                        turnId,
+                                        sequenceNo,
+                                        sourceRevision,
+                                        userText,
+                                        assistantText)));
+    }
+
+    public void autoTitleSubBranchAsync(
+            UUID userId,
+            UUID projectId,
+            UUID conversationId,
+            UUID subBranchId,
+            long sequenceNo,
+            String userText,
+            String assistantText) {
+        if (!autoDistillEnabled || sequenceNo > 2) {
+            return;
+        }
+        executor.submit(() ->
+                runWithUserAuth(
+                        userId,
+                        "Auto sub-branch titling failed for branch " + subBranchId,
+                        () ->
+                                autoTitleSubBranchNow(
+                                        projectId,
+                                        conversationId,
+                                        subBranchId,
+                                        sequenceNo,
+                                        userText,
+                                        assistantText)));
+    }
+
+    private void runWithUserAuth(UUID userId, String errorMessage, Runnable task) {
+        var prevAuth = SecurityContextHolder.getContext().getAuthentication();
+        try {
+            SecurityContextHolder.getContext()
+                    .setAuthentication(
+                            new UsernamePasswordAuthenticationToken(
+                                    (UserIdentity) () -> userId, null, List.of()));
+            task.run();
+        } catch (RuntimeException ex) {
+            log.warn(errorMessage, ex);
+        } finally {
+            SecurityContextHolder.clearContext();
+            if (prevAuth != null) {
+                SecurityContextHolder.getContext().setAuthentication(prevAuth);
             }
-        });
+        }
     }
 
     void distillMainTurnNow(
@@ -185,6 +232,14 @@ public class SotAutoDistillationService {
             }
         }
 
+        String suggestedTitle = sanitizeSuggestedTitle(parsed.path("suggested_title").asText(""));
+        if (suggestedTitle.isBlank()) {
+            suggestedTitle = sanitizeSuggestedTitle(kbTitle);
+        }
+        if (!suggestedTitle.isBlank()) {
+            maybeAutoRenameMainStage(projectId, mainStageId, suggestedTitle);
+        }
+
         if (!parsed.path("has_decision").asBoolean(false)) {
             return;
         }
@@ -224,6 +279,101 @@ public class SotAutoDistillationService {
         } else {
             sotDecisionService.create(projectId, idempotencyKey, request);
         }
+    }
+
+    void autoTitleSubBranchNow(
+            UUID projectId,
+            UUID conversationId,
+            UUID subBranchId,
+            long sequenceNo,
+            String userText,
+            String assistantText) {
+        if (!autoDistillEnabled || sequenceNo > 2) {
+            return;
+        }
+        var branchOpt =
+                subBranchRepository.findByProjectIdAndConversationIdAndId(
+                        projectId, conversationId, subBranchId);
+        if (branchOpt.isEmpty() || !isDefaultSubBranchTitle(branchOpt.get().getTitle())) {
+            return;
+        }
+        Optional<DecryptedCredentialSnapshot> credOpt =
+                credentialDispatchService.resolveActivePlatformCredentialForDispatch();
+        if (credOpt.isEmpty()) {
+            log.debug(
+                    "Skipping auto sub-branch titling for {}: no active platform key", subBranchId);
+            return;
+        }
+        TaskModelConfig modelConfig;
+        try {
+            modelConfig = continuityEpochService.resolveChatModelConfig(DISTILL_TASK_TYPE);
+        } catch (RuntimeException ex) {
+            log.debug("Skipping auto sub-branch titling for {}: {}", subBranchId, ex.getMessage());
+            return;
+        }
+        String turnText = "User: " + safeTrim(userText) + "\nAssistant: " + safeTrim(assistantText);
+        JsonNode wire =
+                generateAiClient.generateTitleSuggestion(
+                        UUID.randomUUID(),
+                        UUID.randomUUID(),
+                        credOpt.get().getApiKey(),
+                        modelConfig.getPrimaryModel(),
+                        modelConfig.getApiInterface(),
+                        turnText);
+        String suggestedTitle =
+                sanitizeSuggestedTitle(wire.path("parsed_json").path("suggested_title").asText(""));
+        if (suggestedTitle.isBlank()) {
+            return;
+        }
+        var branch = branchOpt.get();
+        if (isDefaultSubBranchTitle(branch.getTitle())) {
+            branch.setTitle(suggestedTitle);
+            subBranchRepository.save(branch);
+        }
+    }
+
+    private void maybeAutoRenameMainStage(UUID projectId, UUID mainStageId, String suggestedTitle) {
+        try {
+            mainStageRepository
+                    .findByIdAndProjectId(mainStageId, projectId)
+                    .filter(stage -> isDefaultMainStageTitle(stage.getTitle()))
+                    .ifPresent(stage -> {
+                        stage.setTitle(suggestedTitle);
+                        mainStageRepository.save(stage);
+                    });
+        } catch (RuntimeException ex) {
+            log.warn("Auto Main Stage titling failed for stage {}", mainStageId, ex);
+        }
+    }
+
+    static boolean isDefaultMainStageTitle(String title) {
+        return title == null
+                || title.isBlank()
+                || DEFAULT_MAIN_TITLE_RE.matcher(title.trim()).matches();
+    }
+
+    static boolean isDefaultSubBranchTitle(String title) {
+        return title == null
+                || title.isBlank()
+                || DEFAULT_SUB_BRANCH_TITLE_RE.matcher(title.trim()).matches();
+    }
+
+    static String sanitizeSuggestedTitle(String raw) {
+        if (raw == null) {
+            return "";
+        }
+        String cleaned =
+                raw.replaceAll("[\\r\\n]+", " ")
+                        .replaceAll("\\s+", " ")
+                        .trim()
+                        .replaceAll("^[\"'`“”]+|[\"'`“”]+$", "")
+                        .trim();
+        if (cleaned.isBlank()
+                || isDefaultMainStageTitle(cleaned)
+                || isDefaultSubBranchTitle(cleaned)) {
+            return "";
+        }
+        return cleaned.length() > 60 ? cleaned.substring(0, 60).trim() : cleaned;
     }
 
     private static String safeTrim(String text) {

@@ -29,6 +29,7 @@ import { AlertBanner, Skeleton } from "@/components/feedback";
 import { Badge, Button } from "@/components/ui";
 import { MarkdownContent } from "@/components/ui/markdown-content";
 import { getApiErrorMessage } from "@/lib/api/client";
+import { queryKeys } from "@/lib/api/query-keys";
 import { cn } from "@/lib/utils";
 import { PrivacyDisclosureModal } from "@/modules/account";
 import {
@@ -462,28 +463,33 @@ export function StageChatPanel({
 
   useEffect(() => {
     if (
-      branch ||
       streamState.status !== "completed" ||
       !streamState.completedMeta?.turnId
     ) {
       return;
     }
-    const invalidateDistilled = () => {
+    const invalidateBackgroundUpdates = () => {
       void queryClient.invalidateQueries({
-        queryKey: ["user", userId, "project", projectId, "sot-decisions"],
+        queryKey: queryKeys.outline(userId, projectId, conversationId),
       });
-      void queryClient.invalidateQueries({
-        queryKey: ["user", userId, "project", projectId, "knowledge-items"],
-      });
+      if (!branch) {
+        void queryClient.invalidateQueries({
+          queryKey: ["user", userId, "project", projectId, "sot-decisions"],
+        });
+        void queryClient.invalidateQueries({
+          queryKey: ["user", userId, "project", projectId, "knowledge-items"],
+        });
+      }
     };
-    const timer1 = setTimeout(invalidateDistilled, 1500);
-    const timer2 = setTimeout(invalidateDistilled, 4500);
+    const timer1 = setTimeout(invalidateBackgroundUpdates, 1500);
+    const timer2 = setTimeout(invalidateBackgroundUpdates, 4500);
     return () => {
       clearTimeout(timer1);
       clearTimeout(timer2);
     };
   }, [
     branch,
+    conversationId,
     projectId,
     queryClient,
     streamState.completedMeta?.turnId,

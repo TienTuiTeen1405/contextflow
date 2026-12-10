@@ -7,6 +7,12 @@ import static org.mockito.Mockito.*;
 import com.contextflow.ai.client.GenerateAiClient;
 import com.contextflow.ai.service.ContinuityEpochService;
 import com.contextflow.ai.service.TaskModelConfig;
+import com.contextflow.conversation.dto.ConversationStatus;
+import com.contextflow.conversation.dto.MainStageStatus;
+import com.contextflow.conversation.entity.MainStage;
+import com.contextflow.conversation.entity.SubBranch;
+import com.contextflow.conversation.repository.MainStageRepository;
+import com.contextflow.conversation.repository.SubBranchRepository;
 import com.contextflow.credential.dto.DeclaredTier;
 import com.contextflow.credential.service.CredentialDispatchService;
 import com.contextflow.credential.service.DecryptedCredentialSnapshot;
@@ -32,6 +38,8 @@ class SotAutoDistillationServiceTest {
     private ContinuityEpochService continuityEpochService;
     private GenerateAiClient generateAiClient;
     private KnowledgeIngestionService knowledgeIngestionService;
+    private MainStageRepository mainStageRepository;
+    private SubBranchRepository subBranchRepository;
     private SotAutoDistillationService service;
 
     @BeforeEach
@@ -42,6 +50,8 @@ class SotAutoDistillationServiceTest {
         continuityEpochService = mock(ContinuityEpochService.class);
         generateAiClient = mock(GenerateAiClient.class);
         knowledgeIngestionService = mock(KnowledgeIngestionService.class);
+        mainStageRepository = mock(MainStageRepository.class);
+        subBranchRepository = mock(SubBranchRepository.class);
         service =
                 new SotAutoDistillationService(
                         sotDecisionRepository,
@@ -50,6 +60,8 @@ class SotAutoDistillationServiceTest {
                         continuityEpochService,
                         generateAiClient,
                         knowledgeIngestionService,
+                        mainStageRepository,
+                        subBranchRepository,
                         true);
 
         when(credentialDispatchService.resolveActivePlatformCredentialForDispatch())
@@ -239,5 +251,152 @@ class SotAutoDistillationServiceTest {
                 .thenReturn(Optional.empty());
         service.distillMainTurnNow(projectId, stageId, turnId, 8L, 1L, "Chốt dùng Redis", "OK");
         verifyNoInteractions(sotDecisionService);
+    }
+
+    @Test
+    void autoRenamesDefaultMainStageAndPreservesCustomMainStageTitle() {
+        UUID projectId = UUID.randomUUID();
+        UUID defaultStageId = UUID.randomUUID();
+        UUID customStageId = UUID.randomUUID();
+        UUID turnId = UUID.randomUUID();
+
+        MainStage defaultStage =
+                MainStage.builder()
+                        .id(defaultStageId)
+                        .projectId(projectId)
+                        .conversationId(UUID.randomUUID())
+                        .stageOrder(1)
+                        .title("Main 1")
+                        .status(MainStageStatus.ACTIVE)
+                        .createdAt(java.time.Instant.now())
+                        .build();
+        MainStage customStage =
+                MainStage.builder()
+                        .id(customStageId)
+                        .projectId(projectId)
+                        .conversationId(UUID.randomUUID())
+                        .stageOrder(2)
+                        .title("Giai đoạn thanh toán")
+                        .status(MainStageStatus.ACTIVE)
+                        .createdAt(java.time.Instant.now())
+                        .build();
+        when(mainStageRepository.findByIdAndProjectId(defaultStageId, projectId))
+                .thenReturn(Optional.of(defaultStage));
+        when(mainStageRepository.findByIdAndProjectId(customStageId, projectId))
+                .thenReturn(Optional.of(customStage));
+        when(sotDecisionRepository.findByProjectIdAndStatusOrderByConfirmedAtDesc(
+                        projectId, "ACTIVE"))
+                .thenReturn(List.of());
+
+        ObjectNode parsed = JSON.createObjectNode();
+        parsed.put("has_decision", false);
+        parsed.put("action", "NONE");
+        parsed.put("kb_title", "");
+        parsed.put("kb_summary", "");
+        parsed.put("suggested_title", "Thiết kế Database PostgreSQL");
+        ObjectNode wire = JSON.createObjectNode();
+        wire.set("parsed_json", parsed);
+        when(generateAiClient.generateSotDistillation(
+                        any(),
+                        any(),
+                        anyString(),
+                        anyString(),
+                        anyString(),
+                        anyString(),
+                        anyList()))
+                .thenReturn(wire);
+
+        service.distillMainTurnNow(
+                projectId,
+                defaultStageId,
+                turnId,
+                1L,
+                1L,
+                "Bắt đầu thiết kế database PostgreSQL nhé",
+                "Được rồi, mình sẽ thiết kế schema PostgreSQL.");
+        assertEquals("Thiết kế Database PostgreSQL", defaultStage.getTitle());
+        verify(mainStageRepository).save(defaultStage);
+
+        service.distillMainTurnNow(
+                projectId,
+                customStageId,
+                turnId,
+                1L,
+                1L,
+                "Bắt đầu thiết kế database PostgreSQL nhé",
+                "Được rồi.");
+        assertEquals("Giai đoạn thanh toán", customStage.getTitle());
+        verify(mainStageRepository, never()).save(customStage);
+    }
+
+    @Test
+    void autoTitlesDefaultSubBranchWithoutTouchingSotOrKbAndSkipsCustomBranch() {
+        UUID projectId = UUID.randomUUID();
+        UUID conversationId = UUID.randomUUID();
+        UUID defaultBranchId = UUID.randomUUID();
+        UUID customBranchId = UUID.randomUUID();
+
+        SubBranch defaultBranch =
+                SubBranch.builder()
+                        .id(defaultBranchId)
+                        .projectId(projectId)
+                        .conversationId(conversationId)
+                        .mainStageId(UUID.randomUUID())
+                        .anchorTurnId(UUID.randomUUID())
+                        .title("Nhánh phụ mới")
+                        .status(ConversationStatus.ACTIVE)
+                        .createdAt(java.time.Instant.now())
+                        .build();
+        SubBranch customBranch =
+                SubBranch.builder()
+                        .id(customBranchId)
+                        .projectId(projectId)
+                        .conversationId(conversationId)
+                        .mainStageId(UUID.randomUUID())
+                        .anchorTurnId(UUID.randomUUID())
+                        .title("So sánh Redis vs Memcached")
+                        .status(ConversationStatus.ACTIVE)
+                        .createdAt(java.time.Instant.now())
+                        .build();
+
+        when(subBranchRepository.findByProjectIdAndConversationIdAndId(
+                        projectId, conversationId, defaultBranchId))
+                .thenReturn(Optional.of(defaultBranch));
+        when(subBranchRepository.findByProjectIdAndConversationIdAndId(
+                        projectId, conversationId, customBranchId))
+                .thenReturn(Optional.of(customBranch));
+
+        ObjectNode parsed = JSON.createObjectNode();
+        parsed.put("suggested_title", "Thử nghiệm MongoDB cho log");
+        ObjectNode wire = JSON.createObjectNode();
+        wire.set("parsed_json", parsed);
+        when(generateAiClient.generateTitleSuggestion(
+                        any(), any(), anyString(), anyString(), anyString(), anyString()))
+                .thenReturn(wire);
+
+        service.autoTitleSubBranchNow(
+                projectId,
+                conversationId,
+                defaultBranchId,
+                1L,
+                "Thử dùng MongoDB để lưu log xem sao",
+                "MongoDB rất hợp để lưu log phi cấu trúc.");
+
+        assertEquals("Thử nghiệm MongoDB cho log", defaultBranch.getTitle());
+        verify(subBranchRepository).save(defaultBranch);
+        verifyNoInteractions(sotDecisionService, knowledgeIngestionService);
+
+        service.autoTitleSubBranchNow(
+                projectId,
+                conversationId,
+                customBranchId,
+                1L,
+                "So sánh hiệu năng đọc ghi",
+                "Redis hỗ trợ cấu trúc dữ liệu phong phú hơn.");
+        assertEquals("So sánh Redis vs Memcached", customBranch.getTitle());
+        verify(generateAiClient, times(1))
+                .generateTitleSuggestion(
+                        any(), any(), anyString(), anyString(), anyString(), anyString());
+        verify(subBranchRepository, never()).save(customBranch);
     }
 }

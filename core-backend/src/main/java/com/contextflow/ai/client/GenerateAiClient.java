@@ -91,13 +91,30 @@ public class GenerateAiClient {
             String apiInterface,
             String turnText,
             List<Map<String, Object>> activeSotSources) {
+        Map<String, Object> input =
+                buildSotDistillationPayload(
+                        correlationId, callId, model, apiInterface, turnText, activeSotSources);
+        return postGenerate(correlationId, callId, apiKey, input);
+    }
+
+    public JsonNode generateTitleSuggestion(
+            UUID correlationId,
+            UUID callId,
+            String apiKey,
+            String model,
+            String apiInterface,
+            String turnText) {
+        Map<String, Object> input =
+                buildTitleSuggestionPayload(correlationId, callId, model, apiInterface, turnText);
+        return postGenerate(correlationId, callId, apiKey, input);
+    }
+
+    private JsonNode postGenerate(
+            UUID correlationId, UUID callId, String apiKey, Map<String, Object> input) {
         String token = environment.getProperty("CF_INTERNAL_SERVICE_TOKEN", "");
         if (token.isBlank()) {
             throw new ApiProblem(ErrorCode.PROVIDER_UNAVAILABLE, "AI service is not configured.");
         }
-        Map<String, Object> input =
-                buildSotDistillationPayload(
-                        correlationId, callId, model, apiInterface, turnText, activeSotSources);
         HttpRequest request =
                 HttpRequest.newBuilder(endpoint)
                         .timeout(Duration.ofSeconds(60))
@@ -167,7 +184,11 @@ public class GenerateAiClient {
                         + "short bullets preserving concrete facts, decisions, entities, and "
                         + "technical details; NEVER include 'User:', 'Assistant:', greetings, or "
                         + "filler dialogue). Leave kb_title and kb_summary empty ONLY if the turn "
-                        + "is purely trivial chitchat with zero project information.";
+                        + "is purely trivial chitchat with zero project information. "
+                        + "Also set suggested_title: a crisp ChatGPT-style short topic title "
+                        + "(3-6 words, max 45 chars, same language as the conversation, e.g. "
+                        + "'Thiết kế Database PostgreSQL', NEVER 'Main 1', 'Turn #1', or a full "
+                        + "question/greeting; leave empty ONLY for pure greetings/trivial chitchat).";
 
         List<Map<String, Object>> history =
                 List.of(
@@ -238,6 +259,7 @@ public class GenerateAiClient {
         properties.put("rationale", Map.of("type", "string"));
         properties.put("kb_title", Map.of("type", "string"));
         properties.put("kb_summary", Map.of("type", "string"));
+        properties.put("suggested_title", Map.of("type", "string"));
 
         return Map.of(
                 "correlation_id",
@@ -258,6 +280,101 @@ public class GenerateAiClient {
                         false,
                         "timeout_seconds",
                         60),
+                "prompt",
+                prompt,
+                "response_schema",
+                objectSchema(properties));
+    }
+
+    private Map<String, Object> buildTitleSuggestionPayload(
+            UUID correlationId, UUID callId, String model, String apiInterface, String turnText) {
+        String instruction =
+                "Generate a crisp ChatGPT-style short topic title (3-6 words, max 45 chars) "
+                        + "for this sub-branch discussion (turn_1) in the same language as the "
+                        + "conversation (e.g. 'So sánh Redis và Memcached'). Never output 'Main 1', "
+                        + "'Nhánh phụ', 'Turn #1', or a full question/greeting. Leave "
+                        + "suggested_title empty ONLY if the turn is purely trivial chitchat.";
+
+        List<Map<String, Object>> history =
+                List.of(
+                        Map.of(
+                                "source_ref",
+                                "turn_1",
+                                "source_type",
+                                "SUB_BRANCH_TURN",
+                                "content",
+                                turnText,
+                                "authority",
+                                "CONVERSATION_HISTORY",
+                                "source_revision",
+                                "1",
+                                "source_link_status",
+                                "AVAILABLE"));
+
+        var instructions = new LinkedHashMap<String, Object>();
+        instructions.put("mandatory_rules", List.of());
+        instructions.put("overridable_rules", List.of());
+        instructions.put("active_skills", List.of());
+        instructions.put("personal_instructions", null);
+        var background = new LinkedHashMap<String, Object>();
+        background.put("personal_profile", null);
+        background.put("project_information", null);
+
+        var prompt =
+                Map.of(
+                        "platform_policy",
+                        resolvePlatformPolicy(GenerationTask.MAIN_STAGE_CONDENSATION.name()),
+                        "current_user_request",
+                        Map.of(
+                                "content_blocks",
+                                List.of(Map.of("type", "TEXT", "text", instruction))),
+                        "intelligence_context",
+                        Map.of("background", background, "instructions", instructions),
+                        "knowledge_and_evidence",
+                        Map.of(
+                                "history",
+                                history,
+                                "knowledge_base",
+                                List.of(),
+                                "source_of_truth",
+                                List.of(),
+                                "explicit_references",
+                                List.of()),
+                        "response_instructions",
+                        Map.of(
+                                "intent_context",
+                                Map.of("primary_intent", "SUMMARIZE", "time_scope", "CURRENT"),
+                                "evidence_sufficiency",
+                                "SUFFICIENT",
+                                "retrieval_status",
+                                "COMPLETE",
+                                "degraded_components",
+                                List.of()),
+                        "continuity",
+                        List.of());
+
+        Map<String, Object> properties = new LinkedHashMap<>();
+        properties.put("suggested_title", Map.of("type", "string"));
+
+        return Map.of(
+                "correlation_id",
+                correlationId,
+                "provider_call_id",
+                callId,
+                "task_type",
+                GenerationTask.MAIN_STAGE_CONDENSATION.name(),
+                "provider_options",
+                Map.of(
+                        "model",
+                        model,
+                        "api_interface",
+                        apiInterface,
+                        "store",
+                        false,
+                        "stream",
+                        false,
+                        "timeout_seconds",
+                        30),
                 "prompt",
                 prompt,
                 "response_schema",

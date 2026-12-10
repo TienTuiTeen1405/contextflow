@@ -113,8 +113,7 @@ export function BranchActionDialog({
   const draftText = draft ?? job.data?.draft ?? "";
   const archivedBranch = kind === "edit" && branch?.status === "ARCHIVED";
   const titleChanged = !archivedBranch && title.trim() !== branch?.title;
-  const needsTitle =
-    kind === "create" || kind === "edit" || kind === "retroactive";
+  const needsTitle = kind === "edit" || kind === "retroactive";
   const needsSelection =
     kind === "merge" ||
     kind === "retroactive" ||
@@ -146,7 +145,7 @@ export function BranchActionDialog({
         case "create":
           nextBranch = await api.create({
             anchorTurnId: effectiveAnchorTurnId,
-            title: cleanTitle,
+            title: cleanTitle || "Nhánh phụ mới",
           });
           break;
         case "edit":
@@ -291,15 +290,25 @@ export function BranchActionDialog({
           )}
           {!preview && !jobId && (
             <>
-              {(needsTitle || kind === "rollover" || kind === "macro-fork") && (
+              {(needsTitle ||
+                kind === "create" ||
+                kind === "rollover" ||
+                kind === "macro-fork") && (
                 <label className="block space-y-1 text-sm">
                   <span>
-                    Tên {needsTitle ? "nhánh phụ" : "Main Stage (tùy chọn)"}
+                    {kind === "create" || needsTitle
+                      ? "Tên nhánh phụ"
+                      : "Tên Main Stage (tùy chọn)"}
                   </span>
                   <Input
                     value={title}
                     required={needsTitle && !archivedBranch}
                     disabled={archivedBranch}
+                    placeholder={
+                      kind === "create"
+                        ? "Để trống để AI tự đặt tên theo cuộc trò chuyện"
+                        : undefined
+                    }
                     onChange={(event) => setTitle(event.target.value)}
                   />
                   {archivedBranch && (

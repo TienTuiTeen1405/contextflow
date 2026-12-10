@@ -470,3 +470,36 @@ test("blocks Outline sub-branch creation when the Main Stage has no turns", asyn
       .disabled,
   ).toBe(true);
 });
+
+test("uses default sub-branch title when left blank for AI auto-naming", async () => {
+  const latestTurn: Schemas["Turn"] = {
+    ...turn,
+    id: "turn-2",
+    sequenceNo: 2,
+    userContentBlocks: [{ type: "TEXT", text: "Câu hỏi mới nhất" }],
+  };
+  const onCreateBranchRequest = vi.fn();
+  openWorkspace({
+    stageStatus: "ACTIVE",
+    stageTurns: [latestTurn],
+    onCreateBranchRequest,
+  });
+
+  const outline = within(
+    await screen.findByRole("region", { name: "Conversation Outline" }),
+  );
+  fireEvent.click(
+    await outline.findByRole("button", { name: "Tạo nhánh phụ cho Main 1" }),
+  );
+
+  const dialog = within(await screen.findByRole("dialog"));
+  await dialog.findByLabelText("Neo từ lượt Main");
+  fireEvent.click(dialog.getByRole("button", { name: "Tạo nhánh phụ" }));
+
+  await waitFor(() =>
+    expect(onCreateBranchRequest).toHaveBeenCalledWith({
+      anchorTurnId: latestTurn.id,
+      title: "Nhánh phụ mới",
+    }),
+  );
+});

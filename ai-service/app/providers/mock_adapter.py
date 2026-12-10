@@ -348,6 +348,7 @@ class MockProviderAdapter:
                     "rationale": "Đã chốt theo định hướng kỹ thuật của dự án.",
                     "kb_title": "Cơ sở dữ liệu chính: MySQL",
                     "kb_summary": "Dự án sử dụng MySQL làm hệ quản trị cơ sở dữ liệu chính.",
+                    "suggested_title": "Cơ sở dữ liệu chính: MySQL",
                 }
             else:
                 parsed = {
@@ -360,7 +361,10 @@ class MockProviderAdapter:
                     "rationale": "",
                     "kb_title": "",
                     "kb_summary": "",
+                    "suggested_title": "",
                 }
+        elif isinstance(properties, dict) and "suggested_title" in properties:
+            parsed = {"suggested_title": "Thảo luận nhánh phụ"}
         return GenerateResult(
             correlation_id=request.correlation_id,
             provider_call_id=request.provider_call_id,
