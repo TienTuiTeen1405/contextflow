@@ -1,5 +1,6 @@
 package com.contextflow.context.port;
 
+import com.contextflow.context.dto.IntentContextDto;
 import com.contextflow.context.dto.KnowledgeRetrievalResult;
 import com.contextflow.context.dto.SourceOfTruthResult;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
@@ -16,6 +17,12 @@ import org.springframework.context.annotation.Bean;
 public class ContextPortsConfiguration {
     static final String RETRIEVAL_NOT_CONFIGURED_REASON = "RETRIEVAL_NOT_CONFIGURED";
     static final String SOT_NOT_CONFIGURED_REASON = "SOT_NOT_CONFIGURED";
+
+    @Bean
+    @ConditionalOnMissingBean(IntentResolutionPort.class)
+    IntentResolutionPort defaultIntentResolutionPort() {
+        return (queryText, supplied) -> supplied != null ? supplied : new IntentContextDto();
+    }
 
     @Bean
     @ConditionalOnMissingBean(KnowledgeRetrievalPort.class)

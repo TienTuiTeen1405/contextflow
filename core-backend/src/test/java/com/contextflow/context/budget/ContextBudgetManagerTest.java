@@ -224,6 +224,29 @@ class ContextBudgetManagerTest {
                         .getSourceType());
     }
 
+    @Test
+    void governanceAndXmlOverheadTriggerSoftCapEvictionEvenWhenRawFieldTextIsBelow32K() {
+        // 110,600 ASCII chars -> 27,650 raw text tokens -> ~31,798 safe tokens without
+        // XML/governance,
+        // so naive raw-text-only estimation would NOT evict KB; with governance + XML overhead
+        // (~350 tokens),
+        // total exceeds 32,000 and evicts the KB item cleanly.
+        String borderKb = "x".repeat(110_600);
+        PromptEnvelopeDto envelope = minimalEnvelope();
+        BudgetKnowledgeItemDto kbItem = kbItem("kb_border", 0.5, borderKb);
+
+        ContextBudgetResultDto result =
+                budgetManager.enforceBudget(
+                        envelope, List.of(), List.of(kbItem), List.of(), true, 32_000);
+
+        assertTrue(result.getEstimatedTokensBeforeTruncation() > 32_000);
+        assertTrue(result.isPruningApplied());
+        assertTrue(
+                result.getPromptEnvelope().getKnowledgeAndEvidence().getKnowledgeBase().isEmpty());
+        assertTrue(result.getEstimatedInputTokens() <= 32_000);
+        assertFalse(result.isOverBudget());
+    }
+
     private static PromptEnvelopeDto minimalEnvelope() {
         return PromptEnvelopeDto.builder()
                 .platformPolicy("Policy")

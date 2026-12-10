@@ -343,6 +343,9 @@ public class ContextSourceRepository {
             }
         }
 
+        // A fresh epoch has no native output to replay. Seed it with at most six
+        // canonical turns, and let subsequent provider responses start the new chain.
+        boolean bootstrap = excluded.isEmpty();
         if (subBranchId == null) {
             List<HistoryTurnRecord> currentStageTurns =
                     jdbcTemplate.query(
@@ -361,22 +364,25 @@ public class ContextSourceRepository {
                               AND t.conversation_id = ?
                               AND t.main_stage_id = ?
                               AND t.sub_branch_id IS NULL
-                            ORDER BY t.sequence_no ASC, t.id ASC
+                            ORDER BY t.sequence_no DESC
+                            LIMIT ?
                             """,
                             this::mapHistoryTurn,
                             stage.getStageOrder(),
                             stage.getProjectId(),
                             stage.getConversationId(),
-                            stage.getId());
-            for (HistoryTurnRecord turn : currentStageTurns) {
+                            stage.getId(),
+                            bootstrap ? 6 : null);
+            for (HistoryTurnRecord turn : currentStageTurns.reversed()) {
                 if (!excluded.contains(turn.getTurnId())) {
                     results.add(turn);
                 }
             }
         } else {
+            List<HistoryTurnRecord> anchorWindow = List.of();
             Long anchorSeq = findAnchorSequence(stage);
             if (anchorSeq != null) {
-                List<HistoryTurnRecord> parentAnchorWindow =
+                anchorWindow =
                         jdbcTemplate.query(
                                 """
                                 SELECT t.id AS turn_id,
@@ -394,7 +400,8 @@ public class ContextSourceRepository {
                                   AND t.main_stage_id = ?
                                   AND t.sub_branch_id IS NULL
                                   AND t.sequence_no <= ?
-                                ORDER BY t.sequence_no ASC, t.id ASC
+                                ORDER BY t.sequence_no DESC
+                                LIMIT 5
                                 """,
                                 this::mapHistoryTurn,
                                 stage.getStageOrder(),
@@ -402,11 +409,6 @@ public class ContextSourceRepository {
                                 stage.getConversationId(),
                                 stage.getId(),
                                 anchorSeq);
-                for (HistoryTurnRecord turn : parentAnchorWindow) {
-                    if (!excluded.contains(turn.getTurnId())) {
-                        results.add(turn);
-                    }
-                }
             }
             List<HistoryTurnRecord> branchTurns =
                     jdbcTemplate.query(
@@ -425,17 +427,24 @@ public class ContextSourceRepository {
                               AND t.conversation_id = ?
                               AND t.main_stage_id = ?
                               AND t.sub_branch_id = ?
-                            ORDER BY t.sequence_no ASC, t.id ASC
+                            ORDER BY t.sequence_no DESC
+                            LIMIT ?
                             """,
                             this::mapHistoryTurn,
                             stage.getStageOrder(),
                             stage.getProjectId(),
                             stage.getConversationId(),
                             stage.getId(),
-                            subBranchId);
+                            subBranchId,
+                            bootstrap ? 5 : 8);
+            int inherited =
+                    bootstrap
+                            ? Math.min(anchorWindow.size(), 6 - branchTurns.size())
+                            : anchorWindow.size();
+            results.addAll(anchorWindow.subList(0, inherited).reversed());
             Set<UUID> seen = new HashSet<>();
             results.forEach(item -> seen.add(item.getTurnId()));
-            for (HistoryTurnRecord turn : branchTurns) {
+            for (HistoryTurnRecord turn : branchTurns.reversed()) {
                 if (!excluded.contains(turn.getTurnId()) && seen.add(turn.getTurnId())) {
                     results.add(turn);
                 }
@@ -481,6 +490,7 @@ public class ContextSourceRepository {
                   AND cs.conversation_id = :conversationId
                   AND cs.main_stage_id IN (:ancestorIds)
                   AND cs.approval_status IN ('USER_APPROVED', 'USER_EDITED')
+                  AND cs.source_revision_snapshot = ch.source_revision
                   AND ms.status IN ('ACTIVE', 'LOCKED_READONLY')
                 ORDER BY ms.stage_order ASC, ch.display_order ASC, cs.version DESC, cs.id ASC
                 """,
@@ -563,6 +573,7 @@ public class ContextSourceRepository {
                         WHERE project_id = ?
                           AND conversation_id = ?
                           AND main_stage_id = ?
+                          AND sub_branch_id IS NULL
                           AND id = ?
                         """,
                         (rs, index) -> rs.getLong("sequence_no"),

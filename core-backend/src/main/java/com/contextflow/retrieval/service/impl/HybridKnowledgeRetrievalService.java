@@ -15,6 +15,10 @@ import com.contextflow.knowledge.dto.EmbeddingBatchRequest;
 import com.contextflow.knowledge.dto.EmbeddingBatchResponse;
 import com.contextflow.knowledge.port.EmbeddingClient;
 import com.contextflow.knowledge.port.EmbeddingCredentialProvider;
+import com.contextflow.knowledge.port.EmbeddingCredentialSnapshot;
+import com.contextflow.knowledge.port.EmbeddingUsageContext;
+import com.contextflow.knowledge.port.EmbeddingUsageRecordRequest;
+import com.contextflow.knowledge.port.EmbeddingUsageRecorder;
 import com.contextflow.knowledge.repository.KnowledgeIngestionRepository;
 import com.contextflow.retrieval.dto.RetrievedChunkHit;
 import com.contextflow.retrieval.intent.IntentResolver;
@@ -29,6 +33,8 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 /**
@@ -48,7 +54,27 @@ public class HybridKnowledgeRetrievalService implements KnowledgeRetrievalPort {
     private final EmbeddingClient embeddingClient;
     private final EmbeddingCredentialProvider credentialProvider;
     private final RrfFusionRanker rrfFusionRanker;
+    private final EmbeddingUsageRecorder usageRecorder;
     private final ExecutorService retrievalExecutor = Executors.newVirtualThreadPerTaskExecutor();
+
+    @Autowired
+    public HybridKnowledgeRetrievalService(
+            IntentResolver intentResolver,
+            KnowledgeIngestionRepository ingestionRepository,
+            HybridRetrievalRepository retrievalRepository,
+            EmbeddingClient embeddingClient,
+            EmbeddingCredentialProvider credentialProvider,
+            RrfFusionRanker rrfFusionRanker,
+            ObjectProvider<EmbeddingUsageRecorder> usageRecorderProvider) {
+        this.intentResolver = intentResolver;
+        this.ingestionRepository = ingestionRepository;
+        this.retrievalRepository = retrievalRepository;
+        this.embeddingClient = embeddingClient;
+        this.credentialProvider = credentialProvider;
+        this.rrfFusionRanker = rrfFusionRanker;
+        this.usageRecorder =
+                usageRecorderProvider != null ? usageRecorderProvider.getIfAvailable() : null;
+    }
 
     public HybridKnowledgeRetrievalService(
             IntentResolver intentResolver,
@@ -57,12 +83,14 @@ public class HybridKnowledgeRetrievalService implements KnowledgeRetrievalPort {
             EmbeddingClient embeddingClient,
             EmbeddingCredentialProvider credentialProvider,
             RrfFusionRanker rrfFusionRanker) {
-        this.intentResolver = intentResolver;
-        this.ingestionRepository = ingestionRepository;
-        this.retrievalRepository = retrievalRepository;
-        this.embeddingClient = embeddingClient;
-        this.credentialProvider = credentialProvider;
-        this.rrfFusionRanker = rrfFusionRanker;
+        this(
+                intentResolver,
+                ingestionRepository,
+                retrievalRepository,
+                embeddingClient,
+                credentialProvider,
+                rrfFusionRanker,
+                null);
     }
 
     @PreDestroy
@@ -91,9 +119,10 @@ public class HybridKnowledgeRetrievalService implements KnowledgeRetrievalPort {
         int maxCandidates = Math.max(1, request.getMaxCandidates());
         int perBranchLimit = Math.max(10, maxCandidates * BRANCH_CANDIDATE_MULTIPLIER);
 
+        EmbeddingUsageContext.Snapshot usageCtx = EmbeddingUsageContext.current();
         CompletableFuture<BranchOutcome> vectorFuture =
                 CompletableFuture.supplyAsync(
-                        () -> runVectorBranch(request, activeGen, perBranchLimit),
+                        () -> runVectorBranch(request, activeGen, perBranchLimit, usageCtx),
                         retrievalExecutor);
 
         CompletableFuture<BranchOutcome> keywordFuture =
@@ -101,8 +130,9 @@ public class HybridKnowledgeRetrievalService implements KnowledgeRetrievalPort {
                         () -> runKeywordBranch(request, activeGen, perBranchLimit),
                         retrievalExecutor);
 
-        CompletableFuture<List<RetrievedChunkHit>> exactFuture =
-                intent.isExactLookup() && !intent.getResolvedEntities().isEmpty()
+        boolean exactInvoked = intent.isExactLookup() && !intent.getResolvedEntities().isEmpty();
+        CompletableFuture<BranchOutcome> exactFuture =
+                exactInvoked
                         ? CompletableFuture.supplyAsync(
                                 () ->
                                         runExactBranch(
@@ -111,26 +141,37 @@ public class HybridKnowledgeRetrievalService implements KnowledgeRetrievalPort {
                                                 intent.getResolvedEntities(),
                                                 perBranchLimit),
                                 retrievalExecutor)
-                        : CompletableFuture.completedFuture(List.of());
+                        : CompletableFuture.completedFuture(BranchOutcome.ok(List.of()));
 
         BranchOutcome vectorOutcome = vectorFuture.join();
         BranchOutcome keywordOutcome = keywordFuture.join();
-        List<RetrievedChunkHit> exactHits = exactFuture.join();
+        BranchOutcome exactOutcome = exactFuture.join();
+
+        boolean vectorFailed = vectorOutcome.degradedComponent != null;
+        boolean keywordFailed = keywordOutcome.degradedComponent != null;
+        boolean exactFailed = exactOutcome.degradedComponent != null;
 
         List<DegradedComponentDto> degraded = new ArrayList<>();
-        if (vectorOutcome.degradedComponent != null) {
+        if (vectorFailed) {
             degraded.add(vectorOutcome.degradedComponent);
         }
-        if (keywordOutcome.degradedComponent != null) {
+        if (keywordFailed && exactFailed) {
+            degraded.add(
+                    DegradedComponentDto.builder()
+                            .component(DegradedComponentType.KEYWORD_SEARCH)
+                            .status(DegradedComponentStatus.UNAVAILABLE)
+                            .reasonCode("KEYWORD_AND_EXACT_LOOKUP_UNAVAILABLE")
+                            .build());
+        } else if (keywordFailed) {
             degraded.add(keywordOutcome.degradedComponent);
+        } else if (exactFailed) {
+            degraded.add(exactOutcome.degradedComponent);
         }
 
         RetrievalStatus retrievalStatus;
         if (degraded.isEmpty()) {
             retrievalStatus = RetrievalStatus.COMPLETE;
-        } else if (vectorOutcome.degradedComponent != null
-                && keywordOutcome.degradedComponent != null
-                && exactHits.isEmpty()) {
+        } else if (vectorFailed && keywordFailed && (!exactInvoked || exactFailed)) {
             retrievalStatus = RetrievalStatus.UNAVAILABLE;
         } else {
             retrievalStatus = RetrievalStatus.PARTIAL;
@@ -138,7 +179,7 @@ public class HybridKnowledgeRetrievalService implements KnowledgeRetrievalPort {
 
         RrfFusionRanker.RankedRetrievalOutcome ranked =
                 rrfFusionRanker.fuseAndRank(
-                        vectorOutcome.hits, keywordOutcome.hits, exactHits, maxCandidates);
+                        vectorOutcome.hits, keywordOutcome.hits, exactOutcome.hits, maxCandidates);
 
         return KnowledgeRetrievalResult.builder()
                 .items(ranked.getCandidates())
@@ -152,26 +193,63 @@ public class HybridKnowledgeRetrievalService implements KnowledgeRetrievalPort {
     }
 
     private BranchOutcome runVectorBranch(
-            KnowledgeRetrievalRequest request, ActiveIndexGenerationDto activeGen, int limit) {
+            KnowledgeRetrievalRequest request,
+            ActiveIndexGenerationDto activeGen,
+            int limit,
+            EmbeddingUsageContext.Snapshot usageCtx) {
+        UUID corrId =
+                usageCtx != null && usageCtx.getCorrelationId() != null
+                        ? usageCtx.getCorrelationId()
+                        : UUID.randomUUID();
+        UUID providerCallId = UUID.randomUUID();
+        EmbeddingCredentialSnapshot credSnapshot = null;
         try {
-            Optional<String> credOpt =
-                    credentialProvider.resolvePlatformCredential(request.getProjectId());
-            if (credOpt.isEmpty() || credOpt.get().isBlank()) {
+            Optional<EmbeddingCredentialSnapshot> credOpt =
+                    EmbeddingCredentialSnapshot.resolve(credentialProvider, request.getProjectId());
+            if (credOpt.isEmpty()
+                    || credOpt.get().getApiKey() == null
+                    || credOpt.get().getApiKey().isBlank()) {
                 return BranchOutcome.degraded(
                         DegradedComponentType.VECTOR_SEARCH, "QUERY_EMBEDDING_CREDENTIAL_MISSING");
             }
+            credSnapshot = credOpt.get();
 
             EmbeddingBatchRequest embReq =
                     EmbeddingBatchRequest.builder()
-                            .correlationId(UUID.randomUUID())
-                            .providerCallId(UUID.randomUUID())
+                            .correlationId(corrId)
+                            .providerCallId(providerCallId)
                             .taskType(TASK_TYPE_QUERY_EMBEDDING)
                             .model(activeGen.getEmbeddingModel())
                             .outputDimensionality(activeGen.getOutputDimensionality())
                             .texts(List.of(request.getQueryText()))
                             .build();
 
-            EmbeddingBatchResponse embRes = embeddingClient.embedBatch(embReq, credOpt.get());
+            EmbeddingBatchResponse embRes =
+                    embeddingClient.embedBatch(embReq, credSnapshot.getApiKey());
+            if (usageRecorder != null && embRes != null) {
+                usageRecorder.recordEmbeddingCall(
+                        EmbeddingUsageRecordRequest.builder()
+                                .providerCallId(providerCallId)
+                                .correlationId(corrId)
+                                .userId(usageCtx != null ? usageCtx.getUserId() : null)
+                                .projectId(request.getProjectId())
+                                .conversationId(
+                                        usageCtx != null ? usageCtx.getConversationId() : null)
+                                .indexGenerationId(activeGen.getId())
+                                .taskType(TASK_TYPE_QUERY_EMBEDDING)
+                                .model(
+                                        embRes.getModel() != null
+                                                ? embRes.getModel()
+                                                : activeGen.getEmbeddingModel())
+                                .providerRequestId(embRes.getProviderRequestId())
+                                .credentialSnapshot(credSnapshot)
+                                .occurredAt(embRes.getOccurredAt())
+                                .completedAt(embRes.getCompletedAt())
+                                .executionStatus("COMPLETED")
+                                .usageStatus(embRes.getUsageStatus())
+                                .usage(embRes.getUsage())
+                                .build());
+            }
             if (embRes == null || embRes.getVectors() == null || embRes.getVectors().isEmpty()) {
                 return BranchOutcome.degraded(
                         DegradedComponentType.VECTOR_SEARCH, "QUERY_EMBEDDING_EMPTY");
@@ -184,6 +262,27 @@ public class HybridKnowledgeRetrievalService implements KnowledgeRetrievalPort {
                             limit);
             return BranchOutcome.ok(hits);
         } catch (EmbeddingClientException ex) {
+            if (usageRecorder != null && ex.isDispatched()) {
+                usageRecorder.recordEmbeddingCall(
+                        EmbeddingUsageRecordRequest.builder()
+                                .providerCallId(providerCallId)
+                                .correlationId(corrId)
+                                .userId(usageCtx != null ? usageCtx.getUserId() : null)
+                                .projectId(request.getProjectId())
+                                .conversationId(
+                                        usageCtx != null ? usageCtx.getConversationId() : null)
+                                .indexGenerationId(activeGen.getId())
+                                .taskType(TASK_TYPE_QUERY_EMBEDDING)
+                                .model(activeGen.getEmbeddingModel())
+                                .credentialSnapshot(credSnapshot)
+                                .occurredAt(ex.getOccurredAt())
+                                .completedAt(ex.getCompletedAt())
+                                .executionStatus("FAILED")
+                                .errorCode(ex.getErrorCode())
+                                .usageStatus(ex.getUsageStatus())
+                                .usage(ex.getUsage())
+                                .build());
+            }
             log.warn(
                     "Vector search degraded due to embedding error category={} code={}",
                     ex.getErrorCategory(),
@@ -215,17 +314,22 @@ public class HybridKnowledgeRetrievalService implements KnowledgeRetrievalPort {
         }
     }
 
-    private List<RetrievedChunkHit> runExactBranch(
+    private BranchOutcome runExactBranch(
             KnowledgeRetrievalRequest request,
             ActiveIndexGenerationDto activeGen,
             List<String> terms,
             int limit) {
         try {
-            return retrievalRepository.searchExactTerms(
-                    request.getProjectId(), activeGen.getId(), terms, limit);
+            List<RetrievedChunkHit> hits =
+                    retrievalRepository.searchExactTerms(
+                            request.getProjectId(), activeGen.getId(), terms, limit);
+            return BranchOutcome.ok(hits);
         } catch (Exception ex) {
-            log.warn("Exact lookup branch failed exc_type={}", ex.getClass().getSimpleName());
-            return List.of();
+            log.warn("Exact lookup degraded exc_type={}", ex.getClass().getSimpleName());
+            return BranchOutcome.degraded(
+                    DegradedComponentType.KEYWORD_SEARCH,
+                    DegradedComponentStatus.PARTIAL,
+                    "EXACT_LOOKUP_UNAVAILABLE");
         }
     }
 
@@ -244,11 +348,16 @@ public class HybridKnowledgeRetrievalService implements KnowledgeRetrievalPort {
         }
 
         private static BranchOutcome degraded(DegradedComponentType type, String reasonCode) {
+            return degraded(type, DegradedComponentStatus.UNAVAILABLE, reasonCode);
+        }
+
+        private static BranchOutcome degraded(
+                DegradedComponentType type, DegradedComponentStatus status, String reasonCode) {
             return new BranchOutcome(
                     List.of(),
                     DegradedComponentDto.builder()
                             .component(type)
-                            .status(DegradedComponentStatus.UNAVAILABLE)
+                            .status(status)
                             .reasonCode(reasonCode)
                             .build());
         }

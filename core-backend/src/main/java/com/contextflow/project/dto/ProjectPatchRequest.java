@@ -2,7 +2,7 @@ package com.contextflow.project.dto;
 
 import com.fasterxml.jackson.annotation.JsonSetter;
 import com.fasterxml.jackson.annotation.Nulls;
-import jakarta.validation.constraints.Size;
+import jakarta.validation.constraints.NotNull;
 import java.util.List;
 import java.util.UUID;
 import lombok.AccessLevel;
@@ -22,12 +22,10 @@ public class ProjectPatchRequest {
     private boolean descriptionPresent;
 
     @JsonSetter(nulls = Nulls.FAIL)
-    @Size(max = 0)
-    private List<UUID> ruleTemplateIds;
+    private List<@NotNull UUID> ruleTemplateIds;
 
     @JsonSetter(nulls = Nulls.FAIL)
-    @Size(max = 0)
-    private List<UUID> skillTemplateIds;
+    private List<@NotNull UUID> skillTemplateIds;
 
     public void setDescription(String description) {
         this.description = description;

@@ -9,8 +9,8 @@ import java.time.Instant;
  * dispatches and avoid bursts of upstream HTTP 429 errors.
  */
 public class TokenBucketTpmLimiter {
-    private final int capacityTokens;
-    private final double refillTokensPerMillis;
+    private int capacityTokens;
+    private double refillTokensPerMillis;
     private final Clock clock;
 
     private double availableTokens;
@@ -25,6 +25,18 @@ public class TokenBucketTpmLimiter {
         this.clock = clock;
         this.availableTokens = tokensPerMinute;
         this.lastRefillAt = clock.instant();
+    }
+
+    public synchronized void updateLimit(int tokensPerMinute) {
+        if (tokensPerMinute <= 0 || tokensPerMinute == this.capacityTokens) {
+            return;
+        }
+        refill();
+        this.capacityTokens = tokensPerMinute;
+        this.refillTokensPerMillis = tokensPerMinute / 60_000.0;
+        if (this.availableTokens > this.capacityTokens) {
+            this.availableTokens = this.capacityTokens;
+        }
     }
 
     public synchronized boolean tryConsume(int requestedTokens) {

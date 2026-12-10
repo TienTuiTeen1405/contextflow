@@ -33,6 +33,19 @@ public class KnowledgeIngestionRepository {
 
     private final JdbcTemplate jdbcTemplate;
 
+    public boolean lockLiveMainTurn(UUID projectId, UUID stageId, UUID turnId) {
+        return !jdbcTemplate
+                .queryForList(
+                        """
+                        SELECT id FROM contextflow.turns WHERE project_id=? AND main_stage_id=? AND id=? AND sub_branch_id IS NULL FOR SHARE
+                        """,
+                        UUID.class,
+                        projectId,
+                        stageId,
+                        turnId)
+                .isEmpty();
+    }
+
     public Optional<ActiveIndexGenerationDto> findActiveIndexGeneration(UUID projectId) {
         List<ActiveIndexGenerationDto> rows =
                 jdbcTemplate.query(
@@ -100,6 +113,162 @@ public class KnowledgeIngestionRepository {
                 title,
                 content);
         return itemId;
+    }
+
+    /**
+     * Atomically inserts a MAIN_TURN knowledge_item or upgrades an existing row when a strictly
+     * newer source_revision arrives. Returns empty if an equal or newer revision already exists,
+     * allowing concurrent duplicate calls to settle idempotently without constraint errors.
+     */
+    public Optional<UpsertedKnowledgeItem> upsertMainTurnKnowledgeItem(
+            UUID projectId,
+            UUID conversationId,
+            UUID stageId,
+            UUID turnId,
+            long sourceRevision,
+            String title,
+            String content) {
+        UUID candidateId = UUID.randomUUID();
+        List<UpsertedKnowledgeItem> rows =
+                jdbcTemplate.query(
+                        """
+                        INSERT INTO contextflow.knowledge_items (
+                            id, project_id, item_type, source_conversation_id, source_stage_id,
+                            source_turn_id, source_branch_id, source_revision, title, content,
+                            is_active, soft_deleted_at
+                        )
+                        VALUES (?, ?, 'MAIN_TURN', ?, ?, ?, NULL, ?, ?, ?, true, NULL)
+                        ON CONFLICT (project_id, source_turn_id)
+                            WHERE item_type = 'MAIN_TURN' AND source_turn_id IS NOT NULL
+                        DO UPDATE SET
+                            source_conversation_id = EXCLUDED.source_conversation_id,
+                            source_stage_id = EXCLUDED.source_stage_id,
+                            source_revision = EXCLUDED.source_revision,
+                            title = EXCLUDED.title,
+                            content = EXCLUDED.content,
+                            is_active = true,
+                            soft_deleted_at = NULL,
+                            updated_at = now()
+                        WHERE contextflow.knowledge_items.source_revision < EXCLUDED.source_revision
+                        RETURNING id, (xmax = 0) AS inserted
+                        """,
+                        (rs, rowNum) ->
+                                new UpsertedKnowledgeItem(
+                                        rs.getObject("id", UUID.class), rs.getBoolean("inserted")),
+                        candidateId,
+                        projectId,
+                        conversationId,
+                        stageId,
+                        turnId,
+                        sourceRevision,
+                        title,
+                        content);
+        return rows.stream().findFirst();
+    }
+
+    public Optional<UUID> updateLiveMainTurnDistilledContent(
+            UUID projectId, UUID turnId, long nextRevision, String title, String content) {
+        List<UUID> ids =
+                jdbcTemplate.query(
+                        """
+                        UPDATE contextflow.knowledge_items
+                        SET source_revision = ?,
+                            title = ?,
+                            content = ?,
+                            updated_at = now()
+                        WHERE project_id = ?
+                          AND item_type = 'MAIN_TURN'
+                          AND source_turn_id = ?
+                          AND is_active = true
+                          AND soft_deleted_at IS NULL
+                          AND source_revision < ?
+                        RETURNING id
+                        """,
+                        (rs, rowNum) -> rs.getObject("id", UUID.class),
+                        nextRevision,
+                        title,
+                        content,
+                        projectId,
+                        turnId,
+                        nextRevision);
+        return ids.stream().findFirst();
+    }
+
+    /**
+     * Deactivates an existing MAIN_TURN knowledge_item when a strictly newer revision filters down
+     * to blank indexable content (e.g. only excluded sub-branch quotes remain).
+     */
+    public Optional<UUID> deactivateMainTurnKnowledgeItemIfNewerRevision(
+            UUID projectId,
+            UUID conversationId,
+            UUID stageId,
+            UUID turnId,
+            long sourceRevision,
+            String title) {
+        List<UUID> ids =
+                jdbcTemplate.query(
+                        """
+                        UPDATE contextflow.knowledge_items
+                        SET source_conversation_id = ?,
+                            source_stage_id = ?,
+                            source_revision = ?,
+                            title = ?,
+                            content = '',
+                            is_active = false,
+                            soft_deleted_at = now(),
+                            updated_at = now()
+                        WHERE project_id = ?
+                          AND item_type = 'MAIN_TURN'
+                          AND source_turn_id = ?
+                          AND source_revision < ?
+                        RETURNING id
+                        """,
+                        (rs, rowNum) -> rs.getObject("id", UUID.class),
+                        conversationId,
+                        stageId,
+                        sourceRevision,
+                        title,
+                        projectId,
+                        turnId,
+                        sourceRevision);
+        return ids.stream().findFirst();
+    }
+
+    public int cancelSupersededOutboxItems(
+            UUID projectId, UUID knowledgeItemId, long newerSourceRevision) {
+        return jdbcTemplate.update(
+                """
+                UPDATE contextflow.embedding_outbox
+                SET status = 'CANCELLED',
+                    worker_token = NULL,
+                    lease_expires_at = NULL,
+                    error_category = 'SOURCE_INVALIDATED',
+                    last_error_code = 'SUPERSEDED_BY_NEWER_REVISION',
+                    updated_at = now()
+                WHERE project_id = ?
+                  AND knowledge_item_id = ?
+                  AND source_revision < ?
+                  AND status IN ('PENDING', 'IN_PROGRESS', 'CONFIGURATION_BLOCKED', 'HARD_QUOTA_BLOCKED')
+                """,
+                projectId,
+                knowledgeItemId,
+                newerSourceRevision);
+    }
+
+    public int deactivateSupersededChunks(
+            UUID projectId, UUID knowledgeItemId, long newerSourceRevision) {
+        return jdbcTemplate.update(
+                """
+                UPDATE contextflow.knowledge_chunks
+                SET is_active = false
+                WHERE project_id = ?
+                  AND knowledge_item_id = ?
+                  AND source_revision < ?
+                  AND is_active = true
+                """,
+                projectId,
+                knowledgeItemId,
+                newerSourceRevision);
     }
 
     public UUID insertKnowledgeChunk(
@@ -338,6 +507,98 @@ public class KnowledgeIngestionRepository {
      */
     @Transactional
     public boolean verifyAndWriteChunkEmbedding(ClaimedOutboxTask task, List<Double> vector) {
+        if (task == null
+                || task.getOutboxId() == null
+                || task.getProjectId() == null
+                || task.getChunkId() == null
+                || task.getWorkerToken() == null) {
+            return false;
+        }
+        String vectorLiteral = toPgVectorLiteral(vector);
+
+        List<UUID> lockedOutbox =
+                jdbcTemplate.query(
+                        """
+                        SELECT id
+                        FROM contextflow.embedding_outbox
+                        WHERE id = ? AND project_id = ?
+                        FOR UPDATE
+                        """,
+                        (rs, rowNum) -> rs.getObject("id", UUID.class),
+                        task.getOutboxId(),
+                        task.getProjectId());
+        if (lockedOutbox.isEmpty()) {
+            return false;
+        }
+
+        boolean contentHashMatches =
+                task.getContent() != null
+                        && sha256Hex(task.getContent()).equals(task.getContentHash());
+        int updated = 0;
+        if (contentHashMatches) {
+            updated =
+                    jdbcTemplate.update(
+                            """
+                            UPDATE contextflow.knowledge_chunks kc
+                            SET embedding = ?::public.vector
+                            FROM contextflow.embedding_outbox eo
+                            JOIN contextflow.projects p
+                              ON p.id = eo.project_id
+                            JOIN contextflow.knowledge_items ki
+                              ON ki.project_id = eo.project_id
+                             AND ki.id = eo.knowledge_item_id
+                            JOIN contextflow.index_generations ig
+                              ON ig.project_id = eo.project_id
+                             AND ig.id = eo.index_generation_id
+                            WHERE kc.id = eo.chunk_id
+                              AND kc.project_id = eo.project_id
+                              AND kc.knowledge_item_id = eo.knowledge_item_id
+                              AND kc.index_generation_id = eo.index_generation_id
+                              AND kc.id = ?
+                              AND eo.id = ?
+                              AND eo.project_id = ?
+                              AND eo.status = 'IN_PROGRESS'
+                              AND eo.worker_token = ?
+                              AND p.status NOT IN ('DELETING', 'DELETED')
+                              AND ki.is_active = true
+                              AND ki.soft_deleted_at IS NULL
+                              AND kc.is_active = true
+                              AND kc.source_revision = ?
+                              AND kc.content = ?
+                              AND ig.status = 'ACTIVE'
+                            """,
+                            vectorLiteral,
+                            task.getChunkId(),
+                            task.getOutboxId(),
+                            task.getProjectId(),
+                            task.getWorkerToken(),
+                            task.getSourceRevision(),
+                            task.getContent());
+        }
+
+        if (updated == 1) {
+            int outboxUpdated =
+                    jdbcTemplate.update(
+                            """
+                            UPDATE contextflow.embedding_outbox
+                            SET status = 'COMPLETED',
+                                worker_token = NULL,
+                                lease_expires_at = NULL,
+                                error_category = NULL,
+                                last_error_code = NULL,
+                                updated_at = now()
+                            WHERE id = ? AND worker_token = ? AND status = 'IN_PROGRESS'
+                            """,
+                            task.getOutboxId(),
+                            task.getWorkerToken());
+            if (outboxUpdated != 1) {
+                throw new IllegalStateException(
+                        "Failed to mark embedding_outbox COMPLETED for outboxId="
+                                + task.getOutboxId());
+            }
+            return true;
+        }
+
         List<GuardSnapshot> snapshots =
                 jdbcTemplate.query(
                         """
@@ -359,7 +620,6 @@ public class KnowledgeIngestionRepository {
                         JOIN contextflow.index_generations ig
                           ON ig.project_id = eo.project_id AND ig.id = eo.index_generation_id
                         WHERE eo.id = ?
-                        FOR UPDATE OF eo
                         """,
                         (rs, rowNum) ->
                                 new GuardSnapshot(
@@ -373,56 +633,32 @@ public class KnowledgeIngestionRepository {
                                         rs.getString("outbox_status"),
                                         rs.getObject("outbox_worker_token", UUID.class)),
                         task.getOutboxId());
-
         if (snapshots.isEmpty()) {
             return false;
         }
         GuardSnapshot snap = snapshots.getFirst();
-        String failureReason = evaluateGuards(task, snap);
-        if (failureReason != null) {
-            if (!"CANCELLED".equals(snap.outboxStatus)) {
-                jdbcTemplate.update(
-                        """
-                        UPDATE contextflow.embedding_outbox
-                        SET status = 'CANCELLED',
-                            worker_token = NULL,
-                            lease_expires_at = NULL,
-                            error_category = 'SOURCE_INVALIDATED',
-                            last_error_code = ?,
-                            updated_at = now()
-                        WHERE id = ?
-                        """,
-                        failureReason,
-                        task.getOutboxId());
+        if ("IN_PROGRESS".equals(snap.outboxStatus)
+                && task.getWorkerToken().equals(snap.outboxWorkerToken)) {
+            String failureReason = evaluateGuards(task, snap);
+            if (failureReason == null) {
+                failureReason = "VECTOR_WRITE_GUARD_FAILED";
             }
-            return false;
+            jdbcTemplate.update(
+                    """
+                    UPDATE contextflow.embedding_outbox
+                    SET status = 'CANCELLED',
+                        worker_token = NULL,
+                        lease_expires_at = NULL,
+                        error_category = 'SOURCE_INVALIDATED',
+                        last_error_code = ?,
+                        updated_at = now()
+                    WHERE id = ? AND status = 'IN_PROGRESS' AND worker_token = ?
+                    """,
+                    failureReason,
+                    task.getOutboxId(),
+                    task.getWorkerToken());
         }
-
-        String vectorLiteral = toPgVectorLiteral(vector);
-        jdbcTemplate.update(
-                """
-                UPDATE contextflow.knowledge_chunks
-                SET embedding = ?::public.vector
-                WHERE id = ? AND project_id = ?
-                """,
-                vectorLiteral,
-                task.getChunkId(),
-                task.getProjectId());
-
-        jdbcTemplate.update(
-                """
-                UPDATE contextflow.embedding_outbox
-                SET status = 'COMPLETED',
-                    worker_token = NULL,
-                    lease_expires_at = NULL,
-                    error_category = NULL,
-                    last_error_code = NULL,
-                    updated_at = now()
-                WHERE id = ? AND worker_token = ? AND status = 'IN_PROGRESS'
-                """,
-                task.getOutboxId(),
-                task.getWorkerToken());
-        return true;
+        return false;
     }
 
     @Transactional
@@ -512,6 +748,24 @@ public class KnowledgeIngestionRepository {
             return HexFormat.of().formatHex(digest);
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException("SHA-256 unavailable", e);
+        }
+    }
+
+    public static final class UpsertedKnowledgeItem {
+        private final UUID id;
+        private final boolean inserted;
+
+        public UpsertedKnowledgeItem(UUID id, boolean inserted) {
+            this.id = id;
+            this.inserted = inserted;
+        }
+
+        public UUID getId() {
+            return id;
+        }
+
+        public boolean isInserted() {
+            return inserted;
         }
     }
 

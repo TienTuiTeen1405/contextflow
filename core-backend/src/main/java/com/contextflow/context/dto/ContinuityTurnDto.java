@@ -33,4 +33,8 @@ public class ContinuityTurnDto {
     @JsonInclude(JsonInclude.Include.NON_NULL)
     @JsonProperty("user_content_blocks")
     private List<ContentBlockDto> userContentBlocks;
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    @JsonProperty("created_at")
+    private String createdAt;
 }

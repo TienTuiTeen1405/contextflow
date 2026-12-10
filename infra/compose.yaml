@@ -22,7 +22,7 @@ services:
     build:
       context: ../ai-service
     environment:
-      CF_PROVIDER_MODE: MOCK
+      CF_PROVIDER_MODE: ${CF_PROVIDER_MODE:-MOCK}
       CF_INTERNAL_SERVICE_TOKEN: ${CF_INTERNAL_SERVICE_TOKEN:?Set CF_INTERNAL_SERVICE_TOKEN in infra/.env}
     expose: ["8000"]
     healthcheck:
@@ -48,6 +48,9 @@ services:
       CF_SERVER_ADDRESS: 0.0.0.0
       CF_INTERNAL_SERVICE_TOKEN: ${CF_INTERNAL_SERVICE_TOKEN:?Set CF_INTERNAL_SERVICE_TOKEN in infra/.env}
       CF_WEB_ALLOWED_ORIGINS: ${CF_WEB_ALLOWED_ORIGINS:-http://localhost:3000,http://127.0.0.1:3000}
+      CF_PROVIDER_MODE: ${CF_PROVIDER_MODE:-MOCK}
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-}
+      CF_CREDENTIAL_KEK_V1: ${CF_CREDENTIAL_KEK_V1:-}
     ports:
       - "127.0.0.1:8080:8080"
     depends_on:

@@ -32,6 +32,15 @@ management:
 contextflow:
   ai:
     base-url: ${CF_AI_BASE_URL:http://127.0.0.1:8000}
+    provider-mode: ${CF_PROVIDER_MODE:MOCK}
+    worker:
+      scheduling-enabled: ${CF_AI_WORKER_SCHEDULING_ENABLED:true}
+      poll-delay-ms: ${CF_AI_WORKER_POLL_DELAY_MS:250}
+      lease-seconds: ${CF_AI_WORKER_LEASE_SECONDS:90}
+      lease-renew-seconds: ${CF_AI_WORKER_LEASE_RENEW_SECONDS:20}
+      delta-max-chars: ${CF_AI_DELTA_MAX_CHARS:200}
+      delta-max-delay-ms: ${CF_AI_DELTA_MAX_DELAY_MS:200}
+      worker-threads: ${CF_AI_WORKER_THREADS:4}
   web:
     allowed-origins: ${CF_WEB_ALLOWED_ORIGINS:http://localhost:3000,http://127.0.0.1:3000}
   knowledge:
@@ -40,6 +49,10 @@ contextflow:
       poll-interval-ms: ${CF_EMBEDDING_OUTBOX_POLL_INTERVAL_MS:2000}
       initial-delay-ms: ${CF_EMBEDDING_OUTBOX_INITIAL_DELAY_MS:2000}
       platform-embedding-credential: ${CF_PLATFORM_EMBEDDING_CREDENTIAL:}
+  admin:
+    kek-rotation:
+      scheduling-enabled: ${CF_KEK_ROTATION_SCHEDULING_ENABLED:true}
+      poll-delay-ms: ${CF_KEK_ROTATION_POLL_DELAY_MS:1000}
 logging:
   pattern:
     level: "%5p [correlationId=%X{correlationId}]"

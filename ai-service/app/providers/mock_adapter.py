@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Literal
 
-from pydantic import BaseModel, SecretStr
+from pydantic import BaseModel, JsonValue, SecretStr
 
 from app.prompt_builder import BuiltPrompt, build_prompt, get_current_built_prompt
 from app.providers.base import AdapterStatus
@@ -315,6 +315,56 @@ class MockProviderAdapter:
         text = f"[MOCK] ContextFlow generate — {_format_context_summary(resolved_prompt)}"
         usage_status: UsageStatus = "PARTIAL" if scenario == "MOCK_PARTIAL_USAGE" else "UNAVAILABLE"
         usage = partial_usage() if scenario == "MOCK_PARTIAL_USAGE" else unavailable_usage()
+        schema = request.response_schema
+        properties = schema.get("properties") if schema is not None else None
+        parsed: dict[str, JsonValue] | None = {"summary": text} if schema is not None else None
+        if (
+            request.task_type == "CHAPTER_TOPIC_DETECTION"
+            and isinstance(properties, dict)
+            and "chapters" in properties
+        ):
+            parsed = {
+                "chapters": [
+                    {
+                        "title": "Discussion",
+                        "first": 1,
+                        "last": len(request.prompt.knowledge_and_evidence.history),
+                    }
+                ]
+            }
+        elif isinstance(properties, dict) and "has_decision" in properties:
+            history_text = " ".join(
+                item.content for item in request.prompt.knowledge_and_evidence.history
+            )
+            combined_text = f"{_prompt_text(request.prompt)} {history_text}"
+            if "[MOCK_SOT_DECISION]" in combined_text:
+                parsed = {
+                    "has_decision": True,
+                    "action": "CREATE",
+                    "target_decision_ref": "",
+                    "title": "Cơ sở dữ liệu chính: MySQL",
+                    "scope_description": "Backend / Database",
+                    "decision_content": "Dự án sử dụng MySQL làm hệ quản trị cơ sở dữ liệu chính.",
+                    "rationale": "Đã chốt theo định hướng kỹ thuật của dự án.",
+                    "kb_title": "Cơ sở dữ liệu chính: MySQL",
+                    "kb_summary": "Dự án sử dụng MySQL làm hệ quản trị cơ sở dữ liệu chính.",
+                    "suggested_title": "Cơ sở dữ liệu chính: MySQL",
+                }
+            else:
+                parsed = {
+                    "has_decision": False,
+                    "action": "NONE",
+                    "target_decision_ref": "",
+                    "title": "",
+                    "scope_description": "",
+                    "decision_content": "",
+                    "rationale": "",
+                    "kb_title": "",
+                    "kb_summary": "",
+                    "suggested_title": "",
+                }
+        elif isinstance(properties, dict) and "suggested_title" in properties:
+            parsed = {"suggested_title": "Thảo luận nhánh phụ"}
         return GenerateResult(
             correlation_id=request.correlation_id,
             provider_call_id=request.provider_call_id,
@@ -324,7 +374,7 @@ class MockProviderAdapter:
             model=request.provider_options.model,
             provider_request_id=None,
             output_text=text,
-            parsed_json={"summary": text} if request.response_schema is not None else None,
+            parsed_json=parsed,
             native_output_steps=[{"type": "text", "text": text}],
             finish_reason="STOP",
             service_tier=None,

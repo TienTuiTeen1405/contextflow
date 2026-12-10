@@ -53,7 +53,7 @@ class SchemaMigrationTest {
                         .schemas("contextflow")
                         .cleanDisabled(true)
                         .load();
-        assertEquals(5, flyway.migrate().migrationsExecuted);
+        assertEquals(6, flyway.migrate().migrationsExecuted);
         flyway.validate();
         assertEquals(0, flyway.migrate().migrationsExecuted);
     }
@@ -113,7 +113,7 @@ class SchemaMigrationTest {
     }
 
     @Test
-    @DisplayName("DB-IT-01: five Flyway migrations, 43 tables, seed and FTS trigger")
+    @DisplayName("DB-IT-01: six Flyway migrations, 43 tables, seed and FTS trigger")
     void migrationCreatesCompleteSchema() throws SQLException {
         assertEquals(
                 43,
@@ -123,7 +123,7 @@ class SchemaMigrationTest {
                         WHERE schemaname = 'contextflow' AND tablename <> 'flyway_schema_history'
                         """));
         assertEquals(
-                5,
+                6,
                 number(
                         "SELECT count(*) FROM flyway_schema_history WHERE version IS NOT NULL AND success"));
         assertEquals(
@@ -454,6 +454,15 @@ class SchemaMigrationTest {
                                 """,
                                 project)));
         assertNotNull(value("EXPLAIN (ANALYZE, BUFFERS) " + search, vector(), project, vector()));
+
+        String kekJobInsert =
+                """
+                INSERT INTO ai_jobs(id, project_id, initiated_by_user_id, correlation_id,
+                    job_type, target_scope_type, status)
+                VALUES (?, NULL, ?, ?, 'CREDENTIAL_KEK_ROTATION', 'SYSTEM', 'PENDING')
+                """;
+        execute(kekJobInsert, UUID.randomUUID(), user, UUID.randomUUID());
+        rejects("23505", kekJobInsert, UUID.randomUUID(), user, UUID.randomUUID());
     }
 
     @Test

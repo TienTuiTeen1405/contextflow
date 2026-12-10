@@ -74,7 +74,7 @@ class KnowledgeChunkerAndFilterTest {
             KnowledgeChunkDraft chunk = chunks.get(i);
             assertEquals(i, chunk.getChunkIndex());
             assertTrue(
-                    chunk.getEstimatedTokens() <= KnowledgeChunker.MAX_CHUNK_TOKENS + 50,
+                    chunk.getEstimatedTokens() <= KnowledgeChunker.MAX_CHUNK_TOKENS,
                     "Chunk exceeded max token ceiling: " + chunk.getEstimatedTokens());
             assertFalse(chunk.getContent().isBlank());
         }
@@ -115,5 +115,69 @@ class KnowledgeChunkerAndFilterTest {
         // Advance 30s -> refills 500 tokens -> 300 + 500 = 800 available
         now.set(now.get().plusSeconds(30));
         assertTrue(limiter.tryConsume(500));
+    }
+
+    @Test
+    void chunkerCapsOverlapAtEightyTokensAndEnforcesStrict800TokenCeilingForLargeParagraphs() {
+        String p1 = ("alpha ".repeat(400)).trim(); // 2,400 chars = 600 tokens
+        String p2 = ("bravo ".repeat(400)).trim(); // 2,400 chars = 600 tokens
+        String p3 = ("charlie ".repeat(380)).trim(); // 3,040 chars = 760 tokens
+        String p4 = ("delta ".repeat(506)).trim(); // ~3,036 chars = 759 tokens
+        String document = p1 + "\n\n" + p2 + "\n\n" + p3 + "\n\n" + p4;
+
+        List<KnowledgeChunkDraft> chunks = chunker.chunk(document);
+        assertEquals(4, chunks.size());
+        for (int i = 0; i < chunks.size(); i++) {
+            KnowledgeChunkDraft draft = chunks.get(i);
+            assertEquals(i, draft.getChunkIndex());
+            assertTrue(
+                    draft.getEstimatedTokens() <= KnowledgeChunker.MAX_CHUNK_TOKENS,
+                    "Chunk " + i + " exceeded 800 tokens: " + draft.getEstimatedTokens());
+        }
+
+        // Chunk 1 should carry only <= 80 overlap tokens from p1 (not all 600 tokens)
+        String chunk1 = chunks.get(1).getContent();
+        assertTrue(chunk1.endsWith(p2));
+        String overlapPrefix = chunk1.substring(0, chunk1.length() - ("\n\n" + p2).length()).trim();
+        assertTrue(chunker.estimateTokens(overlapPrefix) <= KnowledgeChunker.OVERLAP_TOKENS);
+        assertTrue(chunker.estimateTokens(overlapPrefix) > 0);
+    }
+
+    @Test
+    void chunkerNeverSplitsFencedCodeBlockForOverlapAndFlushesBeforeOversizedUnit() {
+        String lead = ("intro ".repeat(300)).trim(); // 1,800 chars = 450 tokens
+        String codeBlock =
+                "```java\n"
+                        + ("int counter = 1;\n".repeat(70))
+                        + "System.out.println(counter);\n```"; // ~305 tokens
+        String oversized = ("oversized ".repeat(450)).trim(); // 4,500 chars = 1,125 tokens > 800
+        String after = ("trailing ".repeat(200)).trim(); // ~450 tokens
+
+        String document = lead + "\n\n" + codeBlock + "\n\n" + oversized + "\n\n" + after;
+        List<KnowledgeChunkDraft> chunks = chunker.chunk(document);
+        assertTrue(chunks.size() >= 3);
+
+        for (int i = 0; i < chunks.size(); i++) {
+            KnowledgeChunkDraft draft = chunks.get(i);
+            assertEquals(i, draft.getChunkIndex());
+            assertTrue(
+                    draft.getEstimatedTokens() <= KnowledgeChunker.MAX_CHUNK_TOKENS,
+                    "Chunk " + i + " exceeded 800 tokens: " + draft.getEstimatedTokens());
+            long fenceCount =
+                    draft.getContent()
+                            .lines()
+                            .filter(line -> line.trim().startsWith("```"))
+                            .count();
+            assertEquals(0, fenceCount % 2, "Unclosed fenced code block in chunk " + i);
+        }
+
+        // Also verify a trailing fenced code block > 80 tokens does not leak partially into next
+        // chunk
+        String docWithCodeFollowUp = lead + "\n\n" + codeBlock + "\n\n" + after;
+        List<KnowledgeChunkDraft> followUpChunks = chunker.chunk(docWithCodeFollowUp);
+        assertEquals(2, followUpChunks.size());
+        assertTrue(followUpChunks.get(0).getContent().contains(codeBlock));
+        assertEquals(after, followUpChunks.get(1).getContent());
+        assertTrue(followUpChunks.get(1).getEstimatedTokens() <= KnowledgeChunker.MAX_CHUNK_TOKENS);
     }
 }

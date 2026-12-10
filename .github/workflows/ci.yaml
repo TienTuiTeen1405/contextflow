@@ -66,6 +66,7 @@ jobs:
       - run: npm run owners:check
       - run: npm run test:tooling
       - run: npm run check:web
+      - run: npm run test:web
       - run: npm run build:web
 
   core:

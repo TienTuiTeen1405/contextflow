@@ -16,10 +16,6 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
-/**
- * Main Stage of a Conversation. {@code ancestor_stage_ids} and {@code previous_status} belong to
- * the Macro-Fork and deletion flows; they stay unmapped so inserts keep the DB defaults.
- */
 @Entity
 @Table(name = "main_stages", schema = "contextflow")
 @Getter
@@ -37,6 +33,10 @@ public class MainStage {
     private UUID conversationId;
 
     private UUID parentStageId;
+
+    @Builder.Default
+    @Column(nullable = false, columnDefinition = "uuid[]")
+    private UUID[] ancestorStageIds = new UUID[0];
 
     @Column(nullable = false)
     private int stageOrder;

@@ -248,7 +248,11 @@ def test_gemini_adapter_generate_validates_schema_and_omits_v1beta_mime_type() -
     assert res.parsed_json == {"summary": "Compiled summary"}
     assert res.usage_status == "AVAILABLE"
     assert "response_mime_type" not in stub_client.calls[0]
-    assert stub_client.calls[0]["response_format"] == req.response_schema
+    assert stub_client.calls[0]["response_format"] == {
+        "type": "text",
+        "mime_type": "application/json",
+        "schema": req.response_schema,
+    }
     assert stub_client.closed == [True]
 
 

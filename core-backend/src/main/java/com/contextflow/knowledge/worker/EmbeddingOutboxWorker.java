@@ -1,5 +1,6 @@
 package com.contextflow.knowledge.worker;
 
+import com.contextflow.admin.settings.repository.AdminPlatformSettingsRepository;
 import com.contextflow.knowledge.client.EmbeddingClientException;
 import com.contextflow.knowledge.dto.ClaimedOutboxTask;
 import com.contextflow.knowledge.dto.EmbeddingBatchRequest;
@@ -9,6 +10,9 @@ import com.contextflow.knowledge.dto.OutboxStatus;
 import com.contextflow.knowledge.dto.ProviderErrorCategory;
 import com.contextflow.knowledge.port.EmbeddingClient;
 import com.contextflow.knowledge.port.EmbeddingCredentialProvider;
+import com.contextflow.knowledge.port.EmbeddingCredentialSnapshot;
+import com.contextflow.knowledge.port.EmbeddingUsageRecordRequest;
+import com.contextflow.knowledge.port.EmbeddingUsageRecorder;
 import com.contextflow.knowledge.repository.KnowledgeIngestionRepository;
 import java.time.Clock;
 import java.time.Duration;
@@ -16,8 +20,9 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 /**
@@ -28,7 +33,6 @@ import org.springframework.stereotype.Component;
  */
 @Slf4j
 @Component
-@RequiredArgsConstructor
 public class EmbeddingOutboxWorker {
     private static final String TASK_TYPE_KB_CHUNK = "KB_CHUNK_EMBEDDING";
     private static final int MAX_PROVIDER_BATCH_SIZE = 10;
@@ -41,10 +45,64 @@ public class EmbeddingOutboxWorker {
     private final TokenBucketTpmLimiter tpmLimiter;
     private final KnowledgeOutboxProperties properties;
     private final Clock clock;
+    private final EmbeddingUsageRecorder usageRecorder;
+    private final AdminPlatformSettingsRepository settingsRepository;
+
+    @Autowired
+    public EmbeddingOutboxWorker(
+            KnowledgeIngestionRepository repository,
+            EmbeddingClient embeddingClient,
+            EmbeddingCredentialProvider credentialProvider,
+            TokenBucketTpmLimiter tpmLimiter,
+            KnowledgeOutboxProperties properties,
+            Clock clock,
+            ObjectProvider<EmbeddingUsageRecorder> usageRecorderProvider,
+            ObjectProvider<AdminPlatformSettingsRepository> settingsRepositoryProvider) {
+        this.repository = repository;
+        this.embeddingClient = embeddingClient;
+        this.credentialProvider = credentialProvider;
+        this.tpmLimiter = tpmLimiter;
+        this.properties = properties;
+        this.clock = clock;
+        this.usageRecorder =
+                usageRecorderProvider != null ? usageRecorderProvider.getIfAvailable() : null;
+        this.settingsRepository =
+                settingsRepositoryProvider != null
+                        ? settingsRepositoryProvider.getIfAvailable()
+                        : null;
+    }
+
+    public EmbeddingOutboxWorker(
+            KnowledgeIngestionRepository repository,
+            EmbeddingClient embeddingClient,
+            EmbeddingCredentialProvider credentialProvider,
+            TokenBucketTpmLimiter tpmLimiter,
+            KnowledgeOutboxProperties properties,
+            Clock clock) {
+        this(
+                repository,
+                embeddingClient,
+                credentialProvider,
+                tpmLimiter,
+                properties,
+                clock,
+                null,
+                null);
+    }
 
     public OutboxBatchOutcome processNextBatch() {
         Instant now = clock.instant();
         repository.reclaimExpiredLeases(now);
+
+        if (settingsRepository != null) {
+            int effectiveTpm =
+                    settingsRepository
+                            .findEmbeddingWorkerTpmLimit()
+                            .orElse(properties.getTokensPerMinute());
+            if (effectiveTpm > 0) {
+                tpmLimiter.updateLimit(effectiveTpm);
+            }
+        }
 
         int batchSize = Math.max(1, Math.min(properties.getBatchSize(), MAX_PROVIDER_BATCH_SIZE));
         UUID workerToken = UUID.randomUUID();
@@ -69,8 +127,12 @@ public class EmbeddingOutboxWorker {
         }
 
         UUID projectId = batch.getFirst().getProjectId();
-        Optional<String> credentialOpt = credentialProvider.resolvePlatformCredential(projectId);
-        if (credentialOpt.isEmpty() || credentialOpt.get().isBlank()) {
+        UUID indexGenId = batch.getFirst().getIndexGenerationId();
+        Optional<EmbeddingCredentialSnapshot> credOpt =
+                EmbeddingCredentialSnapshot.resolve(credentialProvider, projectId);
+        if (credOpt.isEmpty()
+                || credOpt.get().getApiKey() == null
+                || credOpt.get().getApiKey().isBlank()) {
             return handleBatchFailure(
                     batch,
                     workerToken,
@@ -79,11 +141,15 @@ public class EmbeddingOutboxWorker {
                     "PLATFORM_CREDENTIAL_MISSING",
                     null);
         }
+        EmbeddingCredentialSnapshot credSnapshot = credOpt.get();
+        UUID correlationId = UUID.randomUUID();
+        UUID providerCallId = UUID.randomUUID();
+        UUID chunkBatchId = UUID.randomUUID();
 
         EmbeddingBatchRequest request =
                 EmbeddingBatchRequest.builder()
-                        .correlationId(UUID.randomUUID())
-                        .providerCallId(UUID.randomUUID())
+                        .correlationId(correlationId)
+                        .providerCallId(providerCallId)
                         .taskType(TASK_TYPE_KB_CHUNK)
                         .model(batch.getFirst().getEmbeddingModel())
                         .outputDimensionality(batch.getFirst().getOutputDimensionality())
@@ -92,8 +158,49 @@ public class EmbeddingOutboxWorker {
 
         EmbeddingBatchResponse response;
         try {
-            response = embeddingClient.embedBatch(request, credentialOpt.get());
+            response = embeddingClient.embedBatch(request, credSnapshot.getApiKey());
+            if (usageRecorder != null && response != null) {
+                usageRecorder.recordEmbeddingCall(
+                        EmbeddingUsageRecordRequest.builder()
+                                .providerCallId(providerCallId)
+                                .correlationId(correlationId)
+                                .projectId(projectId)
+                                .chunkBatchId(chunkBatchId)
+                                .indexGenerationId(indexGenId)
+                                .taskType(TASK_TYPE_KB_CHUNK)
+                                .model(
+                                        response.getModel() != null
+                                                ? response.getModel()
+                                                : batch.getFirst().getEmbeddingModel())
+                                .providerRequestId(response.getProviderRequestId())
+                                .credentialSnapshot(credSnapshot)
+                                .occurredAt(response.getOccurredAt())
+                                .completedAt(response.getCompletedAt())
+                                .executionStatus("COMPLETED")
+                                .usageStatus(response.getUsageStatus())
+                                .usage(response.getUsage())
+                                .build());
+            }
         } catch (EmbeddingClientException ex) {
+            if (usageRecorder != null && ex.isDispatched()) {
+                usageRecorder.recordEmbeddingCall(
+                        EmbeddingUsageRecordRequest.builder()
+                                .providerCallId(providerCallId)
+                                .correlationId(correlationId)
+                                .projectId(projectId)
+                                .chunkBatchId(chunkBatchId)
+                                .indexGenerationId(indexGenId)
+                                .taskType(TASK_TYPE_KB_CHUNK)
+                                .model(batch.getFirst().getEmbeddingModel())
+                                .credentialSnapshot(credSnapshot)
+                                .occurredAt(ex.getOccurredAt())
+                                .completedAt(ex.getCompletedAt())
+                                .executionStatus("FAILED")
+                                .errorCode(ex.getErrorCode())
+                                .usageStatus(ex.getUsageStatus())
+                                .usage(ex.getUsage())
+                                .build());
+            }
             log.warn(
                     "Embedding batch failed category={} code={} size={}",
                     ex.getErrorCategory(),
