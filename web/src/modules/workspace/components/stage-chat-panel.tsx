@@ -3,6 +3,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import {
   useEffect,
+  useMemo,
   useRef,
   useState,
   type FormEvent,
@@ -26,6 +27,7 @@ import { AlertBanner, Skeleton } from "@/components/feedback";
 import { Badge, Button } from "@/components/ui";
 import { MarkdownContent } from "@/components/ui/markdown-content";
 import { getApiErrorMessage } from "@/lib/api/client";
+import { cn } from "@/lib/utils";
 import { PrivacyDisclosureModal } from "@/modules/account";
 import {
   parseSotSuggestionFromReply,
@@ -53,6 +55,7 @@ import {
   MainReferencePicker,
   type SelectedMainRefItem,
 } from "./main-reference-picker";
+import { TurnTimelineRail } from "./turn-timeline-rail";
 
 export interface StageChatPanelProps {
   userId: string;
@@ -86,12 +89,16 @@ function TurnItem({
   onPromoteQuote,
   sourceKind = "MAIN_TURN",
   actions,
+  itemRef,
+  highlighted = false,
 }: {
   turn: Turn;
   sourceKind?: QuoteSourceKind;
   actions?: React.ReactNode;
   onOpenDualPane: (sourceKind: QuoteSourceKind, sourceId: string) => void;
   onPromoteQuote: (quote: PromoteQuoteTarget) => void;
+  itemRef?: (node: HTMLElement | null) => void;
+  highlighted?: boolean;
 }) {
   const quoteMap = new Map<string, QuoteSaved>(
     turn.quotes.map((quote) => [quote.quoteRefId, quote]),
@@ -99,7 +106,15 @@ function TurnItem({
   const parsedReply = parseSotSuggestionFromReply(turn.assistantText);
 
   return (
-    <article className="space-y-5">
+    <article
+      ref={itemRef}
+      data-turn-id={turn.id}
+      className={cn(
+        "scroll-mt-4 space-y-5 transition-shadow",
+        highlighted &&
+          "rounded-2xl ring-2 ring-primary/35 ring-offset-4 ring-offset-surface",
+      )}
+    >
       <div className="flex justify-end">
         <div className="max-w-[85%] space-y-2.5 rounded-2xl border border-primary/15 bg-primary/[0.06] px-4 py-3 text-[15px] leading-relaxed text-foreground sm:max-w-[78%]">
           <div className="space-y-2.5">
@@ -299,6 +314,13 @@ export function StageChatPanel({
 
   const feedEndRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const turnElementsRef = useRef<Map<string, HTMLElement>>(new Map());
+  const highlightTimerRef = useRef<number | null>(null);
+  const [activeTurnId, setActiveTurnId] = useState<string>();
+  const [highlightedTurnId, setHighlightedTurnId] = useState<string | null>(
+    null,
+  );
 
   const {
     data: turnsPage,
@@ -347,9 +369,13 @@ export function StageChatPanel({
     subBranchId: branch?.id,
   });
 
-  const turns = branch
-    ? (branchTurns.data?.pages.flatMap((page) => page.items) ?? [])
-    : (turnsPage?.items ?? []);
+  const turns = useMemo(
+    () =>
+      branch
+        ? (branchTurns.data?.pages.flatMap((page) => page.items) ?? [])
+        : (turnsPage?.items ?? []),
+    [branch, branchTurns.data?.pages, turnsPage?.items],
+  );
   const historyError = branch ? branchTurns.error : turnsError;
   const isBusy =
     streamState.status === "submitting" ||
@@ -413,6 +439,75 @@ export function StageChatPanel({
     streamState.status,
     userId,
   ]);
+
+  useEffect(() => {
+    const container = scrollContainerRef.current;
+    if (!container || turns.length === 0) return;
+
+    let rafId: number | null = null;
+    const syncActiveTurn = () => {
+      rafId = null;
+      const containerRect = container.getBoundingClientRect();
+      const targetY =
+        containerRect.top + Math.min(140, containerRect.height * 0.25);
+
+      let closestId: string | undefined;
+      let closestDist = Number.POSITIVE_INFINITY;
+      for (const turn of turns) {
+        const el = turnElementsRef.current.get(turn.id);
+        if (!el) continue;
+        const rect = el.getBoundingClientRect();
+        const dist = Math.abs(rect.top - targetY);
+        if (dist < closestDist) {
+          closestDist = dist;
+          closestId = turn.id;
+        }
+      }
+      if (closestId) {
+        setActiveTurnId((prev) => (prev === closestId ? prev : closestId));
+      }
+    };
+
+    const handleScroll = () => {
+      if (rafId !== null) return;
+      rafId = window.requestAnimationFrame(syncActiveTurn);
+    };
+
+    container.addEventListener("scroll", handleScroll, { passive: true });
+    return () => {
+      container.removeEventListener("scroll", handleScroll);
+      if (rafId !== null) {
+        window.cancelAnimationFrame(rafId);
+      }
+    };
+  }, [turns]);
+
+  useEffect(() => {
+    return () => {
+      if (highlightTimerRef.current !== null) {
+        window.clearTimeout(highlightTimerRef.current);
+      }
+    };
+  }, []);
+
+  const handleJumpToTurn = (turnId: string) => {
+    const el = turnElementsRef.current.get(turnId);
+    const prefersReduced =
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    el?.scrollIntoView?.({
+      behavior: prefersReduced ? "auto" : "smooth",
+      block: "start",
+    });
+    setActiveTurnId(turnId);
+    setHighlightedTurnId(turnId);
+    if (highlightTimerRef.current !== null) {
+      window.clearTimeout(highlightTimerRef.current);
+    }
+    highlightTimerRef.current = window.setTimeout(() => {
+      setHighlightedTurnId((prev) => (prev === turnId ? null : prev));
+    }, 1200);
+  };
 
   useEffect(() => {
     if (
@@ -601,8 +696,14 @@ export function StageChatPanel({
         ) : null}
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 px-4 py-6 sm:px-6">
+      <div className="relative flex min-h-0 flex-1 overflow-hidden">
+        <TurnTimelineRail
+          turns={turns}
+          activeTurnId={activeTurnId}
+          onSelectTurn={handleJumpToTurn}
+        />
+        <div ref={scrollContainerRef} className="min-h-0 flex-1 overflow-y-auto">
+          <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 px-4 py-6 sm:pr-6 sm:pl-11">
           {anchor && (
             <details
               open
@@ -690,6 +791,14 @@ export function StageChatPanel({
                   key={turn.id}
                   turn={turn}
                   sourceKind={branch ? "SUB_BRANCH_TURN" : "MAIN_TURN"}
+                  itemRef={(node) => {
+                    if (node) {
+                      turnElementsRef.current.set(turn.id, node);
+                    } else {
+                      turnElementsRef.current.delete(turn.id);
+                    }
+                  }}
+                  highlighted={highlightedTurnId === turn.id}
                   actions={
                     isStageActive &&
                     (branch ? (
@@ -1005,6 +1114,7 @@ export function StageChatPanel({
           ) : null}
 
           <div ref={feedEndRef} className="h-px" />
+          </div>
         </div>
       </div>
 
