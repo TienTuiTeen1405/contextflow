@@ -50,7 +50,7 @@ import { useChatStream } from "../hooks/use-chat-stream";
 import { useContextIndicator, useStageTurns } from "../hooks/use-stage-turns";
 import type { SubBranchOutline } from "../api/branch.api";
 import { useBranchTurns } from "../hooks/use-branches";
-import { usePinnedTurns } from "../hooks/use-pinned-turns";
+import { usePinnedTurn } from "../hooks/use-pinned-turns";
 import { BranchActionDialog, type BranchAction } from "./branch-action-dialog";
 import { ContextIndicatorBar } from "./context-indicator-bar";
 import {
@@ -58,7 +58,7 @@ import {
   MainReferencePicker,
   type SelectedMainRefItem,
 } from "./main-reference-picker";
-import { PinnedTurnsBar } from "./pinned-turns-bar";
+import { PinnedTurnPanel } from "./pinned-turn-panel";
 import { TurnTimelineRail } from "./turn-timeline-rail";
 
 export interface StageChatPanelProps {
@@ -417,15 +417,16 @@ export function StageChatPanel({
         : (turnsPage?.items ?? []),
     [branch, branchTurns.data?.pages, turnsPage?.items],
   );
-  const { pinnedTurnIds, pinnedSet, togglePin, unpin } = usePinnedTurns(
+  const { pinnedTurnId, togglePin, unpin } = usePinnedTurn(
     `${userId}:${projectId}:${conversationId}:${stageId}:${branch?.id ?? "main"}`,
   );
-  const pinnedTurns = useMemo(() => {
-    const byId = new Map(turns.map((turn) => [turn.id, turn]));
-    return pinnedTurnIds
-      .map((id) => byId.get(id))
-      .filter((turn): turn is Turn => Boolean(turn));
-  }, [pinnedTurnIds, turns]);
+  const pinnedTurn = useMemo(
+    () =>
+      pinnedTurnId
+        ? (turns.find((turn) => turn.id === pinnedTurnId) ?? null)
+        : null,
+    [pinnedTurnId, turns],
+  );
   const historyError = branch ? branchTurns.error : turnsError;
   const isBusy =
     streamState.status === "submitting" ||
@@ -744,20 +745,25 @@ export function StageChatPanel({
             />
           </div>
         ) : null}
-        <PinnedTurnsBar
-          pinnedTurns={pinnedTurns}
-          onSelectTurn={handleJumpToTurn}
-          onUnpin={unpin}
-        />
       </div>
 
-      <div className="relative flex min-h-0 flex-1 overflow-hidden">
-        <TurnTimelineRail
-          turns={turns}
-          activeTurnId={activeTurnId}
-          pinnedTurnIds={pinnedSet}
-          onSelectTurn={handleJumpToTurn}
-        />
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden md:flex-row">
+        {pinnedTurn ? (
+          <PinnedTurnPanel
+            key={pinnedTurn.id}
+            turn={pinnedTurn}
+            onJumpToTurn={handleJumpToTurn}
+            onUnpin={unpin}
+          />
+        ) : null}
+
+        <div className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden">
+          <TurnTimelineRail
+            turns={turns}
+            activeTurnId={activeTurnId}
+            pinnedTurnId={pinnedTurnId}
+            onSelectTurn={handleJumpToTurn}
+          />
         <div ref={scrollContainerRef} className="min-h-0 flex-1 overflow-y-auto">
           <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 px-4 py-6 sm:pr-6 sm:pl-11">
           {anchor && (
@@ -855,7 +861,7 @@ export function StageChatPanel({
                     }
                   }}
                   highlighted={highlightedTurnId === turn.id}
-                  isPinned={pinnedSet.has(turn.id)}
+                  isPinned={pinnedTurnId === turn.id}
                   onTogglePin={() => togglePin(turn.id)}
                   actions={
                     isStageActive &&
@@ -1173,6 +1179,7 @@ export function StageChatPanel({
 
           <div ref={feedEndRef} className="h-px" />
           </div>
+        </div>
         </div>
       </div>
 

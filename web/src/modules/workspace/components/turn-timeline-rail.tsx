@@ -9,7 +9,7 @@ import type { Turn } from "../api/chat.api";
 export interface TurnTimelineRailProps {
   turns: Turn[];
   activeTurnId?: string;
-  pinnedTurnIds?: ReadonlySet<string>;
+  pinnedTurnId?: string | null;
   onSelectTurn: (turnId: string) => void;
 }
 
@@ -52,7 +52,7 @@ function formatTurnTimestamp(iso: string): string {
 export function TurnTimelineRail({
   turns,
   activeTurnId,
-  pinnedTurnIds,
+  pinnedTurnId,
   onSelectTurn,
 }: TurnTimelineRailProps) {
   const navRef = useRef<HTMLElement>(null);
@@ -104,7 +104,7 @@ export function TurnTimelineRail({
         <div className="flex flex-col items-center gap-0.5">
           {turns.map((turn, index) => {
             const isActive = turn.id === effectiveActiveTurnId;
-            const isPinned = Boolean(pinnedTurnIds?.has(turn.id));
+            const isPinned = Boolean(pinnedTurnId && pinnedTurnId === turn.id);
             const isHovered = hovered?.index === index;
             const userPreview = getUserPreview(turn);
 
@@ -156,7 +156,7 @@ export function TurnTimelineRail({
             <p className="line-clamp-2 text-sm leading-snug font-semibold text-foreground">
               {getUserPreview(hoveredTurn)}
             </p>
-            {pinnedTurnIds?.has(hoveredTurn.id) ? (
+            {pinnedTurnId && pinnedTurnId === hoveredTurn.id ? (
               <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-medium text-amber-700 dark:text-amber-300">
                 <Pin size={10} aria-hidden="true" />
                 Đã ghim

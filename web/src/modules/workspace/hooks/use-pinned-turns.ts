@@ -1,86 +1,75 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 const STORAGE_PREFIX = "contextflow:pinned-turns:";
 
-function readPinnedIds(storageKey: string): string[] {
-  if (typeof window === "undefined") return [];
+function readPinnedId(storageKey: string): string | null {
+  if (typeof window === "undefined") return null;
   try {
     const raw = window.localStorage.getItem(storageKey);
-    if (!raw) return [];
+    if (!raw) return null;
     const parsed: unknown = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-    const seen = new Set<string>();
-    const result: string[] = [];
-    for (const item of parsed) {
-      if (typeof item === "string" && item.length > 0 && !seen.has(item)) {
-        seen.add(item);
-        result.push(item);
-      }
+    if (typeof parsed === "string" && parsed.length > 0) {
+      return parsed;
     }
-    return result;
+    if (
+      Array.isArray(parsed) &&
+      typeof parsed[0] === "string" &&
+      parsed[0].length > 0
+    ) {
+      return parsed[0];
+    }
+    return null;
   } catch {
-    return [];
+    return null;
   }
 }
 
-function writePinnedIds(storageKey: string, ids: string[]): void {
+function writePinnedId(storageKey: string, turnId: string | null): void {
   if (typeof window === "undefined") return;
   try {
-    if (ids.length === 0) {
+    if (!turnId) {
       window.localStorage.removeItem(storageKey);
     } else {
-      window.localStorage.setItem(storageKey, JSON.stringify(ids));
+      window.localStorage.setItem(storageKey, JSON.stringify(turnId));
     }
   } catch {
     // Ignore storage quota / privacy mode errors in browser
   }
 }
 
-export function usePinnedTurns(scopeKey: string) {
+export function usePinnedTurn(scopeKey: string) {
   const storageKey = `${STORAGE_PREFIX}${scopeKey}`;
-  const [pinnedTurnIds, setPinnedTurnIds] = useState<string[]>(() =>
-    readPinnedIds(storageKey),
+  const [pinnedTurnId, setPinnedTurnId] = useState<string | null>(() =>
+    readPinnedId(storageKey),
   );
 
   useEffect(() => {
-    setPinnedTurnIds(readPinnedIds(storageKey));
+    setPinnedTurnId(readPinnedId(storageKey));
   }, [storageKey]);
-
-  const pinnedSet = useMemo<ReadonlySet<string>>(
-    () => new Set(pinnedTurnIds),
-    [pinnedTurnIds],
-  );
 
   const togglePin = useCallback(
     (turnId: string) => {
-      setPinnedTurnIds((prev) => {
-        const next = prev.includes(turnId)
-          ? prev.filter((id) => id !== turnId)
-          : [turnId, ...prev.filter((id) => id !== turnId)];
-        writePinnedIds(storageKey, next);
+      setPinnedTurnId((prev) => {
+        const next = prev === turnId ? null : turnId;
+        writePinnedId(storageKey, next);
         return next;
       });
     },
     [storageKey],
   );
 
-  const unpin = useCallback(
-    (turnId: string) => {
-      setPinnedTurnIds((prev) => {
-        if (!prev.includes(turnId)) return prev;
-        const next = prev.filter((id) => id !== turnId);
-        writePinnedIds(storageKey, next);
-        return next;
-      });
-    },
-    [storageKey],
-  );
+  const unpin = useCallback(() => {
+    setPinnedTurnId((prev) => {
+      if (prev === null) return prev;
+      writePinnedId(storageKey, null);
+      return null;
+    });
+  }, [storageKey]);
 
   return {
-    pinnedTurnIds,
-    pinnedSet,
+    pinnedTurnId,
     togglePin,
     unpin,
   };
