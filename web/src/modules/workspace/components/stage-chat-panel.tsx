@@ -13,6 +13,8 @@ import {
   AtSign,
   BookPlus,
   Bot,
+  Pin,
+  PinOff,
   Quote,
   RefreshCw,
   Search,
@@ -48,6 +50,7 @@ import { useChatStream } from "../hooks/use-chat-stream";
 import { useContextIndicator, useStageTurns } from "../hooks/use-stage-turns";
 import type { SubBranchOutline } from "../api/branch.api";
 import { useBranchTurns } from "../hooks/use-branches";
+import { usePinnedTurns } from "../hooks/use-pinned-turns";
 import { BranchActionDialog, type BranchAction } from "./branch-action-dialog";
 import { ContextIndicatorBar } from "./context-indicator-bar";
 import {
@@ -55,6 +58,7 @@ import {
   MainReferencePicker,
   type SelectedMainRefItem,
 } from "./main-reference-picker";
+import { PinnedTurnsBar } from "./pinned-turns-bar";
 import { TurnTimelineRail } from "./turn-timeline-rail";
 
 export interface StageChatPanelProps {
@@ -91,6 +95,8 @@ function TurnItem({
   actions,
   itemRef,
   highlighted = false,
+  isPinned = false,
+  onTogglePin,
 }: {
   turn: Turn;
   sourceKind?: QuoteSourceKind;
@@ -99,6 +105,8 @@ function TurnItem({
   onPromoteQuote: (quote: PromoteQuoteTarget) => void;
   itemRef?: (node: HTMLElement | null) => void;
   highlighted?: boolean;
+  isPinned?: boolean;
+  onTogglePin?: () => void;
 }) {
   const quoteMap = new Map<string, QuoteSaved>(
     turn.quotes.map((quote) => [quote.quoteRefId, quote]),
@@ -236,6 +244,12 @@ function TurnItem({
             <Badge variant="outline" className="font-mono text-[11px]">
               Turn #{turn.sequenceNo}
             </Badge>
+            {isPinned ? (
+              <Badge variant="warning" className="gap-1 text-[10px]">
+                <Pin size={10} aria-hidden="true" />
+                Đã ghim
+              </Badge>
+            ) : null}
             <span className="font-mono text-[11px]">
               rev.{turn.sourceRevision}
             </span>
@@ -270,6 +284,33 @@ function TurnItem({
                 </>
               )}
             </Button>
+            {onTogglePin ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                aria-pressed={isPinned}
+                onClick={onTogglePin}
+                className={cn(
+                  "h-7 px-2 text-xs",
+                  isPinned
+                    ? "text-amber-700 hover:text-amber-800 dark:text-amber-300"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                {isPinned ? (
+                  <>
+                    <PinOff size={12} aria-hidden="true" />
+                    Bỏ ghim
+                  </>
+                ) : (
+                  <>
+                    <Pin size={12} aria-hidden="true" />
+                    Ghim
+                  </>
+                )}
+              </Button>
+            ) : null}
             {actions}
           </div>
         </div>
@@ -376,6 +417,15 @@ export function StageChatPanel({
         : (turnsPage?.items ?? []),
     [branch, branchTurns.data?.pages, turnsPage?.items],
   );
+  const { pinnedTurnIds, pinnedSet, togglePin, unpin } = usePinnedTurns(
+    `${userId}:${projectId}:${conversationId}:${stageId}:${branch?.id ?? "main"}`,
+  );
+  const pinnedTurns = useMemo(() => {
+    const byId = new Map(turns.map((turn) => [turn.id, turn]));
+    return pinnedTurnIds
+      .map((id) => byId.get(id))
+      .filter((turn): turn is Turn => Boolean(turn));
+  }, [pinnedTurnIds, turns]);
   const historyError = branch ? branchTurns.error : turnsError;
   const isBusy =
     streamState.status === "submitting" ||
@@ -694,12 +744,18 @@ export function StageChatPanel({
             />
           </div>
         ) : null}
+        <PinnedTurnsBar
+          pinnedTurns={pinnedTurns}
+          onSelectTurn={handleJumpToTurn}
+          onUnpin={unpin}
+        />
       </div>
 
       <div className="relative flex min-h-0 flex-1 overflow-hidden">
         <TurnTimelineRail
           turns={turns}
           activeTurnId={activeTurnId}
+          pinnedTurnIds={pinnedSet}
           onSelectTurn={handleJumpToTurn}
         />
         <div ref={scrollContainerRef} className="min-h-0 flex-1 overflow-y-auto">
@@ -799,6 +855,8 @@ export function StageChatPanel({
                     }
                   }}
                   highlighted={highlightedTurnId === turn.id}
+                  isPinned={pinnedSet.has(turn.id)}
+                  onTogglePin={() => togglePin(turn.id)}
                   actions={
                     isStageActive &&
                     (branch ? (

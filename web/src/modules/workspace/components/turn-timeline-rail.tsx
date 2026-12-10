@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { Pin } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { parseSotSuggestionFromReply } from "@/modules/knowledge";
 import type { Turn } from "../api/chat.api";
@@ -8,6 +9,7 @@ import type { Turn } from "../api/chat.api";
 export interface TurnTimelineRailProps {
   turns: Turn[];
   activeTurnId?: string;
+  pinnedTurnIds?: ReadonlySet<string>;
   onSelectTurn: (turnId: string) => void;
 }
 
@@ -50,6 +52,7 @@ function formatTurnTimestamp(iso: string): string {
 export function TurnTimelineRail({
   turns,
   activeTurnId,
+  pinnedTurnIds,
   onSelectTurn,
 }: TurnTimelineRailProps) {
   const navRef = useRef<HTMLElement>(null);
@@ -101,6 +104,7 @@ export function TurnTimelineRail({
         <div className="flex flex-col items-center gap-0.5">
           {turns.map((turn, index) => {
             const isActive = turn.id === effectiveActiveTurnId;
+            const isPinned = Boolean(pinnedTurnIds?.has(turn.id));
             const isHovered = hovered?.index === index;
             const userPreview = getUserPreview(turn);
 
@@ -108,7 +112,7 @@ export function TurnTimelineRail({
               <button
                 key={turn.id}
                 type="button"
-                aria-label={`Lượt ${index + 1} / ${turns.length}: ${userPreview.slice(0, 80)}`}
+                aria-label={`Lượt ${index + 1} / ${turns.length}: ${userPreview.slice(0, 80)}${isPinned ? " (Đã ghim)" : ""}`}
                 aria-current={isActive ? "step" : undefined}
                 onMouseEnter={(event) => showPreview(index, event.currentTarget)}
                 onFocus={(event) => showPreview(index, event.currentTarget)}
@@ -125,11 +129,15 @@ export function TurnTimelineRail({
                   aria-hidden="true"
                   className={cn(
                     "transition-all",
-                    isActive
-                      ? "h-2 w-2 rounded-full bg-primary ring-2 ring-primary/25"
-                      : isHovered
-                        ? "h-2 w-2 rounded-full bg-foreground/75"
-                        : "h-1.5 w-1.5 rounded-full bg-muted-foreground/35",
+                    isActive && isPinned
+                      ? "h-2.5 w-2.5 rounded-full bg-amber-500 ring-2 ring-amber-500/35"
+                      : isActive
+                        ? "h-2 w-2 rounded-full bg-primary ring-2 ring-primary/25"
+                        : isPinned
+                          ? "h-2 w-2 rounded-full bg-amber-500/90"
+                          : isHovered
+                            ? "h-2 w-2 rounded-full bg-foreground/75"
+                            : "h-1.5 w-1.5 rounded-full bg-muted-foreground/35",
                   )}
                 />
               </button>
@@ -144,9 +152,17 @@ export function TurnTimelineRail({
           style={{ top: hovered.top, transform: "translateY(-50%)" }}
           className="pointer-events-none absolute left-8 z-30 w-80 max-w-[min(20rem,calc(100vw-6rem))] rounded-xl border border-border bg-surface/95 p-3.5 text-left shadow-lg backdrop-blur-xs"
         >
-          <p className="line-clamp-2 text-sm leading-snug font-semibold text-foreground">
-            {getUserPreview(hoveredTurn)}
-          </p>
+          <div className="flex items-start justify-between gap-2">
+            <p className="line-clamp-2 text-sm leading-snug font-semibold text-foreground">
+              {getUserPreview(hoveredTurn)}
+            </p>
+            {pinnedTurnIds?.has(hoveredTurn.id) ? (
+              <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-medium text-amber-700 dark:text-amber-300">
+                <Pin size={10} aria-hidden="true" />
+                Đã ghim
+              </span>
+            ) : null}
+          </div>
           <p className="mt-1.5 line-clamp-3 text-xs leading-relaxed text-muted-foreground">
             {getAssistantPreview(hoveredTurn) || "Đang chờ phản hồi…"}
           </p>
